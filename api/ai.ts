@@ -95,21 +95,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const client = new GoogleGenAI({ apiKey });
   let lastError = 'Lỗi máy chủ Gemini API';
 
+  const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms);
+      promise
+        .then((val) => {
+          clearTimeout(timer);
+          resolve(val);
+        })
+        .catch((err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+    });
+
   for (const model of candidateModels) {
     try {
-      const interaction = await client.interactions.create(
-        {
-          model,
-          system_instruction: body.systemInstruction,
-          input: inputPayload,
-          store: false,
-          generation_config: {
-            thinking_level: model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+      const isLast = model === candidateModels[candidateModels.length - 1];
+      const interaction = await withTimeout(
+        client.interactions.create(
+          {
+            model,
+            system_instruction: body.systemInstruction,
+            input: inputPayload,
+            store: false,
+            generation_config: {
+              thinking_level: model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+            },
           },
-        },
-        {
-          timeout_ms: 10000,
-        }
+          {
+            timeout_ms: isLast ? 20000 : 6500,
+          }
+        ),
+        isLast ? 22000 : 7000
       );
 
       const text = (interaction.output_text ?? '').trim();
