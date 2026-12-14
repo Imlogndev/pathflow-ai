@@ -165,53 +165,64 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         {/* Left value proposition + Cloud Status / Local Switcher */}
         <div className="lg:col-span-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-6 flex flex-col justify-between space-y-6">
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center shadow-sm">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center shadow-sm shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
-                <div>
-                  <h1 className="text-lg font-semibold tracking-tight">PathFlow AI</h1>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Timeline công việc &amp; Lộ trình phát triển
+                <div className="min-w-0">
+                  <h1 className="text-lg font-semibold tracking-tight leading-tight">
+                    PathFlow
+                  </h1>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Hoạch định mục tiêu &amp; Lịch trình thông minh
                   </p>
                 </div>
               </div>
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 ${
                   isCloud
                     ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                     : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
                 }`}
               >
-                <Cloud className="w-3 h-3" />
-                {isCloud ? 'Cloud Online' : 'Chế độ cục bộ'}
+                <Cloud className="w-3 h-3 shrink-0" />
+                {isCloud ? 'Cloud Sync' : 'Chế độ cục bộ'}
               </span>
             </div>
 
-            <div className="space-y-2.5 pt-2">
-              <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                Mỗi tài khoản là một không gian riêng biệt:
+            <div className="space-y-3 pt-3">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Không gian quản trị thời gian cá nhân toàn diện
               </p>
-              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <li className="flex items-start gap-2">
+              <ul className="space-y-2.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
                   <span>
-                    Phù hợp cho cả <strong>Người đi làm</strong> (Deep Work giờ hành chính, lịch họp, KPI dự án) và <strong>Sinh viên</strong> (lịch học, ca làm, tài liệu PDF/Video).
+                    <strong className="text-zinc-800 dark:text-zinc-200 font-medium">
+                      Lộ trình &amp; Mục tiêu rõ ràng:
+                    </strong>{' '}
+                    Hoạch định dự án, KPI công việc hoặc lộ trình học tập theo từng giai đoạn, đính kèm tài liệu và theo dõi tiến độ trực quan.
                   </span>
                 </li>
-                <li className="flex items-start gap-2">
+                <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
                   <span>
-                    Nhập lịch trình bằng ảnh, văn bản hoặc AI bên ngoài để tự động cân bằng 4 trụ cột: Công việc, Phát triển, Sinh hoạt và Nghỉ ngơi.
+                    <strong className="text-zinc-800 dark:text-zinc-200 font-medium">
+                      Tối ưu lịch trình bằng AI:
+                    </strong>{' '}
+                    Chuyển hoá nhanh lịch làm việc, thời khóa biểu từ ảnh hoặc văn bản thành timeline hằng ngày cân bằng giữa hiệu suất và nghỉ ngơi.
                   </span>
                 </li>
-                <li className="flex items-start gap-2">
+                <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                   <span>
+                    <strong className="text-zinc-800 dark:text-zinc-200 font-medium">
+                      Đồng bộ liền mạch đa thiết bị:
+                    </strong>{' '}
                     {isCloud
-                      ? 'Đồng bộ trực tuyến đa thiết bị (điện thoại & máy tính) qua Supabase Cloud bảo mật.'
-                      : 'Dữ liệu lưu cục bộ trên trình duyệt — sẵn sàng nâng cấp lên Supabase Cloud bất cứ lúc nào.'}
+                      ? 'Truy cập không gian làm việc cá nhân mọi lúc trên cả máy tính và điện thoại với hạ tầng đám mây ổn định.'
+                      : 'Lưu trữ nhanh trên trình duyệt, hỗ trợ sao lưu JSON và sẵn sàng mở rộng đồng bộ đám mây.'}
                   </span>
                 </li>
               </ul>
@@ -219,13 +230,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
 
           {isCloud ? (
-            <div className="p-3.5 rounded-xl border border-emerald-200/70 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-950/20 space-y-1.5">
+            <div className="p-4 rounded-xl border border-emerald-200/70 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-950/20 space-y-1.5">
               <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5" />
-                Bảo mật riêng tư từng tài khoản (RLS)
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                Không gian bảo mật &amp; riêng tư
               </p>
               <p className="text-[11px] text-emerald-700/90 dark:text-emerald-300/80 leading-relaxed">
-                Đăng ký miễn phí bằng Email của bạn để đồng bộ lộ trình học, thời khóa biểu, tài liệu PDF và trò chuyện cùng AI Cố vấn trên mọi thiết bị.
+                Mỗi tài khoản sở hữu dữ liệu độc lập và được bảo vệ an toàn. Đăng ký miễn phí bằng Email để bắt đầu lập kế hoạch và trải nghiệm trợ lý AI ngay hôm nay.
               </p>
             </div>
           ) : (
