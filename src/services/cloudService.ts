@@ -192,10 +192,13 @@ export async function signUpCloudAccount(
   }
 
   const avatarColor = VALID_COLORS[Math.floor(Math.random() * VALID_COLORS.length)];
+  const redirectOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://pathflower.vercel.app';
   const { data: authData, error } = await supabase.auth.signUp({
     email: payload.email.trim(),
     password: payload.password,
     options: {
+      emailRedirectTo: redirectOrigin,
       data: {
         display_name: payload.displayName.trim() || payload.email.split('@')[0],
         role_title: payload.roleTitle.trim() || 'Thành viên PathFlow',
