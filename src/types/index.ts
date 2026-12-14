@@ -9,6 +9,7 @@ export type BlockCategory =
   | 'review'
   | 'work'
   | 'event'
+  | 'social'
   | 'personal'
   | 'break';
 

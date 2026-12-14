@@ -134,6 +134,15 @@ export const CATEGORY_STYLES: Record<
     accentBar: 'bg-rose-500',
     badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
   },
+  social: {
+    label: 'Đi chơi / Hẹn hò',
+    pillar: 'life',
+    dot: 'bg-pink-500',
+    cardBg: 'bg-pink-50/85 dark:bg-pink-950/45',
+    cardBorder: 'border-pink-200/90 dark:border-pink-500/35',
+    accentBar: 'bg-pink-500',
+    badge: 'bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-300',
+  },
   personal: {
     label: 'Sinh hoạt',
     pillar: 'life',

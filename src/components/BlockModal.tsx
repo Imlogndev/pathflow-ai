@@ -38,6 +38,7 @@ const CATEGORIES: BlockCategory[] = [
   'review',
   'work',
   'event',
+  'social',
   'personal',
   'break',
 ];

@@ -33,6 +33,7 @@ interface AiAdvisorViewProps {
 }
 
 const STUDENT_PROMPTS = [
+  'Bạn bè / người yêu rủ đi chơi đột xuất thì xử lý lịch sao không vỡ?',
   'Phân tích cân bằng 4 trụ cột tuần này',
   'Tối ưu lịch tuần có sự kiện đặc biệt hoặc lịch bận đột xuất',
   'Cách chia ca làm không kiệt sức',
@@ -40,6 +41,7 @@ const STUDENT_PROMPTS = [
 ];
 
 const PROFESSIONAL_PROMPTS = [
+  'Bạn bè / người yêu rủ đi chơi đột xuất thì xử lý lịch sao không vỡ?',
   'Phân tích cân bằng 4 trụ cột tuần này',
   'Sắp xếp Deep Work trong giờ hành chính tránh bị họp cắt vụn',
   'Cách dành 1 giờ học kỹ năng sau giờ làm mà không kiệt sức',

@@ -37,7 +37,10 @@ import {
   signOutCloudAccount,
 } from './services/cloudService';
 import { exportAppDataToJson, validateImportedData } from './utils/storage';
-import { generateBalancedWeekSchedule } from './utils/scheduler';
+import {
+  generateBalancedWeekSchedule,
+  insertHangoutAndReschedule,
+} from './utils/scheduler';
 import { addDays, createId, getTodayKey, getWeekDates } from './utils/date';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
@@ -49,6 +52,7 @@ import { AiAdvisorView } from './components/AiAdvisorView';
 import { ProfileView } from './components/ProfileView';
 import { AdminView } from './components/AdminView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
+import { HangoutModal } from './components/HangoutModal';
 
 interface ToastMessage {
   id: number;
@@ -86,6 +90,7 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [blockDraft, setBlockDraft] = useState<BlockModalDraft | null>(null);
+  const [hangoutModalOpen, setHangoutModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [announcement, setAnnouncement] = useState<SystemAnnouncement | null>(() =>
     isCloud ? null : loadLocalAnnouncement()
@@ -470,6 +475,28 @@ export function App() {
     showToast('Đã nhân bản khung giờ sang ngày hôm sau.');
   };
 
+  const handleConfirmHangout = (payload: {
+    date: string;
+    title: string;
+    description?: string;
+    startMinute: number;
+    durationMinutes: number;
+  }) => {
+    const result = insertHangoutAndReschedule(data.timelineBlocks, payload);
+    setData((prev) =>
+      prev ? { ...prev, timelineBlocks: result.nextBlocks } : prev
+    );
+    setSelectedDate(payload.date);
+    setHangoutModalOpen(false);
+    if (result.movedBlocks.length > 0) {
+      showToast(
+        `Đã chốt kèo "${payload.title}"! ${result.movedBlocks.length} việc linh hoạt bị trùng đã tự dời gọn sang ngày hôm sau — đi chơi thoải mái nhé!`
+      );
+    } else {
+      showToast(`Đã chốt kèo "${payload.title}" vào lịch! Đi chơi vui vẻ nhé!`);
+    }
+  };
+
   const handleScheduleLesson = (
     roadmap: Roadmap,
     milestoneId: string,
@@ -778,6 +805,7 @@ export function App() {
               onScheduleLessonToDate={handleScheduleLesson}
               onAutoGenerateWeek={handleAutoGenerateWeek}
               hasMonthlyEvents={data.profile.monthlyEvents.some((m) => m.enabled)}
+              onOpenHangoutModal={() => setHangoutModalOpen(true)}
             />
           )}
 
@@ -829,6 +857,15 @@ export function App() {
         onClose={() => setBlockDraft(null)}
         onSave={handleSaveBlock}
         onDelete={handleDeleteBlock}
+      />
+
+      {/* Spontaneous Hangout / Social Rescheduler Modal */}
+      <HangoutModal
+        open={hangoutModalOpen}
+        defaultDate={selectedDate}
+        allBlocks={data.timelineBlocks}
+        onClose={() => setHangoutModalOpen(false)}
+        onConfirm={handleConfirmHangout}
       />
 
       {/* Toast Notification */}

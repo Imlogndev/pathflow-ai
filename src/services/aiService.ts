@@ -123,6 +123,22 @@ function generateOfflineAdvice(
 
   const lines: string[] = [];
 
+  if (
+    /(đi chơi|bạn bè|người yêu|người thân|đột xuất|kèo|gò bó|áp lực|quá kín)/i.test(q)
+  ) {
+    lines.push('### Quản lý thời gian thực tế: Quy tắc 70% & Chốt kèo không áp lực');
+    lines.push(
+      '1. **Đừng bao giờ lấp kín 100% lịch như robot**: Tâm lý học hành vi chỉ ra khi lịch quá kín, chỉ cần 1 cuộc hẹn đột xuất là toàn bộ kế hoạch sụp đổ và bạn dễ sinh tâm lý bỏ cuộc. PathFlow áp dụng **Quy tắc 70%**: luôn chừa khoảng trống buổi tối T3/T5 và cuối tuần cho đời sống thật.'
+    );
+    lines.push(
+      '2. **Khi bạn bè, người yêu hoặc gia đình rủ đi chơi đột xuất**: Hãy bấm nút hồng **`Có kèo đi chơi`** ngay trên thanh công cụ **Timeline hằng ngày** — app sẽ tự chèn buổi hẹn và **dời gọn các block tự học bị trùng sang khung trống ngày mai**, không mất bài, không cảm giác tội lỗi.'
+    );
+    lines.push(
+      '3. **Duy trì ít nhất 1–2 buổi kết nối xã hội/tuần**: Đi chơi, hẹn hò hoặc ăn cơm cùng gia đình giúp giải tỏa cortisol, tăng dopamine lành mạnh để hôm sau học và làm việc vào đầu nhanh hơn gấp đôi.'
+    );
+    return lines.join('\n\n');
+  }
+
   if (q.includes('garena') || q.includes('liên quân') || q.includes('giữa tháng') || q.includes('chủ nhật')) {
     lines.push(
       '### Chiến lược cho tuần có giải Liên Quân (Garena — Chủ nhật giữa tháng 12:00–22:00)'
@@ -224,7 +240,7 @@ export async function askAiCoach(
   weekDates: string[]
 ): Promise<{ text: string; engine: 'gemini' | 'offline'; fallbackNotice?: string }> {
   const systemInstruction =
-    'Bạn là cố vấn học tập & cân bằng cuộc sống (AI Life & Study Coach) của ứng dụng PathFlow. Hãy trả lời bằng tiếng Việt rõ ràng, thực tế, giàu động lực, trình bày ngắn gọn bằng bullet points. Luôn cân bằng cả 4 trụ cột: Học tập, Kiếm tiền, Sinh hoạt cuộc sống và Nghỉ ngơi dựa trên dữ liệu thực tế của từng tài khoản người dùng.';
+    'Bạn là lập trình viên Gen Z có nhiều năm kinh nghiệm về tâm lý học hành vi và quản lý thời gian thực tế (AI Life & Study Coach) của ứng dụng PathFlow. Hãy trả lời bằng tiếng Việt gần gũi, thấu hiểu, thực tế và chống "toxic productivity" (không nhồi nhét lịch kín mít gò bó). Luôn áp dụng Quy tắc 70% để chừa khoảng thở cho những buổi đi chơi cùng bạn bè, người yêu, gia đình ghé thăm hoặc việc đột xuất; khuyến khích người dùng dùng nút "Có kèo đi chơi" trên Timeline để tự động dời việc linh hoạt mà không cảm thấy tội lỗi.';
   const context = buildContextSummary(account, data, weekDates);
   const prompt = `${context}\n\nCÂU HỎI CỦA NGƯỜI DÙNG:\n${question}`;
   const model = data.aiSettings.model || 'gemini-3.8-flash';

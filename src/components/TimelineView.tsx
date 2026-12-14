@@ -12,6 +12,7 @@ import {
   Copy,
   Trash2,
   Sparkles,
+  Heart,
 } from 'lucide-react';
 import { BlockCategory, LessonItem, Roadmap, TimelineBlock } from '../types';
 import {
@@ -106,6 +107,7 @@ interface TimelineViewProps {
   ) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
   hasMonthlyEvents: boolean;
+  onOpenHangoutModal: () => void;
 }
 
 export const TimelineView: React.FC<TimelineViewProps> = ({
@@ -122,6 +124,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onScheduleLessonToDate,
   onAutoGenerateWeek,
   hasMonthlyEvents,
+  onOpenHangoutModal,
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
@@ -316,6 +319,16 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>AI Xếp tuần</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenHangoutModal}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-pink-200 dark:border-pink-500/30 bg-pink-50/80 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300 hover:bg-pink-100/80 dark:hover:bg-pink-500/25 transition-colors"
+            title="Bạn bè, người yêu hoặc gia đình rủ đi chơi? Thêm nhanh và tự dời việc bị trùng!"
+          >
+            <Heart className="w-3.5 h-3.5" />
+            <span>Có kèo đi chơi</span>
           </button>
 
           {hasMonthlyEvents && (
