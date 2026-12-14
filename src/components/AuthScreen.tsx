@@ -169,7 +169,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       setSubmitting(true);
       try {
         const res = await signUpCloudAccount({
-          email: regIdentifier,
+          identifier: regIdentifier,
           password: regPassword,
           displayName: regDisplayName || regIdentifier.split('@')[0],
           roleTitle: resolvedRoleTitle,
@@ -311,7 +311,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 Không gian bảo mật &amp; riêng tư
               </p>
               <p className="text-[11px] text-emerald-700/90 dark:text-emerald-300/80 leading-relaxed">
-                Mỗi tài khoản sở hữu dữ liệu độc lập và được bảo vệ an toàn. Đăng ký miễn phí bằng Email để bắt đầu lập kế hoạch và trải nghiệm trợ lý AI ngay hôm nay.
+                Mỗi tài khoản sở hữu dữ liệu độc lập và được bảo vệ an toàn. Đăng ký nhanh bằng Tên đăng nhập &amp; Mật khẩu để bắt đầu lập kế hoạch và trải nghiệm trợ lý AI ngay hôm nay.
               </p>
             </div>
           ) : (
@@ -414,22 +414,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   Đăng nhập không gian cá nhân
                 </h2>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  {isCloud
-                    ? 'Nhập Email và mật khẩu đã đăng ký để đồng bộ dữ liệu của bạn.'
-                    : 'Nhập tên đăng nhập và mật khẩu để truy cập lộ trình và lịch riêng của bạn.'}
+                  Nhập tên đăng nhập (hoặc Email) và mật khẩu để truy cập không gian riêng của bạn.
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  {isCloud ? 'Email' : 'Tên đăng nhập'}
+                  Tên đăng nhập hoặc Email
                 </label>
                 <input
-                  type={isCloud ? 'email' : 'text'}
+                  type="text"
                   required
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
-                  placeholder={isCloud ? 'ban@example.com' : 'vd: se21a01'}
+                  placeholder="vd: longdev hoặc ban@gmail.com"
                   className="w-full px-3.5 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 />
               </div>
@@ -524,14 +522,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                    {isCloud ? 'Email *' : 'Tên đăng nhập *'}
+                    Tên đăng nhập (hoặc Email) *
                   </label>
                   <input
-                    type={isCloud ? 'email' : 'text'}
+                    type="text"
                     required
                     value={regIdentifier}
                     onChange={(e) => setRegIdentifier(e.target.value)}
-                    placeholder={isCloud ? 'ban@example.com' : 'vd: minhanh01'}
+                    placeholder="vd: longdev hoặc ban@gmail.com"
                     className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                 </div>

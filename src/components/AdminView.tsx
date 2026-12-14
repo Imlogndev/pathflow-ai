@@ -1,0 +1,553 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ShieldCheck,
+  Users,
+  Map,
+  CalendarClock,
+  Megaphone,
+  Search,
+  RefreshCw,
+  Ban,
+  CheckCircle2,
+  Trash2,
+  Crown,
+  Mail,
+  Phone,
+  Loader2,
+  AlertTriangle,
+} from 'lucide-react';
+import {
+  AccountRole,
+  AdminUserSummary,
+  SystemAnnouncement,
+  UserAccount,
+} from '../types';
+import { isSupabaseConfigured } from '../services/supabaseClient';
+import {
+  adminDeleteCloudUserWorkspace,
+  adminUpdateCloudUser,
+  fetchAllCloudUsersForAdmin,
+  saveCloudAnnouncement,
+} from '../services/cloudService';
+import {
+  adminDeleteLocalUser,
+  adminUpdateLocalUser,
+  fetchLocalUsersForAdmin,
+  saveLocalAnnouncement,
+} from '../utils/accounts';
+import { ACCENT_STYLES, USER_MODE_META } from '../utils/styles';
+
+interface AdminViewProps {
+  currentAccount: UserAccount;
+  announcement: SystemAnnouncement | null;
+  onAnnouncementUpdated: (ann: SystemAnnouncement) => void;
+  onNotify: (text: string, type?: 'success' | 'error') => void;
+}
+
+export const AdminView: React.FC<AdminViewProps> = ({
+  currentAccount,
+  announcement,
+  onAnnouncementUpdated,
+  onNotify,
+}) => {
+  const isCloud = isSupabaseConfigured;
+  const [users, setUsers] = useState<AdminUserSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'banned'>('all');
+
+  // Broadcast announcement state
+  const [annMessage, setAnnMessage] = useState(announcement?.message ?? '');
+  const [annLevel, setAnnLevel] = useState<'info' | 'warning' | 'success'>(
+    announcement?.level ?? 'info'
+  );
+  const [annActive, setAnnActive] = useState(Boolean(announcement?.active));
+  const [savingAnn, setSavingAnn] = useState(false);
+
+  useEffect(() => {
+    if (!announcement) return;
+    setAnnMessage(announcement.message);
+    setAnnLevel(announcement.level);
+    setAnnActive(announcement.active);
+  }, [announcement]);
+
+  const loadUsers = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      if (isCloud) {
+        const list = await fetchAllCloudUsersForAdmin();
+        setUsers(list);
+      } else {
+        setUsers(fetchLocalUsersForAdmin());
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Không tải được danh sách người dùng. Hãy chắc chắn bạn đã chạy file supabase/admin_upgrade.sql trong SQL Editor.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, [isCloud]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter === 'admin' && u.role !== 'admin') return false;
+      if (roleFilter === 'banned' && !u.isBanned) return false;
+      if (!q) return true;
+      return (
+        u.displayName.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        u.roleTitle.toLowerCase().includes(q) ||
+        (u.email ?? '').toLowerCase().includes(q) ||
+        (u.phone ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [users, search, roleFilter]);
+
+  const stats = useMemo(() => {
+    const totalUsers = users.length;
+    const totalRoadmaps = users.reduce((s, u) => s + u.roadmapsCount, 0);
+    const totalBlocks = users.reduce((s, u) => s + u.timelineBlocksCount, 0);
+    const professionals = users.filter((u) => u.userMode === 'professional').length;
+    const students = users.filter((u) => u.userMode === 'student').length;
+    const freelancers = users.filter((u) => u.userMode === 'freelancer').length;
+    return {
+      totalUsers,
+      totalRoadmaps,
+      totalBlocks,
+      professionals,
+      students,
+      freelancers,
+    };
+  }, [users]);
+
+  const handleToggleRole = async (target: AdminUserSummary) => {
+    if (target.userId === currentAccount.id) {
+      onNotify('Không thể tự hạ quyền tài khoản Admin đang đăng nhập.', 'error');
+      return;
+    }
+    const nextRole: AccountRole = target.role === 'admin' ? 'user' : 'admin';
+    try {
+      if (isCloud) {
+        await adminUpdateCloudUser(target.userId, { role: nextRole });
+      } else {
+        adminUpdateLocalUser(target.userId, { role: nextRole });
+      }
+      setUsers((prev) =>
+        prev.map((u) => (u.userId === target.userId ? { ...u, role: nextRole } : u))
+      );
+      onNotify(
+        nextRole === 'admin'
+          ? `Đã cấp quyền Admin cho ${target.displayName}.`
+          : `Đã chuyển ${target.displayName} về tài khoản User thường.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Lỗi cập nhật quyền.', 'error');
+    }
+  };
+
+  const handleToggleBan = async (target: AdminUserSummary) => {
+    if (target.userId === currentAccount.id) {
+      onNotify('Không thể tự khoá tài khoản đang đăng nhập.', 'error');
+      return;
+    }
+    const nextBanned = !target.isBanned;
+    try {
+      if (isCloud) {
+        await adminUpdateCloudUser(target.userId, { isBanned: nextBanned });
+      } else {
+        adminUpdateLocalUser(target.userId, { isBanned: nextBanned });
+      }
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.userId === target.userId ? { ...u, isBanned: nextBanned } : u
+        )
+      );
+      onNotify(
+        nextBanned
+          ? `Đã khoá tài khoản ${target.displayName}.`
+          : `Đã mở khoá tài khoản ${target.displayName}.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Lỗi cập nhật trạng thái.', 'error');
+    }
+  };
+
+  const handleDeleteUser = async (target: AdminUserSummary) => {
+    if (target.userId === currentAccount.id) {
+      onNotify('Không thể xoá tài khoản đang đăng nhập.', 'error');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Xoá dữ liệu không gian làm việc của "${target.displayName}" (@${target.username})? Hành động này không thể hoàn tác.`
+      )
+    ) {
+      return;
+    }
+    try {
+      if (isCloud) {
+        await adminDeleteCloudUserWorkspace(target.userId);
+      } else {
+        adminDeleteLocalUser(target.userId);
+      }
+      setUsers((prev) => prev.filter((u) => u.userId !== target.userId));
+      onNotify(`Đã xoá dữ liệu của ${target.displayName}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Lỗi xoá dữ liệu.', 'error');
+    }
+  };
+
+  const handleSaveAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingAnn(true);
+    const nextAnn: SystemAnnouncement = {
+      id: 'global',
+      message: annMessage.trim(),
+      level: annLevel,
+      active: annActive && Boolean(annMessage.trim()),
+      updatedAt: new Date().toISOString(),
+      updatedBy: currentAccount.displayName,
+    };
+    try {
+      if (isCloud) {
+        await saveCloudAnnouncement(nextAnn);
+      } else {
+        saveLocalAnnouncement(nextAnn);
+      }
+      onAnnouncementUpdated(nextAnn);
+      onNotify(
+        nextAnn.active
+          ? 'Đã phát thông báo toàn hệ thống cho mọi người dùng.'
+          : 'Đã tắt thông báo toàn hệ thống.'
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Không lưu được thông báo. Hãy chạy file supabase/admin_upgrade.sql.',
+        'error'
+      );
+    } finally {
+      setSavingAnn(false);
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Trang Quản trị viên ({isCloud ? 'Supabase Cloud' : 'Local'})</span>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 mt-0.5">
+            Quản trị hệ thống PathFlow
+          </h1>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Theo dõi thống kê toàn nền tảng, quản lý tài khoản người dùng, phân quyền và phát thông báo toàn hệ thống.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={loadUsers}
+          disabled={loading}
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span>Làm mới dữ liệu</span>
+        </button>
+      </div>
+
+      {/* System KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-medium">Tổng tài khoản</span>
+            <Users className="w-4 h-4 text-indigo-500" />
+          </div>
+          <p className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100 mt-2">
+            {stats.totalUsers}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-1">
+            {stats.professionals} Đi làm · {stats.students} Sinh viên · {stats.freelancers} Freelancer
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-medium">Tổng lộ trình &amp; dự án</span>
+            <Map className="w-4 h-4 text-emerald-500" />
+          </div>
+          <p className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100 mt-2">
+            {stats.totalRoadmaps}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-1">Đang được theo dõi toàn app</p>
+        </div>
+
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-medium">Tổng khung giờ Timeline</span>
+            <CalendarClock className="w-4 h-4 text-sky-500" />
+          </div>
+          <p className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100 mt-2">
+            {stats.totalBlocks}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-1">Khối thời gian đã lên lịch</p>
+        </div>
+
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-medium">Trạng thái thông báo</span>
+            <Megaphone className="w-4 h-4 text-amber-500" />
+          </div>
+          <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mt-2">
+            {announcement?.active ? 'Đang bật' : 'Đang tắt'}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-1">Banner hiển thị cho toàn bộ user</p>
+        </div>
+      </div>
+
+      {/* Global Announcement Control */}
+      <form
+        onSubmit={handleSaveAnnouncement}
+        className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-3.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Megaphone className="w-4 h-4 text-amber-500" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Thông báo toàn hệ thống (Broadcast Banner)
+            </h2>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={annActive}
+              onChange={(e) => setAnnActive(e.target.checked)}
+              className="rounded border-zinc-300"
+            />
+            <span>Hiển thị cho mọi người dùng</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <input
+            type="text"
+            value={annMessage}
+            onChange={(e) => setAnnMessage(e.target.value)}
+            placeholder="VD: PathFlow vừa cập nhật chế độ Timeline cho người đi làm & hồ sơ liên kết MXH!"
+            className="sm:col-span-7 px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+          />
+          <select
+            value={annLevel}
+            onChange={(e) =>
+              setAnnLevel(e.target.value as 'info' | 'warning' | 'success')
+            }
+            className="sm:col-span-2 px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+          >
+            <option value="info">Thông tin</option>
+            <option value="success">Cập nhật mới</option>
+            <option value="warning">Lưu ý / Bảo trì</option>
+          </select>
+          <button
+            type="submit"
+            disabled={savingAnn}
+            className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-60"
+          >
+            {savingAnn && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>Lưu &amp; Phát thông báo</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Users Management Table */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
+        <div className="px-5 py-4 border-b border-zinc-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Danh sách người dùng ({filteredUsers.length}/{users.length})
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Quản lý quyền Admin, trạng thái hoạt động và thông tin liên hệ
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm tên, email, SĐT..."
+                className="pl-8 pr-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 w-52"
+              />
+            </div>
+
+            <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-0.5">
+              {(
+                [
+                  { id: 'all', label: 'Tất cả' },
+                  { id: 'admin', label: 'Admin' },
+                  { id: 'banned', label: 'Đang khoá' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setRoleFilter(f.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium ${
+                    roleFilter === f.id
+                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                      : 'text-zinc-500'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {loadError && (
+          <div className="m-4 p-3.5 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{loadError}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="p-10 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+            <span>Đang tải danh sách tài khoản...</span>
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="p-10 text-center text-xs text-zinc-400">
+            Không tìm thấy tài khoản nào phù hợp.
+          </div>
+        ) : (
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            {filteredUsers.map((u) => {
+              const av = ACCENT_STYLES[u.avatarColor] || ACCENT_STYLES.indigo;
+              const isSelf = u.userId === currentAccount.id;
+              return (
+                <div
+                  key={u.userId}
+                  className="px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30 transition-colors"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl ${av.dot} text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5`}
+                    >
+                      {u.displayName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          {u.displayName}
+                        </span>
+                        <span className="text-xs text-zinc-400">@{u.username}</span>
+                        {u.role === 'admin' && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                            Admin
+                          </span>
+                        )}
+                        {u.isBanned && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300">
+                            Đã khoá
+                          </span>
+                        )}
+                        {isSelf && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                            Bạn
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        {u.roleTitle} · {USER_MODE_META[u.userMode]?.label ?? 'Thành viên'} ·{' '}
+                        {u.roadmapsCount} lộ trình · {u.timelineBlocksCount} khung giờ
+                      </p>
+
+                      {(u.email || u.phone) && (
+                        <div className="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-zinc-500">
+                          {u.email && (
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="w-3 h-3" />
+                              {u.email}
+                            </span>
+                          )}
+                          {u.phone && (
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="w-3 h-3" />
+                              {u.phone}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Admin controls */}
+                  {!isSelf && (
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleRole(u)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <Crown className="w-3 h-3 text-amber-500" />
+                        <span>{u.role === 'admin' ? 'Hạ User' : 'Cấp Admin'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBan(u)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border ${
+                          u.isBanned
+                            ? 'border-emerald-300 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
+                            : 'border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10'
+                        }`}
+                      >
+                        {u.isBanned ? (
+                          <>
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Mở khoá</span>
+                          </>
+                        ) : (
+                          <>
+                            <Ban className="w-3 h-3" />
+                            <span>Khoá</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteUser(u)}
+                        className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400"
+                        title="Xoá dữ liệu người dùng"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};

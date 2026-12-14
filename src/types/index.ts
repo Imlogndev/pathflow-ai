@@ -18,7 +18,59 @@ export type FocusStyle = 'study-first' | 'balanced' | 'income-first';
 
 export type UserMode = 'student' | 'professional' | 'freelancer';
 
-export type NavTab = 'overview' | 'roadmaps' | 'timeline' | 'import' | 'ai-coach' | 'profile';
+export type NavTab =
+  | 'overview'
+  | 'roadmaps'
+  | 'timeline'
+  | 'import'
+  | 'ai-coach'
+  | 'profile'
+  | 'admin';
+
+export type AccountRole = 'user' | 'admin';
+
+export interface SocialLinks {
+  facebook?: string;
+  zalo?: string;
+  github?: string;
+  linkedin?: string;
+  tiktok?: string;
+  website?: string;
+}
+
+export interface UserContactInfo {
+  email?: string;
+  phone?: string;
+  bio?: string;
+  socialLinks?: SocialLinks;
+}
+
+export interface SystemAnnouncement {
+  id: string;
+  message: string;
+  level: 'info' | 'warning' | 'success';
+  active: boolean;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface AdminUserSummary {
+  userId: string;
+  username: string;
+  displayName: string;
+  roleTitle: string;
+  avatarColor: AccentColor;
+  role: AccountRole;
+  isBanned: boolean;
+  email?: string;
+  phone?: string;
+  socialLinks?: SocialLinks;
+  userMode: UserMode;
+  roadmapsCount: number;
+  timelineBlocksCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type LessonResourceType = 'link' | 'video' | 'doc' | 'note' | 'file';
 
@@ -121,6 +173,7 @@ export interface UserLifestyleProfile {
   commuteMinutes: number;
   studyHoursPerDayGoal: number;
   lifeNote: string;
+  contact?: UserContactInfo;
   workShifts: WorkShiftTemplate[];
   fixedWeeklyEvents: FixedWeeklyEvent[];
   monthlyEvents: MonthlyRecurringEvent[];
@@ -146,6 +199,9 @@ export interface UserAccount {
   roleTitle: string;
   passwordHash: string;
   avatarColor: AccentColor;
+  role?: AccountRole;
+  isBanned?: boolean;
+  email?: string;
   createdAt: string;
   isTemplateSE21?: boolean;
 }

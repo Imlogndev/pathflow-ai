@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, Sparkles, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import {
+  Menu,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Megaphone,
+  X,
+} from 'lucide-react';
 import {
   AiSettings,
   AppData,
@@ -7,6 +15,7 @@ import {
   LessonItem,
   NavTab,
   Roadmap,
+  SystemAnnouncement,
   TimelineBlock,
   UserAccount,
   UserLifestyleProfile,
@@ -15,12 +24,15 @@ import {
   getAccounts,
   getActiveSessionAccount,
   loadAccountWorkspace,
+  loadLocalAnnouncement,
   saveAccountWorkspace,
   setActiveSession,
+  updateLocalAccountMeta,
 } from './utils/accounts';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import {
   fetchActiveCloudSession,
+  fetchCloudAnnouncement,
   saveCloudWorkspace,
   signOutCloudAccount,
 } from './services/cloudService';
@@ -35,6 +47,7 @@ import { TimelineView } from './components/TimelineView';
 import { SmartImportView } from './components/SmartImportView';
 import { AiAdvisorView } from './components/AiAdvisorView';
 import { ProfileView } from './components/ProfileView';
+import { AdminView } from './components/AdminView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
 
 interface ToastMessage {
@@ -74,6 +87,18 @@ export function App() {
 
   const [blockDraft, setBlockDraft] = useState<BlockModalDraft | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [announcement, setAnnouncement] = useState<SystemAnnouncement | null>(() =>
+    isCloud ? null : loadLocalAnnouncement()
+  );
+  const [dismissedAnnAt, setDismissedAnnAt] = useState<string>('');
+
+  // Load global announcement
+  useEffect(() => {
+    if (!isCloud) return;
+    fetchCloudAnnouncement().then((ann) => {
+      if (ann) setAnnouncement(ann);
+    });
+  }, [isCloud, activeAccount?.id]);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     const id = Date.now();
@@ -511,6 +536,18 @@ export function App() {
     setData((prev) => (prev ? { ...prev, profile } : prev));
   };
 
+  const handleUpdateAccount = (patch: Partial<UserAccount>) => {
+    setActiveAccount((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      if (!isCloud) {
+        updateLocalAccountMeta(next);
+        setAccounts(getAccounts());
+      }
+      return next;
+    });
+  };
+
   // --- Apply Smart Import (Image / Text / External AI JSON) ---
   const handleApplySmartImport = (
     bundle: { roadmap?: Roadmap; fixedEvents: FixedWeeklyEvent[] },
@@ -642,6 +679,34 @@ export function App() {
           </div>
         </header>
 
+        {/* Global Admin Broadcast Announcement Banner */}
+        {announcement?.active &&
+          announcement.message.trim() &&
+          dismissedAnnAt !== announcement.updatedAt && (
+            <div
+              className={`px-4 sm:px-6 py-2.5 text-xs flex items-center justify-between gap-3 border-b ${
+                announcement.level === 'warning'
+                  ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200'
+                  : announcement.level === 'success'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/30 text-indigo-900 dark:text-indigo-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-medium truncate">{announcement.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissedAnnAt(announcement.updatedAt)}
+                className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+                aria-label="Ẩn thông báo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
         {/* Main workspace content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           {activeTab === 'overview' && (
@@ -737,8 +802,21 @@ export function App() {
             <ProfileView
               account={activeAccount}
               profile={data.profile}
+              onUpdateAccount={handleUpdateAccount}
               onUpdateProfile={handleUpdateProfile}
               onAutoGenerateWeek={handleAutoGenerateWeek}
+            />
+          )}
+
+          {activeTab === 'admin' && activeAccount.role === 'admin' && (
+            <AdminView
+              currentAccount={activeAccount}
+              announcement={announcement}
+              onAnnouncementUpdated={(ann) => {
+                setAnnouncement(ann);
+                setDismissedAnnAt('');
+              }}
+              onNotify={showToast}
             />
           )}
         </main>

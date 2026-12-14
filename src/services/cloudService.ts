@@ -1,12 +1,48 @@
-import { AccentColor, AppData, FocusStyle, UserAccount, UserMode } from '../types';
+import {
+  AccentColor,
+  AccountRole,
+  AdminUserSummary,
+  AppData,
+  FocusStyle,
+  SystemAnnouncement,
+  UserAccount,
+  UserMode,
+} from '../types';
 import {
   createCustomUserWorkspaceData,
   createSE21A01WorkspaceData,
 } from '../data/seedData';
 import { supabase } from './supabaseClient';
 
+const SYNTHETIC_DOMAIN = 'users.pathflower.app';
+const OWNER_ADMIN_EMAILS = new Set([
+  'manh0984709045@gmail.com',
+  `admin@${SYNTHETIC_DOMAIN}`,
+]);
+
+export function identifierToAuthEmail(identifier: string): {
+  authEmail: string;
+  username: string;
+  isRealEmail: boolean;
+} {
+  const trimmed = identifier.trim().toLowerCase();
+  if (trimmed.includes('@')) {
+    return {
+      authEmail: trimmed,
+      username: trimmed.split('@')[0] || 'user',
+      isRealEmail: !trimmed.endsWith(`@${SYNTHETIC_DOMAIN}`),
+    };
+  }
+  const cleanUser = trimmed.replace(/[^a-z0-9._-]/g, '');
+  return {
+    authEmail: `${cleanUser}@${SYNTHETIC_DOMAIN}`,
+    username: cleanUser,
+    isRealEmail: false,
+  };
+}
+
 export interface CloudRegisterPayload {
-  email: string;
+  identifier: string; // Username hoặc Email
   password: string;
   displayName: string;
   roleTitle: string;
@@ -22,11 +58,17 @@ export interface CloudRegisterPayload {
 
 interface WorkspaceRow {
   user_id: string;
+  username?: string;
+  email?: string;
+  phone?: string;
   display_name: string;
   role_title: string;
   avatar_color: string;
+  role?: string;
+  is_banned?: boolean;
   data: Partial<AppData>;
   created_at: string;
+  updated_at?: string;
 }
 
 const VALID_COLORS: AccentColor[] = [
@@ -44,29 +86,46 @@ function normalizeAvatarColor(raw?: string): AccentColor {
 
 function mapCloudAccount(
   userId: string,
-  email: string,
-  displayName?: string,
-  roleTitle?: string,
-  avatarColor?: string,
-  createdAt?: string
+  authEmail: string,
+  row?: Partial<WorkspaceRow>,
+  meta?: Record<string, string | undefined>
 ): UserAccount {
-  const handle = email.split('@')[0] || 'user';
+  const isSynthetic = authEmail.toLowerCase().endsWith(`@${SYNTHETIC_DOMAIN}`);
+  const fallbackUsername = authEmail.split('@')[0] || 'user';
+  const username = row?.username?.trim() || meta?.username || fallbackUsername;
+  const resolvedRole: AccountRole =
+    row?.role === 'admin' || OWNER_ADMIN_EMAILS.has(authEmail.toLowerCase())
+      ? 'admin'
+      : 'user';
+
   return {
     id: userId,
-    username: handle,
-    displayName: displayName?.trim() || handle,
-    roleTitle: roleTitle?.trim() || 'Thành viên PathFlow',
+    username,
+    displayName: row?.display_name?.trim() || meta?.display_name || username,
+    roleTitle: row?.role_title?.trim() || meta?.role_title || 'Thành viên PathFlow',
     passwordHash: 'cloud_auth',
-    avatarColor: normalizeAvatarColor(avatarColor),
-    createdAt: createdAt ?? new Date().toISOString(),
+    avatarColor: normalizeAvatarColor(row?.avatar_color || meta?.avatar_color),
+    role: resolvedRole,
+    isBanned: Boolean(row?.is_banned),
+    email: row?.email || (isSynthetic ? '' : authEmail),
+    createdAt: row?.created_at ?? new Date().toISOString(),
   };
 }
 
 function hydrateWorkspaceData(raw: Partial<AppData> | undefined, account: UserAccount): AppData {
   if (raw && raw.profile && Array.isArray(raw.roadmaps) && Array.isArray(raw.timelineBlocks)) {
+    const profile = {
+      ...raw.profile,
+      contact: {
+        email: raw.profile.contact?.email || account.email || '',
+        phone: raw.profile.contact?.phone || '',
+        bio: raw.profile.contact?.bio || '',
+        socialLinks: raw.profile.contact?.socialLinks || {},
+      },
+    };
     return {
       version: raw.version ?? 2,
-      profile: raw.profile,
+      profile,
       roadmaps: raw.roadmaps,
       timelineBlocks: raw.timelineBlocks,
       aiSettings: raw.aiSettings ?? {
@@ -77,19 +136,27 @@ function hydrateWorkspaceData(raw: Partial<AppData> | undefined, account: UserAc
       theme: raw.theme === 'dark' ? 'dark' : 'light',
     };
   }
-  return createCustomUserWorkspaceData({
+  const fresh = createCustomUserWorkspaceData({
     displayName: account.displayName,
     roleTitle: account.roleTitle,
     focusStyle: 'balanced',
     targetShiftsPerWeek: 4,
-    initialGoalTitle: 'Lộ trình học tập cá nhân',
-    initialGoalCategory: 'Học tập',
+    initialGoalTitle: 'Kế hoạch Công việc & Phát triển cá nhân',
+    initialGoalCategory: 'Công việc & Sự nghiệp',
   });
+  fresh.profile.contact = {
+    email: account.email || '',
+    phone: '',
+    bio: '',
+    socialLinks: {},
+  };
+  return fresh;
 }
 
 export async function fetchActiveCloudSession(): Promise<{
   account: UserAccount;
   data: AppData;
+  banned?: boolean;
 } | null> {
   if (!supabase) return null;
   const {
@@ -98,6 +165,7 @@ export async function fetchActiveCloudSession(): Promise<{
 
   if (!session?.user) return null;
   const user = session.user;
+  const authEmail = user.email ?? `user@${SYNTHETIC_DOMAIN}`;
   const meta = (user.user_metadata ?? {}) as Record<string, string | undefined>;
 
   const { data: row } = await supabase
@@ -106,14 +174,12 @@ export async function fetchActiveCloudSession(): Promise<{
     .eq('user_id', user.id)
     .maybeSingle<WorkspaceRow>();
 
-  const account = mapCloudAccount(
-    user.id,
-    user.email ?? 'user@pathflow.app',
-    row?.display_name || meta.display_name,
-    row?.role_title || meta.role_title,
-    row?.avatar_color || meta.avatar_color,
-    row?.created_at || user.created_at
-  );
+  if (row?.is_banned) {
+    await supabase.auth.signOut();
+    return null;
+  }
+
+  const account = mapCloudAccount(user.id, authEmail, row ?? undefined, meta);
 
   if (row) {
     return {
@@ -122,7 +188,6 @@ export async function fetchActiveCloudSession(): Promise<{
     };
   }
 
-  // First login after email confirmation: initialize workspace row
   const starterData =
     meta.use_se21_template === 'true'
       ? createSE21A01WorkspaceData()
@@ -138,12 +203,19 @@ export async function fetchActiveCloudSession(): Promise<{
           initialGoalCategory: meta.user_mode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
         });
 
+  starterData.profile.contact = {
+    email: account.email || '',
+    phone: '',
+    bio: '',
+    socialLinks: {},
+  };
+
   await saveCloudWorkspace(account, starterData);
   return { account, data: starterData };
 }
 
 export async function signInCloudAccount(
-  email: string,
+  identifier: string,
   password: string
 ): Promise<
   | { ok: true; account: UserAccount; data: AppData }
@@ -153,8 +225,13 @@ export async function signInCloudAccount(
     return { ok: false, error: 'Chưa cấu hình kết nối Supabase.' };
   }
 
+  const { authEmail } = identifierToAuthEmail(identifier);
+  if (!authEmail || authEmail.startsWith('@')) {
+    return { ok: false, error: 'Vui lòng nhập tên đăng nhập hoặc Email hợp lệ.' };
+  }
+
   const { error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
+    email: authEmail,
     password,
   });
 
@@ -163,16 +240,19 @@ export async function signInCloudAccount(
       ok: false,
       error:
         error.message === 'Invalid login credentials'
-          ? 'Email hoặc mật khẩu chưa chính xác.'
+          ? 'Tài khoản hoặc mật khẩu chưa chính xác.'
           : error.message === 'Email not confirmed'
-          ? 'Email chưa được xác nhận. Vui lòng kiểm tra hộp thư của bạn.'
+          ? 'Tài khoản chưa xác nhận Email. Quản trị viên cần tắt "Confirm email" trong Supabase Auth để dùng đăng nhập nhanh bằng tài khoản.'
           : error.message,
     };
   }
 
   const loaded = await fetchActiveCloudSession();
   if (!loaded) {
-    return { ok: false, error: 'Không thể tải không gian làm việc từ Cloud.' };
+    return {
+      ok: false,
+      error: 'Tài khoản đang bị tạm khoá hoặc chưa thể tải dữ liệu từ Cloud.',
+    };
   }
   return { ok: true, account: loaded.account, data: loaded.data };
 }
@@ -187,20 +267,27 @@ export async function signUpCloudAccount(
   if (!supabase) {
     return { ok: false, error: 'Chưa cấu hình kết nối Supabase.' };
   }
+
+  const { authEmail, username, isRealEmail } = identifierToAuthEmail(payload.identifier);
+  if (username.length < 3) {
+    return { ok: false, error: 'Tên đăng nhập phải có ít nhất 3 ký tự (chữ/số, không dấu).' };
+  }
   if (payload.password.length < 6) {
-    return { ok: false, error: 'Mật khẩu tài khoản Cloud cần tối thiểu 6 ký tự.' };
+    return { ok: false, error: 'Mật khẩu cần tối thiểu 6 ký tự.' };
   }
 
   const avatarColor = VALID_COLORS[Math.floor(Math.random() * VALID_COLORS.length)];
   const redirectOrigin =
     typeof window !== 'undefined' ? window.location.origin : 'https://pathflower.vercel.app';
+
   const { data: authData, error } = await supabase.auth.signUp({
-    email: payload.email.trim(),
+    email: authEmail,
     password: payload.password,
     options: {
       emailRedirectTo: redirectOrigin,
       data: {
-        display_name: payload.displayName.trim() || payload.email.split('@')[0],
+        username,
+        display_name: payload.displayName.trim() || username,
         role_title: payload.roleTitle.trim() || 'Thành viên PathFlow',
         avatar_color: avatarColor,
         user_mode: payload.userMode ?? 'professional',
@@ -215,25 +302,30 @@ export async function signUpCloudAccount(
   });
 
   if (error) {
-    return { ok: false, error: error.message };
+    return {
+      ok: false,
+      error: error.message.toLowerCase().includes('already registered')
+        ? 'Tên đăng nhập / Email này đã có người sử dụng.'
+        : error.message,
+    };
   }
 
   if (!authData.session || !authData.user) {
     return {
       ok: true,
       needsEmailConfirmation: true,
-      message:
-        'Đăng ký thành công! Vui lòng mở email của bạn để bấm xác nhận tài khoản rồi đăng nhập lại.',
+      message: isRealEmail
+        ? 'Đăng ký thành công! Vui lòng mở hộp thư Email để xác nhận rồi đăng nhập.'
+        : 'Tài khoản đã được tạo nhưng Supabase đang bật "Confirm email". Quản trị viên hãy tắt "Confirm email" trong Supabase Authentication → Providers → Email để cho phép đăng ký bằng Tên đăng nhập vào dùng ngay!',
     };
   }
 
-  const account = mapCloudAccount(
-    authData.user.id,
-    authData.user.email ?? payload.email,
-    payload.displayName,
-    payload.roleTitle,
-    avatarColor
-  );
+  const account = mapCloudAccount(authData.user.id, authEmail, undefined, {
+    username,
+    display_name: payload.displayName.trim() || username,
+    role_title: payload.roleTitle.trim() || 'Thành viên PathFlow',
+    avatar_color: avatarColor,
+  });
 
   const starterData = payload.useSE21Template
     ? createSE21A01WorkspaceData()
@@ -252,6 +344,13 @@ export async function signUpCloudAccount(
           payload.userMode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
       });
 
+  starterData.profile.contact = {
+    email: isRealEmail ? authEmail : '',
+    phone: '',
+    bio: '',
+    socialLinks: {},
+  };
+
   await saveCloudWorkspace(account, starterData);
   return { ok: true, account, data: starterData };
 }
@@ -266,7 +365,6 @@ export async function saveCloudWorkspace(
   data: AppData
 ): Promise<boolean> {
   if (!supabase) return false;
-  // Never persist personal browser API key in cloud database
   const sanitizedData: AppData = {
     ...data,
     aiSettings: {
@@ -275,18 +373,36 @@ export async function saveCloudWorkspace(
     },
   };
 
-  const { error } = await supabase.from('user_workspaces').upsert(
-    {
-      user_id: account.id,
-      display_name: account.displayName,
-      role_title: account.roleTitle,
-      avatar_color: account.avatarColor,
-      data: sanitizedData,
-    },
-    { onConflict: 'user_id' }
-  );
+  const fullPayload = {
+    user_id: account.id,
+    username: account.username,
+    email: data.profile.contact?.email || account.email || '',
+    phone: data.profile.contact?.phone || '',
+    display_name: account.displayName,
+    role_title: account.roleTitle,
+    avatar_color: account.avatarColor,
+    data: sanitizedData,
+  };
+
+  const { error } = await supabase
+    .from('user_workspaces')
+    .upsert(fullPayload, { onConflict: 'user_id' });
 
   if (error) {
+    // Graceful fallback if admin_upgrade.sql columns haven't been run yet
+    if (error.message.includes('column')) {
+      const { error: fallbackErr } = await supabase.from('user_workspaces').upsert(
+        {
+          user_id: account.id,
+          display_name: account.displayName,
+          role_title: account.roleTitle,
+          avatar_color: account.avatarColor,
+          data: sanitizedData,
+        },
+        { onConflict: 'user_id' }
+      );
+      if (!fallbackErr) return true;
+    }
     console.error('Lỗi đồng bộ Cloud:', error.message);
     return false;
   }
@@ -318,4 +434,119 @@ export async function uploadStudyFileToCloud(
 
   const { data } = supabase.storage.from('study-resources').getPublicUrl(path);
   return { url: data.publicUrl, fileName: file.name };
+}
+
+// =========================================================================
+// Admin Cloud APIs (protected by Supabase RLS `public.is_admin()`)
+// =========================================================================
+
+export async function fetchAllCloudUsersForAdmin(): Promise<AdminUserSummary[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('user_workspaces')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error || !Array.isArray(data)) {
+    throw new Error(error?.message || 'Không thể tải danh sách người dùng.');
+  }
+
+  return (data as WorkspaceRow[]).map((row) => {
+    const ws = row.data ?? {};
+    return {
+      userId: row.user_id,
+      username: row.username || row.display_name || 'user',
+      displayName: row.display_name || row.username || 'Thành viên',
+      roleTitle: row.role_title || 'Thành viên PathFlow',
+      avatarColor: normalizeAvatarColor(row.avatar_color),
+      role: row.role === 'admin' ? 'admin' : 'user',
+      isBanned: Boolean(row.is_banned),
+      email: row.email || ws.profile?.contact?.email || '',
+      phone: row.phone || ws.profile?.contact?.phone || '',
+      socialLinks: ws.profile?.contact?.socialLinks,
+      userMode: ws.profile?.userMode ?? 'student',
+      roadmapsCount: Array.isArray(ws.roadmaps) ? ws.roadmaps.length : 0,
+      timelineBlocksCount: Array.isArray(ws.timelineBlocks)
+        ? ws.timelineBlocks.length
+        : 0,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at || row.created_at,
+    };
+  });
+}
+
+export async function adminUpdateCloudUser(
+  userId: string,
+  patch: { role?: AccountRole; isBanned?: boolean }
+): Promise<void> {
+  if (!supabase) return;
+  const updateBody: Record<string, unknown> = {};
+  if (patch.role !== undefined) updateBody.role = patch.role;
+  if (patch.isBanned !== undefined) updateBody.is_banned = patch.isBanned;
+
+  const { error } = await supabase
+    .from('user_workspaces')
+    .update(updateBody)
+    .eq('user_id', userId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function adminDeleteCloudUserWorkspace(userId: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase
+    .from('user_workspaces')
+    .delete()
+    .eq('user_id', userId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function fetchCloudAnnouncement(): Promise<SystemAnnouncement | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('system_announcements')
+    .select('*')
+    .eq('id', 'global')
+    .maybeSingle<{
+      id: string;
+      message: string;
+      level: 'info' | 'warning' | 'success';
+      active: boolean;
+      updated_at: string;
+      updated_by?: string;
+    }>();
+
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    message: data.message,
+    level: data.level || 'info',
+    active: Boolean(data.active),
+    updatedAt: data.updated_at,
+    updatedBy: data.updated_by,
+  };
+}
+
+export async function saveCloudAnnouncement(
+  ann: SystemAnnouncement
+): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('system_announcements').upsert(
+    {
+      id: 'global',
+      message: ann.message,
+      level: ann.level,
+      active: ann.active,
+      updated_by: ann.updatedBy || 'Admin',
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' }
+  );
+  if (error) {
+    throw new Error(error.message);
+  }
 }

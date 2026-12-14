@@ -1,4 +1,13 @@
-import { AccentColor, AppData, FocusStyle, UserAccount, UserMode } from '../types';
+import {
+  AccentColor,
+  AccountRole,
+  AdminUserSummary,
+  AppData,
+  FocusStyle,
+  SystemAnnouncement,
+  UserAccount,
+  UserMode,
+} from '../types';
 import {
   createCustomUserWorkspaceData,
   createSE21A01WorkspaceData,
@@ -8,6 +17,7 @@ import { createId } from './date';
 const ACCOUNTS_KEY = 'pathflow_accounts_v2';
 const SESSION_KEY = 'pathflow_session_v2';
 const WORKSPACE_PREFIX = 'pathflow_ws_v2_';
+const ANNOUNCEMENT_KEY = 'pathflow_announcement_v2';
 
 const AVATAR_COLORS: AccentColor[] = [
   'indigo',
@@ -40,22 +50,46 @@ export function ensureDefaultAccounts(): UserAccount[] {
     // fallback below
   }
 
-  // Create default SE21A01 template account ready for immediate login
+  // Create default SE21A01 + Admin local accounts ready for immediate login
+  const adminAccount: UserAccount = {
+    id: 'acc_admin',
+    username: 'admin',
+    displayName: 'Quản trị viên PathFlow',
+    roleTitle: 'Admin · Quản trị hệ thống',
+    passwordHash: simpleHash('admin123'),
+    avatarColor: 'rose',
+    role: 'admin',
+    createdAt: new Date().toISOString(),
+  };
+
   const se21Account: UserAccount = {
     id: 'acc_se21a01',
     username: 'se21a01',
     displayName: 'Sinh viên SE21A01',
-    roleTitle: 'CNTT · Lớp SE21A01 · Tổ chức giải Liên Quân',
+    roleTitle: 'CNTT · Lớp SE21A01',
     passwordHash: simpleHash('123456'),
     avatarColor: 'indigo',
+    role: 'admin',
     createdAt: new Date().toISOString(),
     isTemplateSE21: true,
   };
 
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([se21Account]));
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([adminAccount, se21Account]));
+  saveAccountWorkspace(
+    adminAccount.id,
+    createCustomUserWorkspaceData({
+      displayName: adminAccount.displayName,
+      roleTitle: adminAccount.roleTitle,
+      userMode: 'professional',
+      focusStyle: 'balanced',
+      targetShiftsPerWeek: 0,
+      initialGoalTitle: 'Quản trị & Phát triển nền tảng PathFlow',
+      initialGoalCategory: 'Công việc & Sự nghiệp',
+    })
+  );
   const ws = createSE21A01WorkspaceData();
   saveAccountWorkspace(se21Account.id, ws);
-  return [se21Account];
+  return [adminAccount, se21Account];
 }
 
 export function getAccounts(): UserAccount[] {
@@ -86,6 +120,9 @@ export function loginWithCredentials(
   const found = accounts.find((a) => a.username === normalized);
   if (!found) {
     return { ok: false, error: 'Không tìm thấy tên đăng nhập này.' };
+  }
+  if (found.isBanned) {
+    return { ok: false, error: 'Tài khoản này đã bị tạm khoá bởi Quản trị viên.' };
   }
   if (found.passwordHash !== simpleHash(password)) {
     return { ok: false, error: 'Mật khẩu chưa chính xác.' };
@@ -204,4 +241,70 @@ export function saveAccountWorkspace(accountId: string, data: AppData): void {
   } catch (err) {
     console.error('Không thể lưu dữ liệu tài khoản:', err);
   }
+}
+
+export function updateLocalAccountMeta(updated: UserAccount): void {
+  const accounts = ensureDefaultAccounts().map((a) =>
+    a.id === updated.id ? { ...a, ...updated } : a
+  );
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+export function fetchLocalUsersForAdmin(): AdminUserSummary[] {
+  const accounts = ensureDefaultAccounts();
+  return accounts.map((acc) => {
+    const ws = loadAccountWorkspace(acc);
+    return {
+      userId: acc.id,
+      username: acc.username,
+      displayName: acc.displayName,
+      roleTitle: acc.roleTitle,
+      avatarColor: acc.avatarColor,
+      role: acc.role === 'admin' || acc.username === 'admin' || acc.isTemplateSE21 ? 'admin' : 'user',
+      isBanned: Boolean(acc.isBanned),
+      email: ws.profile.contact?.email || acc.email || '',
+      phone: ws.profile.contact?.phone || '',
+      socialLinks: ws.profile.contact?.socialLinks,
+      userMode: ws.profile.userMode ?? 'student',
+      roadmapsCount: ws.roadmaps.length,
+      timelineBlocksCount: ws.timelineBlocks.length,
+      createdAt: acc.createdAt,
+      updatedAt: acc.createdAt,
+    };
+  });
+}
+
+export function adminUpdateLocalUser(
+  userId: string,
+  patch: { role?: AccountRole; isBanned?: boolean }
+): void {
+  const accounts = ensureDefaultAccounts().map((a) =>
+    a.id === userId
+      ? {
+          ...a,
+          role: patch.role ?? a.role,
+          isBanned: patch.isBanned ?? a.isBanned,
+        }
+      : a
+  );
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+export function adminDeleteLocalUser(userId: string): void {
+  const accounts = ensureDefaultAccounts().filter((a) => a.id !== userId);
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  localStorage.removeItem(`${WORKSPACE_PREFIX}${userId}`);
+}
+
+export function loadLocalAnnouncement(): SystemAnnouncement | null {
+  try {
+    const raw = localStorage.getItem(ANNOUNCEMENT_KEY);
+    return raw ? (JSON.parse(raw) as SystemAnnouncement) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocalAnnouncement(ann: SystemAnnouncement): void {
+  localStorage.setItem(ANNOUNCEMENT_KEY, JSON.stringify(ann));
 }

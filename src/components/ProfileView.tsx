@@ -8,11 +8,19 @@ import {
   Sparkles,
   GraduationCap,
   Sliders,
+  UserCircle2,
+  Mail,
+  Phone,
+  Globe,
+  ExternalLink,
+  ShieldCheck,
 } from 'lucide-react';
 import {
+  AccentColor,
   FocusStyle,
   FixedWeeklyEvent,
   MonthlyRecurringEvent,
+  SocialLinks,
   UserAccount,
   UserLifestyleProfile,
   UserMode,
@@ -24,18 +32,37 @@ import {
   formatMinutesToTime,
   parseTimeToMinutes,
 } from '../utils/date';
-import { FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
+import { ACCENT_STYLES, FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
 
 interface ProfileViewProps {
   account: UserAccount;
   profile: UserLifestyleProfile;
+  onUpdateAccount: (patch: Partial<UserAccount>) => void;
   onUpdateProfile: (next: UserLifestyleProfile) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
+}
+
+const AVATAR_COLORS: AccentColor[] = [
+  'indigo',
+  'emerald',
+  'sky',
+  'violet',
+  'amber',
+  'rose',
+];
+
+function normalizeExternalUrl(raw?: string): string {
+  if (!raw) return '';
+  const t = raw.trim();
+  if (!t) return '';
+  if (/^https?:\/\//i.test(t)) return t;
+  return `https://${t}`;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   account,
   profile,
+  onUpdateAccount,
   onUpdateProfile,
   onAutoGenerateWeek,
 }) => {
@@ -127,6 +154,28 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const userMode: UserMode = profile.userMode ?? 'student';
   const workingDays = profile.workingDays ?? [1, 2, 3, 4, 5];
+  const contact = profile.contact ?? {};
+  const socials = contact.socialLinks ?? {};
+  const avatarSt = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
+
+  const updateContact = (patch: Partial<NonNullable<UserLifestyleProfile['contact']>>) => {
+    onUpdateProfile({
+      ...profile,
+      contact: {
+        ...contact,
+        ...patch,
+      },
+    });
+  };
+
+  const updateSocial = (key: keyof SocialLinks, value: string) => {
+    updateContact({
+      socialLinks: {
+        ...socials,
+        [key]: value,
+      },
+    });
+  };
 
   const toggleWorkingDay = (dow: number) => {
     const exists = workingDays.includes(dow);
@@ -164,6 +213,223 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <span>Áp dụng &amp; Xếp lịch cân bằng tuần này</span>
         </button>
       </div>
+
+      {/* 0. Personal Profile, Contact (Gmail, Phone) & Social Links */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+          <div className="flex items-center gap-3.5">
+            <div
+              className={`w-12 h-12 rounded-2xl ${avatarSt.dot} text-white font-bold text-base flex items-center justify-center shadow-sm shrink-0`}
+            >
+              {account.displayName.slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                  {account.displayName}
+                </h2>
+                <span className="text-xs text-zinc-400">@{account.username}</span>
+                {account.role === 'admin' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-500/30">
+                    <ShieldCheck className="w-3 h-3" />
+                    Admin
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {account.roleTitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] text-zinc-400 mr-1">Màu đại diện:</span>
+            {AVATAR_COLORS.map((c) => {
+              const st = ACCENT_STYLES[c];
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => onUpdateAccount({ avatarColor: c })}
+                  className={`w-6 h-6 rounded-full flex items-center justify-center border-2 transition-transform ${
+                    account.avatarColor === c
+                      ? 'border-zinc-900 dark:border-white scale-110'
+                      : 'border-transparent hover:scale-105'
+                  }`}
+                  title={st.label}
+                >
+                  <span className={`w-4 h-4 rounded-full ${st.dot}`} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Basic Info + Gmail + Phone */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <UserCircle2 className="w-4 h-4 text-indigo-500" />
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              Thông tin tài khoản &amp; Liên hệ
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                Họ tên hiển thị
+              </label>
+              <input
+                type="text"
+                value={account.displayName}
+                onChange={(e) => onUpdateAccount({ displayName: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                Nghề nghiệp / Vai trò
+              </label>
+              <input
+                type="text"
+                value={account.roleTitle}
+                onChange={(e) => onUpdateAccount({ roleTitle: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1 flex items-center gap-1">
+                <Mail className="w-3 h-3 text-rose-500" />
+                Gmail / Email liên hệ
+              </label>
+              <input
+                type="email"
+                value={contact.email ?? ''}
+                onChange={(e) => updateContact({ email: e.target.value })}
+                placeholder="ban@gmail.com"
+                className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1 flex items-center gap-1">
+                <Phone className="w-3 h-3 text-emerald-500" />
+                Số điện thoại
+              </label>
+              <input
+                type="tel"
+                value={contact.phone ?? ''}
+                onChange={(e) => updateContact({ phone: e.target.value })}
+                placeholder="09xx xxx xxx"
+                className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Giới thiệu ngắn (Bio)
+            </label>
+            <input
+              type="text"
+              value={contact.bio ?? ''}
+              onChange={(e) => updateContact({ bio: e.target.value })}
+              placeholder="VD: Đam mê công nghệ, tập trung phát triển sự nghiệp & cân bằng cuộc sống..."
+              className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+        </div>
+
+        {/* Social Links */}
+        <div className="space-y-3 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-sky-500" />
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              Liên kết Mạng xã hội &amp; Hồ sơ trực tuyến
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {(
+              [
+                { key: 'facebook', label: 'Facebook', placeholder: 'facebook.com/username' },
+                { key: 'zalo', label: 'Zalo (SĐT hoặc zalo.me/...)', placeholder: 'zalo.me/09xxxxxxxx' },
+                { key: 'github', label: 'GitHub', placeholder: 'github.com/username' },
+                { key: 'linkedin', label: 'LinkedIn', placeholder: 'linkedin.com/in/username' },
+                { key: 'tiktok', label: 'TikTok / YouTube', placeholder: 'tiktok.com/@username' },
+                { key: 'website', label: 'Website / Portfolio', placeholder: 'yourportfolio.com' },
+              ] as const
+            ).map((item) => (
+              <div key={item.key}>
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  {item.label}
+                </label>
+                <input
+                  type="text"
+                  value={socials[item.key] ?? ''}
+                  onChange={(e) => updateSocial(item.key, e.target.value)}
+                  placeholder={item.placeholder}
+                  className="w-full px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Clickable Preview Chips for Connected Links */}
+          {(contact.email ||
+            contact.phone ||
+            Object.values(socials).some((v) => Boolean(v?.trim()))) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {contact.email && (
+                <a
+                  href={`mailto:${contact.email}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:underline"
+                >
+                  <Mail className="w-3 h-3" />
+                  {contact.email}
+                </a>
+              )}
+              {contact.phone && (
+                <a
+                  href={`tel:${contact.phone}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:underline"
+                >
+                  <Phone className="w-3 h-3" />
+                  {contact.phone}
+                </a>
+              )}
+              {(
+                [
+                  { key: 'facebook', label: 'Facebook' },
+                  { key: 'zalo', label: 'Zalo' },
+                  { key: 'github', label: 'GitHub' },
+                  { key: 'linkedin', label: 'LinkedIn' },
+                  { key: 'tiktok', label: 'TikTok' },
+                  { key: 'website', label: 'Website' },
+                ] as const
+              ).map(({ key, label }) => {
+                const raw = socials[key]?.trim();
+                if (!raw) return null;
+                const href =
+                  key === 'zalo' && /^\d{9,12}$/.test(raw)
+                    ? `https://zalo.me/${raw}`
+                    : normalizeExternalUrl(raw);
+                return (
+                  <a
+                    key={key}
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:underline"
+                  >
+                    <span>{label}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* 1. User Role Mode & Balance Style */}
       <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-5">

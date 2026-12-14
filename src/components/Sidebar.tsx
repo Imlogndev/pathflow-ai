@@ -13,6 +13,7 @@ import {
   X,
   FileUp,
   Cloud,
+  ShieldCheck,
 } from 'lucide-react';
 import { NavTab, Roadmap, UserAccount } from '../types';
 import { ACCENT_STYLES } from '../utils/styles';
@@ -183,6 +184,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           );
         })}
+
+        {account.role === 'admin' && (
+          <button
+            type="button"
+            onClick={() => {
+              onChangeTab('admin');
+              onCloseMobile();
+            }}
+            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+              activeTab === 'admin'
+                ? 'bg-rose-100/80 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span className="truncate">Quản trị Admin</span>
+            </span>
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
+              Admin
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Roadmaps quick list */}
