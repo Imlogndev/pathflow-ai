@@ -24,6 +24,60 @@ import {
 } from '../services/cloudService';
 import { ACCENT_STYLES, FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
 
+const PROFESSION_GROUPS: {
+  group: string;
+  items: { label: string; defaultMode: UserMode }[];
+}[] = [
+  {
+    group: 'Công nghệ & Kỹ thuật',
+    items: [
+      { label: 'Lập trình viên / Kỹ sư phần mềm', defaultMode: 'professional' },
+      { label: 'Data / AI Engineer', defaultMode: 'professional' },
+      { label: 'Thiết kế UI/UX & Đồ họa', defaultMode: 'professional' },
+      { label: 'QA / Tester / DevOps', defaultMode: 'professional' },
+      { label: 'Kỹ sư Cơ khí / Điện tử / Xây dựng', defaultMode: 'professional' },
+    ],
+  },
+  {
+    group: 'Kinh doanh & Văn phòng',
+    items: [
+      { label: 'Nhân viên văn phòng / Hành chính', defaultMode: 'professional' },
+      { label: 'Marketing / Truyền thông', defaultMode: 'professional' },
+      { label: 'Kinh doanh / Sales', defaultMode: 'professional' },
+      { label: 'Tài chính / Kế toán / Ngân hàng', defaultMode: 'professional' },
+      { label: 'Nhân sự (HR) / Tuyển dụng', defaultMode: 'professional' },
+      { label: 'Quản lý dự án (PM / BA / PO)', defaultMode: 'professional' },
+    ],
+  },
+  {
+    group: 'Học tập & Giáo dục',
+    items: [
+      { label: 'Sinh viên Đại học / Cao đẳng', defaultMode: 'student' },
+      { label: 'Học sinh THPT / Luyện thi', defaultMode: 'student' },
+      { label: 'Giáo viên / Giảng viên', defaultMode: 'professional' },
+      { label: 'Học viên cao học / Nghiên cứu sinh', defaultMode: 'student' },
+    ],
+  },
+  {
+    group: 'Tự do, Sáng tạo & Kinh doanh riêng',
+    items: [
+      { label: 'Freelancer / Làm việc tự do', defaultMode: 'freelancer' },
+      { label: 'Content Creator / Tổ chức sự kiện', defaultMode: 'freelancer' },
+      { label: 'Chủ doanh nghiệp / Kinh doanh riêng', defaultMode: 'freelancer' },
+    ],
+  },
+  {
+    group: 'Y tế, Pháp lý & Dịch vụ',
+    items: [
+      { label: 'Bác sĩ / Điều dưỡng / Dược sĩ', defaultMode: 'professional' },
+      { label: 'Luật sư / Chuyên viên pháp chế', defaultMode: 'professional' },
+      { label: 'Dịch vụ / Nhà hàng / Khách sạn', defaultMode: 'professional' },
+    ],
+  },
+];
+
+const OWNER_EMAIL = 'manh0984709045@gmail.com';
+
 interface AuthScreenProps {
   accounts: UserAccount[];
   onAuthenticated: (account: UserAccount, cloudData?: AppData) => void;
@@ -48,7 +102,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [regIdentifier, setRegIdentifier] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regDisplayName, setRegDisplayName] = useState('');
-  const [regRoleTitle, setRegRoleTitle] = useState('Nhân viên văn phòng / Chuyên viên');
+  const [regProfessionSelect, setRegProfessionSelect] = useState(
+    'Nhân viên văn phòng / Hành chính'
+  );
+  const [regCustomProfession, setRegCustomProfession] = useState('');
   const [regFocusStyle, setRegFocusStyle] = useState<FocusStyle>('balanced');
   const [regShifts, setRegShifts] = useState(4);
   const [regWorkStart, setRegWorkStart] = useState(8 * 60 + 30);
@@ -56,6 +113,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [regWorkingDays, setRegWorkingDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [regGoalTitle, setRegGoalTitle] = useState('');
   const [useSE21Template, setUseSE21Template] = useState(false);
+
+  const isOwnerPrivateEmail =
+    regIdentifier.trim().toLowerCase() === OWNER_EMAIL;
+  const resolvedRoleTitle =
+    regProfessionSelect === '__other__'
+      ? regCustomProfession.trim() || 'Thành viên PathFlow'
+      : regProfessionSelect;
+
+  const handleSelectProfession = (value: string) => {
+    setRegProfessionSelect(value);
+    for (const grp of PROFESSION_GROUPS) {
+      const found = grp.items.find((it) => it.label === value);
+      if (found) {
+        setRegUserMode(found.defaultMode);
+        break;
+      }
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,7 +172,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           email: regIdentifier,
           password: regPassword,
           displayName: regDisplayName || regIdentifier.split('@')[0],
-          roleTitle: regRoleTitle,
+          roleTitle: resolvedRoleTitle,
           userMode: regUserMode,
           focusStyle: regFocusStyle,
           targetShiftsPerWeek: regShifts,
@@ -109,7 +184,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             (regUserMode === 'student'
               ? 'Lộ trình học tập cá nhân'
               : 'Kế hoạch Công việc & Phát triển sự nghiệp'),
-          useSE21Template: regUserMode === 'student' && useSE21Template,
+          useSE21Template: isOwnerPrivateEmail && useSE21Template,
         });
         if (!res.ok) {
           setError(res.error);
@@ -133,7 +208,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       username: regIdentifier,
       password: regPassword,
       displayName: regDisplayName || regIdentifier,
-      roleTitle: regRoleTitle,
+      roleTitle: resolvedRoleTitle,
       userMode: regUserMode,
       focusStyle: regFocusStyle,
       targetShiftsPerWeek: regShifts,
@@ -411,15 +486,40 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     Nghề nghiệp / Vai trò
                   </label>
+                  <select
+                    value={regProfessionSelect}
+                    onChange={(e) => handleSelectProfession(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  >
+                    {PROFESSION_GROUPS.map((grp) => (
+                      <optgroup key={grp.group} label={grp.group}>
+                        {grp.items.map((item) => (
+                          <option key={item.label} value={item.label}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    <option value="__other__">Khác (Tự nhập nghề nghiệp...)</option>
+                  </select>
+                </div>
+              </div>
+
+              {regProfessionSelect === '__other__' && (
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    Nhập nghề nghiệp / lĩnh vực của bạn
+                  </label>
                   <input
                     type="text"
-                    value={regRoleTitle}
-                    onChange={(e) => setRegRoleTitle(e.target.value)}
-                    placeholder="VD: Sinh viên năm 2, Designer..."
+                    required
+                    value={regCustomProfession}
+                    onChange={(e) => setRegCustomProfession(e.target.value)}
+                    placeholder="VD: Chuyên viên Logistics, Kiến trúc sư nội thất..."
                     className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                 </div>
-              </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -465,13 +565,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         type="button"
                         onClick={() => {
                           setRegUserMode(m);
-                          setRegRoleTitle(
-                            m === 'professional'
-                              ? 'Nhân viên văn phòng / Chuyên viên'
-                              : m === 'freelancer'
-                              ? 'Freelancer / Kinh doanh tự do'
-                              : 'Sinh viên / Tự học'
-                          );
                         }}
                         className={`p-2.5 rounded-xl border text-left transition-colors ${
                           selected
@@ -611,8 +704,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 )}
               </div>
 
-              {isCloud && regUserMode === 'student' && (
-                <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
+              {isCloud && isOwnerPrivateEmail && (
+                <label className="flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/25 px-3 py-2 rounded-lg cursor-pointer">
                   <input
                     type="checkbox"
                     checked={useSE21Template}
@@ -620,7 +713,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     className="rounded border-zinc-300"
                   />
                   <span>
-                    Nạp sẵn bộ mẫu thời khóa biểu SE21A01 + 3 ca làm + sự kiện giải Liên Quân Garena
+                    [Riêng tư] Nạp sẵn bộ lịch cá nhân SE21A01 + 3 ca làm + sự kiện định kỳ tháng
                   </span>
                 </label>
               )}

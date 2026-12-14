@@ -601,7 +601,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="text"
               value={newMonthlyTitle}
               onChange={(e) => setNewMonthlyTitle(e.target.value)}
-              placeholder="VD: Tổ chức giải Liên Quân Garena, Job sự kiện..."
+              placeholder="VD: Họp tổng kết tháng, Sự kiện cuối tuần, Workshop..."
               className="w-full px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -763,19 +763,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               onChange={(e) => setNewFixedTitle(e.target.value)}
               placeholder={
                 userMode === 'student'
-                  ? 'VD: PRJ301 - SE21A01'
+                  ? 'VD: Lập trình Web, Tiếng Anh chuyên ngành...'
                   : 'VD: Họp giao ban đầu tuần, 1-on-1, Review Sprint...'
               }
               className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
             />
           </div>
           <div className="sm:col-span-3">
-            <label className="block text-[11px] text-zinc-500 mb-1">Phòng / Giảng viên</label>
+            <label className="block text-[11px] text-zinc-500 mb-1">Địa điểm / Ghi chú</label>
             <input
               type="text"
               value={newFixedSub}
               onChange={(e) => setNewFixedSub(e.target.value)}
-              placeholder="VD: Gamma 302 · hoangtv"
+              placeholder="VD: Phòng họp tầng 3 / Online Google Meet"
               className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
             />
           </div>

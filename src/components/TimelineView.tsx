@@ -323,7 +323,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               type="button"
               onClick={() => onAutoGenerateWeek(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 dark:hover:bg-rose-500/25 transition-colors"
-              title="Mô phỏng tuần có sự kiện định kỳ giữa tháng (VD: giải Liên Quân Garena)"
+              title="Mô phỏng tuần có sự kiện định kỳ theo tháng"
             >
               <span>Tuần sự kiện tháng</span>
             </button>

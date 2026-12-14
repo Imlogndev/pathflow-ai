@@ -34,7 +34,7 @@ interface AiAdvisorViewProps {
 
 const STUDENT_PROMPTS = [
   'Phân tích cân bằng 4 trụ cột tuần này',
-  'Tối ưu tuần giải Liên Quân Garena (CN giữa tháng)',
+  'Tối ưu lịch tuần có sự kiện đặc biệt hoặc lịch bận đột xuất',
   'Cách chia ca làm không kiệt sức',
   'Sắp xếp ôn các môn học hiệu quả',
 ];
@@ -371,7 +371,7 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
                   className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 dark:hover:bg-rose-500/20 transition-colors"
                 >
                   <Flame className="w-3.5 h-3.5" />
-                  <span>Xếp thử tuần có sự kiện giữa tháng (Garena CN)</span>
+                  <span>Xếp thử tuần có sự kiện định kỳ tháng</span>
                 </button>
               )}
             </div>
