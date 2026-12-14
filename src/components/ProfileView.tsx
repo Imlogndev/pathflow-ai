@@ -192,20 +192,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       workingDays: profile.workingDays ?? [1, 2, 3, 4, 5],
                     })
                   }
-                  className={`p-3.5 rounded-xl border text-left transition-all ${
+                  className={`p-3.5 rounded-xl border text-left transition-colors ${
                     active
-                      ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs'
-                      : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                      ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-500/15'
+                      : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:border-zinc-300 dark:hover:border-zinc-700'
                   }`}
                 >
-                  <p className="text-xs font-semibold">{meta.label}</p>
                   <p
-                    className={`text-[11px] mt-1 ${
+                    className={`text-xs font-semibold ${
                       active
-                        ? 'text-zinc-300 dark:text-zinc-600'
-                        : 'text-zinc-500 dark:text-zinc-400'
+                        ? 'text-indigo-700 dark:text-indigo-300'
+                        : 'text-zinc-900 dark:text-zinc-100'
                     }`}
                   >
+                    {meta.label}
+                  </p>
+                  <p className="text-[11px] mt-1 text-zinc-500 dark:text-zinc-400">
                     {meta.shortDesc}
                   </p>
                 </button>
