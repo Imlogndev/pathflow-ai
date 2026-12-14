@@ -1,0 +1,312 @@
+import React, { useRef } from 'react';
+import {
+  LayoutDashboard,
+  Map,
+  CalendarClock,
+  Sparkles,
+  UserCog,
+  Sun,
+  Moon,
+  Download,
+  Upload,
+  LogOut,
+  X,
+  FileUp,
+  Cloud,
+} from 'lucide-react';
+import { NavTab, Roadmap, UserAccount } from '../types';
+import { ACCENT_STYLES } from '../utils/styles';
+import { getRoadmapStats } from '../utils/storage';
+
+interface SidebarProps {
+  account: UserAccount;
+  activeTab: NavTab;
+  onChangeTab: (tab: NavTab) => void;
+  roadmaps: Roadmap[];
+  selectedRoadmapId: string | null;
+  onSelectRoadmap: (id: string) => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  onExportJson: () => void;
+  onImportJson: (file: File) => void;
+  onLogout: () => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  syncMode: 'cloud' | 'local';
+  syncStatus: 'idle' | 'saving' | 'saved' | 'error';
+}
+
+const NAV_ITEMS: {
+  id: NavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
+}[] = [
+  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+  { id: 'roadmaps', label: 'Lộ trình học', icon: Map },
+  { id: 'timeline', label: 'Timeline hằng ngày', icon: CalendarClock },
+  { id: 'import', label: 'Nhập & Chuyển hoá', icon: FileUp, badge: 'Mới' },
+  { id: 'ai-coach', label: 'AI Cố vấn', icon: Sparkles, badge: 'AI' },
+  { id: 'profile', label: 'Hồ sơ & Lịch cố định', icon: UserCog },
+];
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  account,
+  activeTab,
+  onChangeTab,
+  roadmaps,
+  selectedRoadmapId,
+  onSelectRoadmap,
+  theme,
+  onToggleTheme,
+  onExportJson,
+  onImportJson,
+  onLogout,
+  mobileOpen,
+  onCloseMobile,
+  syncMode,
+  syncStatus,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarStyle = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      onImportJson(file);
+      e.target.value = '';
+    }
+  };
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-zinc-50/90 dark:bg-zinc-900/95 border-r border-zinc-200/80 dark:border-zinc-800/90 w-64 select-none">
+      {/* Brand header */}
+      <div className="h-14 px-4 flex items-center justify-between border-b border-zinc-200/70 dark:border-zinc-800/80">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center shadow-sm">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div className="leading-tight">
+            <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+              PathFlow AI
+            </span>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Học tập · Công việc · Đời sống
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onCloseMobile}
+          className="lg:hidden p-1.5 rounded-md text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+          aria-label="Đóng menu"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Active Account Card */}
+      <div className="px-3 pt-3 pb-1">
+        <div className="p-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950/60 flex items-center gap-2.5">
+          <div
+            className={`w-8 h-8 rounded-lg ${avatarStyle.dot} text-white text-xs font-semibold flex items-center justify-center shrink-0`}
+          >
+            {account.displayName.slice(0, 2).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+              {account.displayName}
+            </p>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                @{account.username}
+              </span>
+              <span className="text-zinc-300 dark:text-zinc-700">·</span>
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-medium shrink-0 ${
+                  syncMode === 'cloud'
+                    ? syncStatus === 'error'
+                      ? 'text-rose-500'
+                      : 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-zinc-400'
+                }`}
+              >
+                <Cloud className="w-2.5 h-2.5" />
+                {syncMode === 'cloud'
+                  ? syncStatus === 'saving'
+                    ? 'Đang lưu...'
+                    : syncStatus === 'error'
+                    ? 'Lỗi sync'
+                    : 'Cloud'
+                  : 'Local'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main navigation */}
+      <div className="p-3 space-y-1">
+        <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          Không gian cá nhân
+        </p>
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onChangeTab(item.id);
+                onCloseMobile();
+              }}
+              className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/45 dark:hover:bg-zinc-800/50 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    active ? 'text-indigo-600 dark:text-indigo-400' : ''
+                  }`}
+                />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {item.badge && (
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Roadmaps quick list */}
+      <div className="px-3 py-2 flex-1 overflow-y-auto">
+        <div className="flex items-center justify-between px-2.5 pb-1.5">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            Lộ trình riêng ({roadmaps.length})
+          </p>
+        </div>
+        {roadmaps.length === 0 ? (
+          <p className="px-2.5 py-2 text-xs text-zinc-400 dark:text-zinc-500">
+            Chưa có lộ trình nào.
+          </p>
+        ) : (
+          <div className="space-y-0.5">
+            {roadmaps.map((rm) => {
+              const accent = ACCENT_STYLES[rm.color] || ACCENT_STYLES.indigo;
+              const stats = getRoadmapStats(rm);
+              const isSelected = activeTab === 'roadmaps' && selectedRoadmapId === rm.id;
+              return (
+                <button
+                  key={rm.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectRoadmap(rm.id);
+                    onChangeTab('roadmaps');
+                    onCloseMobile();
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors ${
+                    isSelected
+                      ? 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/45 dark:hover:bg-zinc-800/50 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${accent.dot}`} />
+                    <span className="truncate">{rm.title}</span>
+                  </div>
+                  <span className="text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500 shrink-0">
+                    {stats.percent}%
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Footer actions */}
+      <div className="p-3 border-t border-zinc-200/70 dark:border-zinc-800/80 space-y-1.5">
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            {theme === 'dark' ? (
+              <Sun className="w-3.5 h-3.5" />
+            ) : (
+              <Moon className="w-3.5 h-3.5" />
+            )}
+            {theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
+          </span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+            {theme === 'dark' ? 'Dark' : 'Light'}
+          </span>
+        </button>
+
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={onExportJson}
+            className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            title="Xuất dữ liệu tài khoản này ra JSON"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Xuất JSON</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            title="Nhập dữ liệu từ file JSON"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Nhập JSON</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-500/10 transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Chuyển tài khoản / Đăng xuất</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <aside className="hidden lg:block shrink-0 h-screen sticky top-0">
+        {sidebarContent}
+      </aside>
+
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 lg:hidden bg-zinc-950/45 backdrop-blur-[1px] flex"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) onCloseMobile();
+          }}
+        >
+          <div className="h-full">{sidebarContent}</div>
+        </div>
+      )}
+    </>
+  );
+};

@@ -1,0 +1,471 @@
+import React, { useMemo } from 'react';
+import {
+  CheckCircle2,
+  Circle,
+  Clock,
+  ArrowRight,
+  CalendarPlus,
+  BookOpen,
+  Target,
+  TrendingUp,
+  Sparkles,
+  Scale,
+} from 'lucide-react';
+import {
+  LessonItem,
+  NavTab,
+  Roadmap,
+  TimelineBlock,
+  UserAccount,
+  UserLifestyleProfile,
+} from '../types';
+import {
+  formatDurationVi,
+  formatFullDateVi,
+  formatMinutesToTime,
+  getTodayKey,
+  getWeekDates,
+} from '../utils/date';
+import { calculatePillarBreakdown } from '../utils/scheduler';
+import { getRoadmapStats } from '../utils/storage';
+import {
+  ACCENT_STYLES,
+  CATEGORY_STYLES,
+  FOCUS_STYLE_META,
+  PILLAR_META,
+} from '../utils/styles';
+
+interface OverviewViewProps {
+  account: UserAccount;
+  profile: UserLifestyleProfile;
+  roadmaps: Roadmap[];
+  timelineBlocks: TimelineBlock[];
+  onToggleBlockComplete: (blockId: string) => void;
+  onNavigateTab: (tab: NavTab) => void;
+  onOpenRoadmap: (roadmapId: string) => void;
+  onQuickScheduleLesson: (
+    roadmap: Roadmap,
+    milestoneId: string,
+    lesson: LessonItem
+  ) => void;
+}
+
+export const OverviewView: React.FC<OverviewViewProps> = ({
+  account,
+  profile,
+  roadmaps,
+  timelineBlocks,
+  onToggleBlockComplete,
+  onNavigateTab,
+  onOpenRoadmap,
+  onQuickScheduleLesson,
+}) => {
+  const today = getTodayKey();
+  const weekDates = useMemo(() => getWeekDates(today), [today]);
+
+  const breakdown = useMemo(
+    () => calculatePillarBreakdown(timelineBlocks, weekDates, profile),
+    [timelineBlocks, weekDates, profile]
+  );
+
+  const todayBlocks = timelineBlocks
+    .filter((b) => b.date === today)
+    .sort((a, b) => a.startMinute - b.startMinute);
+
+  const completedToday = todayBlocks.filter((b) => b.completed).length;
+  const totalTodayMinutes = todayBlocks
+    .filter((b) => b.category !== 'break')
+    .reduce((acc, b) => acc + b.durationMinutes, 0);
+
+  const allLessonStats = roadmaps.reduce(
+    (acc, rm) => {
+      const s = getRoadmapStats(rm);
+      return {
+        total: acc.total + s.totalLessons,
+        completed: acc.completed + s.completedLessons,
+      };
+    },
+    { total: 0, completed: 0 }
+  );
+
+  const overallPercent =
+    allLessonStats.total === 0
+      ? 0
+      : Math.round((allLessonStats.completed / allLessonStats.total) * 100);
+
+  const findNextLesson = (roadmap: Roadmap) => {
+    for (const ms of roadmap.milestones) {
+      const next = ms.lessons.find((l) => !l.completed);
+      if (next) return { milestone: ms, lesson: next };
+    }
+    return null;
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+            {formatFullDateVi(today)} · {FOCUS_STYLE_META[profile.focusStyle].label}
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 mt-0.5">
+            Xin chào, {account.displayName}
+          </h1>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+            {account.roleTitle} — cân bằng Học tập, Kiếm tiền, Sinh hoạt và Nghỉ ngơi theo nhịp riêng của bạn.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigateTab('ai-coach')}
+            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/25 transition-colors flex items-center gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Hỏi AI Cố vấn</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('timeline')}
+            className="px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors flex items-center gap-1.5"
+          >
+            <span>Mở Timeline</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* KPI cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium">Điểm cân bằng tuần</span>
+            <Scale className="w-4 h-4 text-indigo-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+              {breakdown.balanceScore}
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">/100 điểm</span>
+          </div>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            {breakdown.shiftsScheduled}/{profile.targetShiftsPerWeek} ca làm mục tiêu tuần này
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium">Tiến độ lộ trình học</span>
+            <TrendingUp className="w-4 h-4 text-emerald-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+              {overallPercent}%
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              {allLessonStats.completed}/{allLessonStats.total} bài
+            </span>
+          </div>
+          <div className="mt-2.5 h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+              style={{ width: `${overallPercent}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium">Việc trên lịch hôm nay</span>
+            <Target className="w-4 h-4 text-sky-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+              {completedToday}/{todayBlocks.length}
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">hoàn thành</span>
+          </div>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            {todayBlocks.length === 0
+              ? 'Chưa có khung giờ nào'
+              : `Còn ${todayBlocks.length - completedToday} đầu việc hôm nay`}
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
+          <div className="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-medium">Thời lượng hoạt động hôm nay</span>
+            <Clock className="w-4 h-4 text-violet-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+              {formatDurationVi(totalTodayMinutes)}
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            Không tính thời gian nghỉ phục hồi
+          </p>
+        </div>
+      </div>
+
+      {/* 4-Pillar Balance Strip */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Phân bổ 4 trụ cột tuần này
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Học tập · Kiếm tiền · Sinh hoạt cuộc sống · Nghỉ ngơi phục hồi
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('profile')}
+            className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+          >
+            Tuỳ chỉnh lịch cố định &amp; ca làm
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {(['study', 'income', 'life', 'rest'] as const).map((pillar) => {
+            const meta = PILLAR_META[pillar];
+            const mins = breakdown.minutes[pillar];
+            const pct =
+              breakdown.totalMinutes === 0
+                ? 0
+                : Math.round((mins / breakdown.totalMinutes) * 100);
+            return (
+              <div
+                key={pillar}
+                className="p-3 rounded-lg border border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 space-y-1.5"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-medium text-zinc-800 dark:text-zinc-200">
+                    <span className={`w-2 h-2 rounded-full ${meta.dot}`} />
+                    {meta.label}
+                  </span>
+                  <span className="text-[11px] font-semibold tabular-nums text-zinc-500">
+                    {pct}%
+                  </span>
+                </div>
+                <p className="text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                  {formatDurationVi(mins)}
+                </p>
+                <div className="h-1.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${meta.colorBar}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Main 2-column content */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Today's Timeline preview */}
+        <section className="lg:col-span-7 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Lịch trình hôm nay
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Đánh dấu nhanh các khung giờ đã hoàn thành
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('timeline')}
+              className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+            >
+              <span>Xem Timeline</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 flex-1">
+            {todayBlocks.length === 0 ? (
+              <div className="p-8 text-center">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  Hôm nay chưa có khung giờ nào.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('ai-coach')}
+                  className="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
+                >
+                  Nhờ AI tự xếp lịch ngay
+                </button>
+              </div>
+            ) : (
+              todayBlocks.map((block) => {
+                const cat = CATEGORY_STYLES[block.category] || CATEGORY_STYLES.work;
+                return (
+                  <div
+                    key={block.id}
+                    className="px-5 py-3 flex items-start gap-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/35 transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onToggleBlockComplete(block.id)}
+                      className="mt-0.5 text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0"
+                      aria-label="Đánh dấu hoàn thành"
+                    >
+                      {block.completed ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <Circle className="w-4 h-4" />
+                      )}
+                    </button>
+
+                    <div className="w-24 shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400 pt-0.5">
+                      {formatMinutesToTime(block.startMinute)} –{' '}
+                      {formatMinutesToTime(block.startMinute + block.durationMinutes)}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className={`text-sm font-medium leading-snug ${
+                          block.completed
+                            ? 'line-through text-zinc-400 dark:text-zinc-500'
+                            : 'text-zinc-800 dark:text-zinc-100'
+                        }`}
+                      >
+                        {block.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium ${cat.badge}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${cat.dot}`} />
+                          {cat.label}
+                        </span>
+                        <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                          {formatDurationVi(block.durationMinutes)}
+                        </span>
+                        {block.linkedRoadmapId && (
+                          <span className="text-[11px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                            <BookOpen className="w-3 h-3" />
+                            Từ lộ trình
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        {/* Active Roadmaps */}
+        <section className="lg:col-span-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Lộ trình của bạn
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Tiến độ &amp; bài học tiếp theo đề xuất
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('roadmaps')}
+              className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+            >
+              <span>Tất cả</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="p-4 space-y-3.5 flex-1">
+            {roadmaps.length === 0 ? (
+              <div className="p-6 text-center">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  Hãy tạo lộ trình học đầu tiên của bạn.
+                </p>
+              </div>
+            ) : (
+              roadmaps.map((rm) => {
+                const stats = getRoadmapStats(rm);
+                const accent = ACCENT_STYLES[rm.color] || ACCENT_STYLES.indigo;
+                const next = findNextLesson(rm);
+
+                return (
+                  <div
+                    key={rm.id}
+                    className="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/60 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenRoadmap(rm.id)}
+                        className="text-left group"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full ${accent.dot}`} />
+                          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                            {rm.title}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          {rm.category} · {stats.completedLessons}/{stats.totalLessons} bài · Còn{' '}
+                          {formatDurationVi(stats.remainingMinutes)}
+                        </p>
+                      </button>
+                      <span className="text-xs font-semibold tabular-nums text-zinc-700 dark:text-zinc-300">
+                        {stats.percent}%
+                      </span>
+                    </div>
+
+                    <div className="h-1.5 w-full rounded-full bg-zinc-200/70 dark:bg-zinc-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${accent.bar} transition-all duration-300`}
+                        style={{ width: `${stats.percent}%` }}
+                      />
+                    </div>
+
+                    {next ? (
+                      <div className="pt-1 flex items-center justify-between gap-2 border-t border-zinc-200/60 dark:border-zinc-800">
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                            Bài học tiếp theo
+                          </p>
+                          <p className="text-xs font-medium text-zinc-700 dark:text-zinc-200 truncate">
+                            {next.lesson.title}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onQuickScheduleLesson(rm, next.milestone.id, next.lesson)
+                          }
+                          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
+                          title="Đưa bài học này vào Timeline"
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                          <span>Xếp lịch</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium pt-1">
+                        Đã hoàn thành tất cả bài học!
+                      </p>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};

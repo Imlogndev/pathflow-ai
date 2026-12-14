@@ -1,0 +1,82 @@
+import { getCloudAccessToken } from './supabaseClient';
+
+export interface ServerAiRequest {
+  action: 'coach' | 'generate-roadmap' | 'analyze-import';
+  model?: string;
+  systemInstruction?: string;
+  prompt: string;
+  imageBase64?: string;
+  imageMimeType?: string;
+}
+
+let cachedServerStatus: { configured: boolean; model: string } | null = null;
+
+export async function checkServerAiStatus(): Promise<{
+  configured: boolean;
+  model: string;
+}> {
+  if (cachedServerStatus) return cachedServerStatus;
+  try {
+    const res = await fetch('/api/ai', { method: 'GET' });
+    if (!res.ok) {
+      cachedServerStatus = { configured: false, model: 'gemini-3.8-flash' };
+      return cachedServerStatus;
+    }
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.includes('application/json')) {
+      cachedServerStatus = { configured: false, model: 'gemini-3.8-flash' };
+      return cachedServerStatus;
+    }
+    const json = (await res.json()) as { configured?: boolean; model?: string };
+    cachedServerStatus = {
+      configured: Boolean(json.configured),
+      model: json.model || 'gemini-3.8-flash',
+    };
+    return cachedServerStatus;
+  } catch {
+    cachedServerStatus = { configured: false, model: 'gemini-3.8-flash' };
+    return cachedServerStatus;
+  }
+}
+
+export async function callServerAi(
+  payload: ServerAiRequest
+): Promise<{ ok: true; text: string } | { ok: false; error: string; unavailable?: boolean }> {
+  try {
+    const token = await getCloudAccessToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch('/api/ai', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.includes('application/json')) {
+      return { ok: false, error: 'Server AI chưa sẵn sàng ở môi trường cục bộ.', unavailable: true };
+    }
+
+    const json = (await res.json()) as { text?: string; error?: string };
+    if (!res.ok || !json.text) {
+      return {
+        ok: false,
+        error: json.error || `HTTP ${res.status}`,
+        unavailable: res.status === 404 || res.status === 503,
+      };
+    }
+
+    return { ok: true, text: json.text };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Không kết nối được /api/ai',
+      unavailable: true,
+    };
+  }
+}

@@ -1,0 +1,645 @@
+import React, { useState } from 'react';
+import {
+  Plus,
+  Trash2,
+  RefreshCw,
+  Calendar,
+  Briefcase,
+  Sparkles,
+  GraduationCap,
+  Sliders,
+} from 'lucide-react';
+import {
+  FocusStyle,
+  FixedWeeklyEvent,
+  MonthlyRecurringEvent,
+  UserAccount,
+  UserLifestyleProfile,
+  WorkShiftTemplate,
+} from '../types';
+import {
+  createId,
+  DAY_OPTIONS,
+  formatMinutesToTime,
+  parseTimeToMinutes,
+} from '../utils/date';
+import { FOCUS_STYLE_META } from '../utils/styles';
+
+interface ProfileViewProps {
+  account: UserAccount;
+  profile: UserLifestyleProfile;
+  onUpdateProfile: (next: UserLifestyleProfile) => void;
+  onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
+}
+
+export const ProfileView: React.FC<ProfileViewProps> = ({
+  account,
+  profile,
+  onUpdateProfile,
+  onAutoGenerateWeek,
+}) => {
+  // New fixed weekly class/event form
+  const [newFixedDay, setNewFixedDay] = useState(1);
+  const [newFixedTitle, setNewFixedTitle] = useState('');
+  const [newFixedSub, setNewFixedSub] = useState('');
+  const [newFixedStart, setNewFixedStart] = useState('07:00');
+  const [newFixedEnd, setNewFixedEnd] = useState('09:15');
+
+  // New work shift form
+  const [newShiftName, setNewShiftName] = useState('');
+  const [newShiftStart, setNewShiftStart] = useState('17:00');
+  const [newShiftEnd, setNewShiftEnd] = useState('22:30');
+
+  // New monthly event form
+  const [newMonthlyTitle, setNewMonthlyTitle] = useState('');
+  const [newMonthlyDay, setNewMonthlyDay] = useState(0);
+  const [newMonthlyWeek, setNewMonthlyWeek] = useState<1 | 2 | 3 | 4>(2);
+  const [newMonthlyStart, setNewMonthlyStart] = useState('12:00');
+  const [newMonthlyEnd, setNewMonthlyEnd] = useState('22:00');
+
+  const handleAddFixed = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFixedTitle.trim()) return;
+    const start = parseTimeToMinutes(newFixedStart);
+    const end = parseTimeToMinutes(newFixedEnd);
+    const duration = Math.max(30, end - start);
+    const item: FixedWeeklyEvent = {
+      id: createId('cls'),
+      dayOfWeek: newFixedDay,
+      title: newFixedTitle.trim(),
+      subtitle: newFixedSub.trim() || undefined,
+      startMinute: start,
+      durationMinutes: duration,
+      category: 'school',
+    };
+    onUpdateProfile({
+      ...profile,
+      fixedWeeklyEvents: [...profile.fixedWeeklyEvents, item],
+    });
+    setNewFixedTitle('');
+    setNewFixedSub('');
+  };
+
+  const handleAddShift = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newShiftName.trim()) return;
+    const start = parseTimeToMinutes(newShiftStart);
+    const end = Math.max(start + 60, parseTimeToMinutes(newShiftEnd));
+    const shift: WorkShiftTemplate = {
+      id: createId('shift'),
+      name: newShiftName.trim(),
+      startMinute: start,
+      endMinute: end,
+      enabled: true,
+    };
+    onUpdateProfile({
+      ...profile,
+      workShifts: [...profile.workShifts, shift],
+    });
+    setNewShiftName('');
+  };
+
+  const handleAddMonthly = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMonthlyTitle.trim()) return;
+    const start = parseTimeToMinutes(newMonthlyStart);
+    const end = Math.max(start + 60, parseTimeToMinutes(newMonthlyEnd));
+    const ev: MonthlyRecurringEvent = {
+      id: createId('me'),
+      title: newMonthlyTitle.trim(),
+      dayOfWeek: newMonthlyDay,
+      weekOfMonth: newMonthlyWeek,
+      startMinute: start,
+      durationMinutes: end - start,
+      category: 'event',
+      enabled: true,
+    };
+    onUpdateProfile({
+      ...profile,
+      monthlyEvents: [...profile.monthlyEvents, ev],
+    });
+    setNewMonthlyTitle('');
+  };
+
+  const dayLabel = (dow: number) =>
+    DAY_OPTIONS.find((d) => d.value === dow)?.label ?? '';
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+            Tài khoản @{account.username} · Cá nhân hóa nhịp sống
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 mt-0.5">
+            Hồ sơ &amp; Lịch cố định cá nhân
+          </h1>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Mỗi người có thời khóa biểu, ca làm và ưu tiên khác nhau — chỉnh tại đây để AI xếp lịch chuẩn nhất cho bạn.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onAutoGenerateWeek(false)}
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Áp dụng &amp; Xếp lịch cân bằng tuần này</span>
+        </button>
+      </div>
+
+      {/* 1. Balance Style & Preferences */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Sliders className="w-4 h-4 text-indigo-500" />
+          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            Phong cách cân bằng 4 trụ cột
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {(['study-first', 'balanced', 'income-first'] as FocusStyle[]).map((style) => {
+            const meta = FOCUS_STYLE_META[style];
+            const active = profile.focusStyle === style;
+            return (
+              <button
+                key={style}
+                type="button"
+                onClick={() =>
+                  onUpdateProfile({
+                    ...profile,
+                    focusStyle: style,
+                    targetShiftsPerWeek:
+                      style === 'study-first' ? 3 : style === 'balanced' ? 4 : 6,
+                  })
+                }
+                className={`p-3.5 rounded-xl border text-left transition-all ${
+                  active
+                    ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15'
+                    : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                }`}
+              >
+                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  {meta.label}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                  {meta.shortDesc}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+          <div>
+            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Số ca làm mục tiêu/tuần
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={10}
+              value={profile.targetShiftsPerWeek}
+              onChange={(e) =>
+                onUpdateProfile({
+                  ...profile,
+                  targetShiftsPerWeek: Math.max(0, Number(e.target.value)),
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Thời gian di chuyển (phút)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={90}
+              step={5}
+              value={profile.commuteMinutes}
+              onChange={(e) =>
+                onUpdateProfile({
+                  ...profile,
+                  commuteMinutes: Math.max(0, Number(e.target.value)),
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Giờ thức dậy
+            </label>
+            <input
+              type="time"
+              value={formatMinutesToTime(profile.wakeTimeMinute)}
+              onChange={(e) =>
+                onUpdateProfile({
+                  ...profile,
+                  wakeTimeMinute: parseTimeToMinutes(e.target.value),
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Giờ đi ngủ
+            </label>
+            <input
+              type="time"
+              value={formatMinutesToTime(profile.sleepTimeMinute)}
+              onChange={(e) =>
+                onUpdateProfile({
+                  ...profile,
+                  sleepTimeMinute: parseTimeToMinutes(e.target.value),
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            Ghi chú lối sống / mục tiêu để AI hiểu bạn hơn
+          </label>
+          <textarea
+            rows={2}
+            value={profile.lifeNote}
+            onChange={(e) =>
+              onUpdateProfile({ ...profile, lifeNote: e.target.value })
+            }
+            className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+          />
+        </div>
+      </section>
+
+      {/* 2. Work Shifts + Monthly Special Events */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Work Shift Templates */}
+        <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <Briefcase className="w-4 h-4 text-sky-500" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Khung ca làm việc ({profile.workShifts.length})
+            </h2>
+          </div>
+
+          <div className="space-y-2">
+            {profile.workShifts.map((shift) => (
+              <div
+                key={shift.id}
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50"
+              >
+                <label className="flex items-center gap-2.5 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shift.enabled}
+                    onChange={() =>
+                      onUpdateProfile({
+                        ...profile,
+                        workShifts: profile.workShifts.map((s) =>
+                          s.id === shift.id ? { ...s, enabled: !s.enabled } : s
+                        ),
+                      })
+                    }
+                    className="rounded border-zinc-300"
+                  />
+                  <div>
+                    <p className="font-medium text-zinc-800 dark:text-zinc-100">
+                      {shift.name}
+                    </p>
+                    <p className="text-[11px] tabular-nums text-zinc-500">
+                      {formatMinutesToTime(shift.startMinute)} –{' '}
+                      {formatMinutesToTime(shift.endMinute)}
+                    </p>
+                  </div>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateProfile({
+                      ...profile,
+                      workShifts: profile.workShifts.filter((s) => s.id !== shift.id),
+                    })
+                  }
+                  className="p-1 text-zinc-400 hover:text-rose-500"
+                  title="Xoá ca"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={handleAddShift} className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+            <p className="text-[11px] font-medium text-zinc-500">Thêm khung ca làm mới</p>
+            <input
+              type="text"
+              value={newShiftName}
+              onChange={(e) => setNewShiftName(e.target.value)}
+              placeholder="Tên ca (VD: Ca gãy, Ca đêm...)"
+              className="w-full px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                value={newShiftStart}
+                onChange={(e) => setNewShiftStart(e.target.value)}
+                className="flex-1 px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+              <span className="text-xs text-zinc-400">→</span>
+              <input
+                type="time"
+                value={newShiftEnd}
+                onChange={(e) => setNewShiftEnd(e.target.value)}
+                className="flex-1 px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Thêm
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Monthly Recurring Events */}
+        <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-rose-500" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Sự kiện định kỳ theo tháng ({profile.monthlyEvents.length})
+            </h2>
+          </div>
+
+          <div className="space-y-2">
+            {profile.monthlyEvents.length === 0 ? (
+              <p className="text-xs text-zinc-400">
+                Chưa có sự kiện định kỳ theo tháng (VD: giải đấu, họp CLB, job cuối tuần).
+              </p>
+            ) : (
+              profile.monthlyEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex items-start justify-between gap-2 px-3 py-2.5 rounded-lg border border-rose-200/70 dark:border-rose-500/25 bg-rose-50/40 dark:bg-rose-950/20"
+                >
+                  <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={ev.enabled}
+                      onChange={() =>
+                        onUpdateProfile({
+                          ...profile,
+                          monthlyEvents: profile.monthlyEvents.map((m) =>
+                            m.id === ev.id ? { ...m, enabled: !m.enabled } : m
+                          ),
+                        })
+                      }
+                      className="mt-0.5 rounded border-zinc-300"
+                    />
+                    <div>
+                      <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {ev.title}
+                      </p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-0.5">
+                        {dayLabel(ev.dayOfWeek)} tuần thứ {ev.weekOfMonth} trong tháng ·{' '}
+                        {formatMinutesToTime(ev.startMinute)}–
+                        {formatMinutesToTime(ev.startMinute + ev.durationMinutes)}
+                      </p>
+                    </div>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateProfile({
+                        ...profile,
+                        monthlyEvents: profile.monthlyEvents.filter((m) => m.id !== ev.id),
+                      })
+                    }
+                    className="p-1 text-zinc-400 hover:text-rose-500"
+                    title="Xoá sự kiện"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form onSubmit={handleAddMonthly} className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+            <p className="text-[11px] font-medium text-zinc-500">Thêm sự kiện định kỳ tháng</p>
+            <input
+              type="text"
+              value={newMonthlyTitle}
+              onChange={(e) => setNewMonthlyTitle(e.target.value)}
+              placeholder="VD: Tổ chức giải Liên Quân Garena, Job sự kiện..."
+              className="w-full px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={newMonthlyDay}
+                onChange={(e) => setNewMonthlyDay(Number(e.target.value))}
+                className="px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              >
+                {DAY_OPTIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={newMonthlyWeek}
+                onChange={(e) =>
+                  setNewMonthlyWeek(Number(e.target.value) as 1 | 2 | 3 | 4)
+                }
+                className="px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              >
+                <option value={1}>Tuần 1 đầu tháng</option>
+                <option value={2}>Tuần 2 (giữa tháng)</option>
+                <option value={3}>Tuần 3 (giữa tháng)</option>
+                <option value={4}>Tuần 4 cuối tháng</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                value={newMonthlyStart}
+                onChange={(e) => setNewMonthlyStart(e.target.value)}
+                className="flex-1 px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+              <span className="text-xs text-zinc-400">→</span>
+              <input
+                type="time"
+                value={newMonthlyEnd}
+                onChange={(e) => setNewMonthlyEnd(e.target.value)}
+                className="flex-1 px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Thêm
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      {/* 3. Fixed Weekly Schedule (School Timetable / Classes) */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <GraduationCap className="w-4 h-4 text-blue-600" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Thời khóa biểu / Lịch cố định hằng tuần ({profile.fixedWeeklyEvents.length} buổi)
+            </h2>
+          </div>
+        </div>
+
+        {/* Grouped by day */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {DAY_OPTIONS.map((d) => {
+            const list = profile.fixedWeeklyEvents
+              .filter((ev) => ev.dayOfWeek === d.value)
+              .sort((a, b) => a.startMinute - b.startMinute);
+
+            return (
+              <div
+                key={d.value}
+                className="p-3 rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-zinc-400" />
+                    {d.label}
+                  </span>
+                  <span className="text-[11px] text-zinc-400">{list.length} buổi</span>
+                </div>
+
+                {list.length === 0 ? (
+                  <p className="text-[11px] text-zinc-400 italic">Trống lịch cố định</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {list.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="p-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                            {ev.title}
+                          </p>
+                          <p className="text-[11px] tabular-nums text-blue-600 dark:text-blue-400">
+                            {formatMinutesToTime(ev.startMinute)}–
+                            {formatMinutesToTime(ev.startMinute + ev.durationMinutes)}
+                          </p>
+                          {ev.subtitle && (
+                            <p className="text-[10px] text-zinc-400 truncate">
+                              {ev.subtitle}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateProfile({
+                              ...profile,
+                              fixedWeeklyEvents: profile.fixedWeeklyEvents.filter(
+                                (item) => item.id !== ev.id
+                              ),
+                            })
+                          }
+                          className="p-1 text-zinc-400 hover:text-rose-500 shrink-0"
+                          title="Xoá buổi học"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Add fixed weekly event form */}
+        <form
+          onSubmit={handleAddFixed}
+          className="pt-3 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+        >
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] text-zinc-500 mb-1">Thứ</label>
+            <select
+              value={newFixedDay}
+              onChange={(e) => setNewFixedDay(Number(e.target.value))}
+              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            >
+              {DAY_OPTIONS.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-3">
+            <label className="block text-[11px] text-zinc-500 mb-1">Tên môn / Lịch cố định *</label>
+            <input
+              type="text"
+              required
+              value={newFixedTitle}
+              onChange={(e) => setNewFixedTitle(e.target.value)}
+              placeholder="VD: PRJ301 - SE21A01"
+              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <label className="block text-[11px] text-zinc-500 mb-1">Phòng / Giảng viên</label>
+            <input
+              type="text"
+              value={newFixedSub}
+              onChange={(e) => setNewFixedSub(e.target.value)}
+              placeholder="VD: Gamma 302 · hoangtv"
+              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] text-zinc-500 mb-1">Bắt đầu – Kết thúc</label>
+            <div className="flex items-center gap-1">
+              <input
+                type="time"
+                value={newFixedStart}
+                onChange={(e) => setNewFixedStart(e.target.value)}
+                className="w-full px-1.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+              <input
+                type="time"
+                value={newFixedEnd}
+                onChange={(e) => setNewFixedEnd(e.target.value)}
+                className="w-full px-1.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Thêm lịch
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+};

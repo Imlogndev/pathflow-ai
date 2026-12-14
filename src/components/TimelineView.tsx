@@ -1,0 +1,683 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  CheckCircle2,
+  Circle,
+  Clock,
+  BookOpen,
+  CalendarPlus,
+  GripVertical,
+  Copy,
+  Trash2,
+  Sparkles,
+} from 'lucide-react';
+import { BlockCategory, LessonItem, Roadmap, TimelineBlock } from '../types';
+import {
+  addDays,
+  formatDurationVi,
+  formatFullDateVi,
+  formatMinutesToTime,
+  formatWeekdayShort,
+  getTodayKey,
+  getWeekDates,
+  parseDateKey,
+} from '../utils/date';
+import { ACCENT_STYLES, CATEGORY_STYLES } from '../utils/styles';
+
+const START_HOUR = 5; // 05:00
+const END_HOUR = 23; // 23:00 (renders up to 24:00)
+const TOTAL_HOURS = END_HOUR - START_HOUR + 1;
+const HOUR_HEIGHT = 64; // px per hour
+const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
+const MIN_START_MINUTE = START_HOUR * 60;
+const MAX_END_MINUTE = (END_HOUR + 1) * 60;
+
+interface PositionedBlock {
+  block: TimelineBlock;
+  col: number;
+  totalCols: number;
+}
+
+function computeOverlapLayout(blocks: TimelineBlock[]): PositionedBlock[] {
+  const sorted = [...blocks].sort(
+    (a, b) => a.startMinute - b.startMinute || b.durationMinutes - a.durationMinutes
+  );
+
+  // Cluster overlapping blocks
+  const clusters: TimelineBlock[][] = [];
+  let currentCluster: TimelineBlock[] = [];
+  let clusterEnd = -1;
+
+  for (const b of sorted) {
+    const end = b.startMinute + b.durationMinutes;
+    if (currentCluster.length === 0 || b.startMinute < clusterEnd) {
+      currentCluster.push(b);
+      clusterEnd = Math.max(clusterEnd, end);
+    } else {
+      clusters.push(currentCluster);
+      currentCluster = [b];
+      clusterEnd = end;
+    }
+  }
+  if (currentCluster.length > 0) clusters.push(currentCluster);
+
+  const result: PositionedBlock[] = [];
+  for (const cluster of clusters) {
+    const colEndTimes: number[] = [];
+    const assigned: { block: TimelineBlock; col: number }[] = [];
+
+    for (const b of cluster) {
+      let col = colEndTimes.findIndex((endTime) => endTime <= b.startMinute);
+      if (col === -1) {
+        col = colEndTimes.length;
+        colEndTimes.push(b.startMinute + b.durationMinutes);
+      } else {
+        colEndTimes[col] = b.startMinute + b.durationMinutes;
+      }
+      assigned.push({ block: b, col });
+    }
+
+    const totalCols = Math.max(1, colEndTimes.length);
+    for (const item of assigned) {
+      result.push({ block: item.block, col: item.col, totalCols });
+    }
+  }
+  return result;
+}
+
+interface TimelineViewProps {
+  selectedDate: string;
+  onChangeDate: (date: string) => void;
+  blocks: TimelineBlock[];
+  roadmaps: Roadmap[];
+  onCreateBlockAt: (date: string, startMinute: number) => void;
+  onEditBlock: (block: TimelineBlock) => void;
+  onUpdateBlock: (block: TimelineBlock) => void;
+  onToggleBlockComplete: (blockId: string) => void;
+  onDuplicateBlockTomorrow: (block: TimelineBlock) => void;
+  onDeleteBlock: (blockId: string) => void;
+  onScheduleLessonToDate: (
+    roadmap: Roadmap,
+    milestoneId: string,
+    lesson: LessonItem,
+    date: string
+  ) => void;
+  onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
+  hasMonthlyEvents: boolean;
+}
+
+export const TimelineView: React.FC<TimelineViewProps> = ({
+  selectedDate,
+  onChangeDate,
+  blocks,
+  roadmaps,
+  onCreateBlockAt,
+  onEditBlock,
+  onUpdateBlock,
+  onToggleBlockComplete,
+  onDuplicateBlockTomorrow,
+  onDeleteBlock,
+  onScheduleLessonToDate,
+  onAutoGenerateWeek,
+  hasMonthlyEvents,
+}) => {
+  const today = getTodayKey();
+  const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
+  const [categoryFilter, setCategoryFilter] = useState<BlockCategory | 'all'>('all');
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  });
+
+  // Live current-time update every minute
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = new Date();
+      setNowMinutes(now.getHours() * 60 + now.getMinutes());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Drag / Resize live state
+  const [dragPreview, setDragPreview] = useState<{
+    blockId: string;
+    startMinute: number;
+    durationMinutes: number;
+    mode: 'move' | 'resize';
+  } | null>(null);
+  const suppressNextClickRef = useRef(false);
+
+  const dayBlocks = useMemo(() => {
+    return blocks
+      .filter((b) => b.date === selectedDate)
+      .filter((b) => (categoryFilter === 'all' ? true : b.category === categoryFilter))
+      .map((b) =>
+        dragPreview && dragPreview.blockId === b.id
+          ? {
+              ...b,
+              startMinute: dragPreview.startMinute,
+              durationMinutes: dragPreview.durationMinutes,
+            }
+          : b
+      );
+  }, [blocks, selectedDate, categoryFilter, dragPreview]);
+
+  const positionedBlocks = useMemo(() => computeOverlapLayout(dayBlocks), [dayBlocks]);
+
+  const allDayBlocks = useMemo(
+    () => blocks.filter((b) => b.date === selectedDate),
+    [blocks, selectedDate]
+  );
+  const completedCount = allDayBlocks.filter((b) => b.completed).length;
+  const focusMinutes = allDayBlocks
+    .filter((b) => b.category !== 'break')
+    .reduce((sum, b) => sum + b.durationMinutes, 0);
+
+  // Uncompleted lessons from roadmaps for quick scheduling panel
+  const pendingLessons = useMemo(() => {
+    const list: { roadmap: Roadmap; milestoneId: string; milestoneTitle: string; lesson: LessonItem }[] = [];
+    for (const rm of roadmaps) {
+      for (const ms of rm.milestones) {
+        for (const ls of ms.lessons) {
+          if (!ls.completed) {
+            list.push({
+              roadmap: rm,
+              milestoneId: ms.id,
+              milestoneTitle: ms.title,
+              lesson: ls,
+            });
+          }
+        }
+      }
+    }
+    return list;
+  }, [roadmaps]);
+
+  // Start pointer drag (move or resize)
+  const startPointerInteraction = (
+    e: React.PointerEvent,
+    block: TimelineBlock,
+    mode: 'move' | 'resize'
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+
+    const startY = e.clientY;
+    const initialStart = block.startMinute;
+    const initialDuration = block.durationMinutes;
+    let moved = false;
+    let latestStart = initialStart;
+    let latestDuration = initialDuration;
+
+    const handlePointerMove = (ev: PointerEvent) => {
+      const deltaY = ev.clientY - startY;
+      if (Math.abs(deltaY) > 4) moved = true;
+      const deltaMinutes = Math.round(deltaY / MINUTE_HEIGHT / 15) * 15;
+
+      if (mode === 'move') {
+        const nextStart = Math.max(
+          MIN_START_MINUTE,
+          Math.min(MAX_END_MINUTE - initialDuration, initialStart + deltaMinutes)
+        );
+        latestStart = nextStart;
+      } else {
+        const nextDuration = Math.max(
+          15,
+          Math.min(MAX_END_MINUTE - initialStart, initialDuration + deltaMinutes)
+        );
+        latestDuration = nextDuration;
+      }
+
+      if (moved) {
+        setDragPreview({
+          blockId: block.id,
+          startMinute: latestStart,
+          durationMinutes: latestDuration,
+          mode,
+        });
+      }
+    };
+
+    const handlePointerUp = () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      if (moved) {
+        suppressNextClickRef.current = true;
+        setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 80);
+        if (latestStart !== initialStart || latestDuration !== initialDuration) {
+          onUpdateBlock({
+            ...block,
+            startMinute: latestStart,
+            durationMinutes: latestDuration,
+          });
+        }
+      }
+      setDragPreview(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+  };
+
+  const hours = Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i);
+  const showNowLine =
+    selectedDate === today && nowMinutes >= MIN_START_MINUTE && nowMinutes <= MAX_END_MINUTE;
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+            {selectedDate === today ? 'Hôm nay' : 'Lịch ngày'} ·{' '}
+            {completedCount}/{allDayBlocks.length} hoàn thành · {formatDurationVi(focusMinutes)}
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 mt-0.5">
+            {formatFullDateVi(selectedDate)}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5">
+            <button
+              type="button"
+              onClick={() => onChangeDate(addDays(selectedDate, -1))}
+              className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              aria-label="Ngày trước"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeDate(today)}
+              className="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              Hôm nay
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeDate(addDays(selectedDate, 1))}
+              className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              aria-label="Ngày sau"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onAutoGenerateWeek(false)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/25 transition-colors"
+            title="AI tự xếp lịch cân bằng cả tuần đang xem theo hồ sơ của bạn"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI Xếp tuần</span>
+          </button>
+
+          {hasMonthlyEvents && (
+            <button
+              type="button"
+              onClick={() => onAutoGenerateWeek(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 dark:hover:bg-rose-500/25 transition-colors"
+              title="Mô phỏng tuần có sự kiện định kỳ giữa tháng (VD: giải Liên Quân Garena)"
+            >
+              <span>Tuần sự kiện tháng</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onCreateBlockAt(selectedDate, 9 * 60)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm khung giờ</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 7-day week selector */}
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+        {weekDates.map((dk) => {
+          const isSelected = dk === selectedDate;
+          const isToday = dk === today;
+          const dayNum = parseDateKey(dk).getDate();
+          const count = blocks.filter((b) => b.date === dk).length;
+
+          return (
+            <button
+              key={dk}
+              type="button"
+              onClick={() => onChangeDate(dk)}
+              className={`py-2 px-1 sm:px-2.5 rounded-xl border text-center transition-all ${
+                isSelected
+                  ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs'
+                  : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+              }`}
+            >
+              <p
+                className={`text-[11px] font-medium ${
+                  isSelected
+                    ? 'text-zinc-300 dark:text-zinc-600'
+                    : isToday
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-zinc-400 dark:text-zinc-500'
+                }`}
+              >
+                {formatWeekdayShort(dk)}
+              </p>
+              <p className="text-sm font-semibold tabular-nums mt-0.5">{dayNum}</p>
+              <div className="mt-1 flex items-center justify-center gap-1 h-2">
+                {count > 0 && (
+                  <span
+                    className={`text-[10px] tabular-nums leading-none ${
+                      isSelected
+                        ? 'text-zinc-300 dark:text-zinc-600'
+                        : 'text-zinc-400 dark:text-zinc-500'
+                    }`}
+                  >
+                    {count} việc
+                  </span>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Category filters */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter('all')}
+          className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+            categoryFilter === 'all'
+              ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+              : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+          }`}
+        >
+          Tất cả ({allDayBlocks.length})
+        </button>
+        {(Object.keys(CATEGORY_STYLES) as BlockCategory[]).map((cat) => {
+          const st = CATEGORY_STYLES[cat];
+          const active = categoryFilter === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                active
+                  ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${st.dot}`} />
+              <span>{st.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main grid: Hourly Timeline Canvas + Pending Lessons Backlog */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Hourly Canvas */}
+        <div className="lg:col-span-8 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+            <span>Nhấp vào khung giờ trống để thêm mới · Kéo thẻ để dời giờ · Kéo mép dưới để đổi thời lượng</span>
+          </div>
+
+          <div className="overflow-y-auto max-h-[70vh] relative select-none">
+            <div
+              className="relative"
+              style={{ height: `${TOTAL_HOURS * HOUR_HEIGHT}px` }}
+            >
+              {/* Background hour rows */}
+              {hours.map((hour, idx) => (
+                <div
+                  key={hour}
+                  onClick={() => onCreateBlockAt(selectedDate, hour * 60)}
+                  className="absolute inset-x-0 flex group cursor-pointer hover:bg-indigo-50/40 dark:hover:bg-indigo-500/5 transition-colors"
+                  style={{
+                    top: `${idx * HOUR_HEIGHT}px`,
+                    height: `${HOUR_HEIGHT}px`,
+                  }}
+                >
+                  <div className="w-16 shrink-0 pr-3 pt-1 text-right text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500 border-r border-zinc-100 dark:border-zinc-800/80">
+                    {String(hour).padStart(2, '0')}:00
+                  </div>
+                  <div className="flex-1 border-t border-zinc-100 dark:border-zinc-800/80 relative">
+                    <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-zinc-100/80 dark:border-zinc-800/40 pointer-events-none" />
+                    <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute right-3 top-1.5 text-[11px] text-indigo-500 dark:text-indigo-400 pointer-events-none">
+                      + Thêm lúc {String(hour).padStart(2, '0')}:00
+                    </span>
+                  </div>
+                </div>
+              ))}
+
+              {/* Current time line */}
+              {showNowLine && (
+                <div
+                  className="absolute left-14 right-0 z-20 pointer-events-none flex items-center"
+                  style={{ top: `${(nowMinutes - MIN_START_MINUTE) * MINUTE_HEIGHT}px` }}
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 -ml-1 shadow-xs" />
+                  <div className="flex-1 h-[1.5px] bg-rose-500" />
+                </div>
+              )}
+
+              {/* Scheduled Time Blocks */}
+              <div className="absolute top-0 bottom-0 left-16 right-2 pointer-events-none">
+                {positionedBlocks.map(({ block, col, totalCols }) => {
+                  const clampedStart = Math.max(MIN_START_MINUTE, block.startMinute);
+                  const topPx = (clampedStart - MIN_START_MINUTE) * MINUTE_HEIGHT;
+                  const heightPx = Math.max(28, block.durationMinutes * MINUTE_HEIGHT - 3);
+                  const widthPercent = 100 / totalCols;
+                  const leftPercent = col * widthPercent;
+                  const cat = CATEGORY_STYLES[block.category] || CATEGORY_STYLES.work;
+                  const isDraggingThis = dragPreview?.blockId === block.id;
+                  const isCompact = block.durationMinutes <= 35;
+
+                  return (
+                    <div
+                      key={block.id}
+                      style={{
+                        top: `${topPx + 1}px`,
+                        height: `${heightPx}px`,
+                        left: `calc(${leftPercent}% + 3px)`,
+                        width: `calc(${widthPercent}% - 6px)`,
+                      }}
+                      onPointerDown={(e) => startPointerInteraction(e, block, 'move')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (suppressNextClickRef.current) return;
+                        onEditBlock(block);
+                      }}
+                      className={`group pointer-events-auto absolute rounded-lg border overflow-hidden cursor-grab active:cursor-grabbing transition-shadow ${
+                        cat.cardBg
+                      } ${cat.cardBorder} ${
+                        isDraggingThis
+                          ? 'z-30 shadow-lg ring-2 ring-indigo-500/40 opacity-95'
+                          : 'z-10 hover:shadow-md'
+                      } ${block.completed ? 'opacity-65' : ''}`}
+                    >
+                      {/* Left color indicator bar */}
+                      <div className={`absolute left-0 top-0 bottom-0 w-1 ${cat.accentBar}`} />
+
+                      <div className="pl-2.5 pr-2 py-1.5 h-full flex flex-col justify-between">
+                        <div className="flex items-start justify-between gap-1.5 min-w-0">
+                          <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleBlockComplete(block.id);
+                              }}
+                              className="mt-0.5 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 shrink-0"
+                              aria-label="Hoàn thành khung giờ"
+                            >
+                              {block.completed ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                              ) : (
+                                <Circle className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <p
+                                  className={`text-xs font-semibold truncate ${
+                                    block.completed
+                                      ? 'line-through text-zinc-500 dark:text-zinc-400'
+                                      : 'text-zinc-900 dark:text-zinc-100'
+                                  }`}
+                                >
+                                  {block.title}
+                                </p>
+                              </div>
+                              {!isCompact && (
+                                <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
+                                  <span>
+                                    {formatMinutesToTime(block.startMinute)} –{' '}
+                                    {formatMinutesToTime(
+                                      block.startMinute + block.durationMinutes
+                                    )}
+                                  </span>
+                                  <span>·</span>
+                                  <span>{formatDurationVi(block.durationMinutes)}</span>
+                                  {block.linkedRoadmapId && (
+                                    <span className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400">
+                                      <BookOpen className="w-3 h-3" />
+                                    </span>
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Hover actions */}
+                          <div
+                            onPointerDown={(e) => e.stopPropagation()}
+                            className="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDuplicateBlockTomorrow(block);
+                              }}
+                              className="p-1 rounded hover:bg-white/70 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                              title="Nhân bản sang ngày mai"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteBlock(block.id);
+                              }}
+                              className="p-1 rounded hover:bg-white/70 dark:hover:bg-zinc-800 text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400"
+                              title="Xoá khung giờ"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                            <GripVertical className="w-3 h-3 text-zinc-400" />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom resize handle */}
+                      <div
+                        onPointerDown={(e) => startPointerInteraction(e, block, 'resize')}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize flex items-center justify-center hover:bg-zinc-900/10 dark:hover:bg-white/10"
+                        title="Kéo để thay đổi thời lượng"
+                      >
+                        <span className="w-8 h-0.5 rounded-full bg-zinc-400/50 opacity-0 group-hover:opacity-100" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right sidebar: Pending Roadmap Lessons to schedule */}
+        <aside className="lg:col-span-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-zinc-100 dark:border-zinc-800">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Bài học chờ xếp lịch
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Chọn nhanh bài học từ Lộ trình để gắn vào khung giờ ngày đang xem.
+            </p>
+          </div>
+
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[64vh] overflow-y-auto">
+            {pendingLessons.length === 0 ? (
+              <div className="p-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
+                Tuyệt vời! Tất cả bài học trong các lộ trình đều đã hoàn thành.
+              </div>
+            ) : (
+              pendingLessons.map(({ roadmap, milestoneId, lesson }) => {
+                const rmAccent = ACCENT_STYLES[roadmap.color] || ACCENT_STYLES.indigo;
+                const alreadyToday = allDayBlocks.some(
+                  (b) => b.linkedLessonId === lesson.id
+                );
+
+                return (
+                  <div
+                    key={lesson.id}
+                    className="p-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/35 transition-colors flex items-start justify-between gap-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${rmAccent.dot}`} />
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                          {roadmap.title}
+                        </span>
+                      </div>
+                      <p className="text-xs font-medium text-zinc-800 dark:text-zinc-100 mt-1 leading-snug">
+                        {lesson.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[11px] text-zinc-400 dark:text-zinc-500">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <Clock className="w-3 h-3 shrink-0" />
+                          {formatDurationVi(lesson.estimatedMinutes)}
+                        </span>
+                        {alreadyToday && (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium whitespace-nowrap">
+                            Đã xếp lịch
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onScheduleLessonToDate(roadmap, milestoneId, lesson, selectedDate)
+                      }
+                      className="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
+                      title="Đưa vào khung giờ ngày đang chọn"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5" />
+                      <span>Xếp</span>
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};

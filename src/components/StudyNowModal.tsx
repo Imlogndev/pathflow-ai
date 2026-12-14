@@ -1,0 +1,631 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  CheckCircle2,
+  ExternalLink,
+  Plus,
+  Trash2,
+  Video,
+  FileText,
+  Link as LinkIcon,
+  StickyNote,
+  Upload,
+  BookOpen,
+  Loader2,
+} from 'lucide-react';
+import {
+  LessonItem,
+  LessonResource,
+  LessonResourceType,
+  Roadmap,
+} from '../types';
+import { createId, formatDurationVi } from '../utils/date';
+import {
+  detectResourceType,
+  extractYouTubeEmbedUrl,
+} from '../services/importService';
+import { isSupabaseConfigured } from '../services/supabaseClient';
+import { uploadStudyFileToCloud } from '../services/cloudService';
+import { Modal } from './Modal';
+
+interface StudyNowModalProps {
+  open: boolean;
+  userId: string;
+  roadmap: Roadmap | null;
+  milestoneId: string | null;
+  lesson: LessonItem | null;
+  onClose: () => void;
+  onUpdateLesson: (
+    roadmapId: string,
+    milestoneId: string,
+    updatedLesson: LessonItem
+  ) => void;
+  onToggleComplete: (
+    roadmapId: string,
+    milestoneId: string,
+    lessonId: string
+  ) => void;
+}
+
+function getAllResources(lesson: LessonItem): LessonResource[] {
+  const list = [...(lesson.resources ?? [])];
+  if (lesson.resourceUrl && !list.some((r) => r.url === lesson.resourceUrl)) {
+    list.unshift({
+      id: 'legacy_url',
+      title: 'Đường dẫn tài liệu chính',
+      url: lesson.resourceUrl,
+      type: detectResourceType(lesson.resourceUrl),
+    });
+  }
+  return list;
+}
+
+export const StudyNowModal: React.FC<StudyNowModalProps> = ({
+  open,
+  userId,
+  roadmap,
+  milestoneId,
+  lesson,
+  onClose,
+  onUpdateLesson,
+  onToggleComplete,
+}) => {
+  // Study timer state
+  const [durationMins, setDurationMins] = useState(25);
+  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
+  const [running, setRunning] = useState(false);
+
+  // Selected resource for inline preview (YouTube / note / file)
+  const [activeResourceId, setActiveResourceId] = useState<string | null>(null);
+
+  // Notes editing
+  const [notesDraft, setNotesDraft] = useState('');
+
+  // Quick add resource form
+  const [addingRes, setAddingRes] = useState(false);
+  const [resTitle, setResTitle] = useState('');
+  const [resUrl, setResUrl] = useState('');
+  const [resNoteContent, setResNoteContent] = useState('');
+  const [resKind, setResKind] = useState<'url' | 'note'>('url');
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!lesson || !open) return;
+    const defaultMin = Math.min(60, Math.max(15, lesson.estimatedMinutes || 25));
+    setDurationMins(defaultMin);
+    setSecondsLeft(defaultMin * 60);
+    setRunning(false);
+    setNotesDraft(lesson.notes ?? '');
+    const all = getAllResources(lesson);
+    setActiveResourceId(all[0]?.id ?? null);
+    setAddingRes(false);
+  }, [lesson?.id, open]);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  if (!open || !roadmap || !milestoneId || !lesson) return null;
+
+  const resources = getAllResources(lesson);
+  const activeResource =
+    resources.find((r) => r.id === activeResourceId) ?? resources[0] ?? null;
+  const ytEmbedUrl = extractYouTubeEmbedUrl(activeResource?.url);
+
+  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const ss = String(secondsLeft % 60).padStart(2, '0');
+
+  const commitLessonUpdate = (patch: Partial<LessonItem>) => {
+    onUpdateLesson(roadmap.id, milestoneId, {
+      ...lesson,
+      ...patch,
+    });
+  };
+
+  const handleSaveNotes = () => {
+    if (notesDraft.trim() !== (lesson.notes ?? '')) {
+      commitLessonUpdate({ notes: notesDraft.trim() || undefined });
+    }
+  };
+
+  const handleAddResource = (e: React.FormEvent) => {
+    e.preventDefault();
+    const current = getAllResources(lesson).filter((r) => r.id !== 'legacy_url');
+    if (resKind === 'url') {
+      if (!resUrl.trim()) return;
+      const newRes: LessonResource = {
+        id: createId('res'),
+        title: resTitle.trim() || resUrl.replace(/^https?:\/\/(www\.)?/, '').slice(0, 42),
+        url: resUrl.trim(),
+        type: detectResourceType(resUrl.trim()),
+      };
+      const nextList = [...current, newRes];
+      commitLessonUpdate({
+        resources: nextList,
+        resourceUrl: nextList[0]?.url,
+      });
+      setActiveResourceId(newRes.id);
+    } else {
+      if (!resNoteContent.trim()) return;
+      const newRes: LessonResource = {
+        id: createId('res'),
+        title: resTitle.trim() || 'Tài liệu ghi chú nhanh',
+        content: resNoteContent.trim(),
+        type: 'note',
+      };
+      const nextList = [...current, newRes];
+      commitLessonUpdate({ resources: nextList });
+      setActiveResourceId(newRes.id);
+    }
+    setResTitle('');
+    setResUrl('');
+    setResNoteContent('');
+    setAddingRes(false);
+  };
+
+  const handleUploadLocalFile = async (file: File) => {
+    setUploadError('');
+    const current = getAllResources(lesson).filter((r) => r.id !== 'legacy_url');
+
+    // In Cloud mode (Supabase Storage), upload PDFs / images / docs permanently!
+    if (isSupabaseConfigured) {
+      setUploadingFile(true);
+      try {
+        const uploaded = await uploadStudyFileToCloud(userId, file);
+        if (uploaded) {
+          const newRes: LessonResource = {
+            id: createId('res'),
+            title: uploaded.fileName,
+            fileName: uploaded.fileName,
+            url: uploaded.url,
+            type: detectResourceType(uploaded.url, uploaded.fileName),
+          };
+          commitLessonUpdate({
+            resources: [...current, newRes],
+            resourceUrl: lesson.resourceUrl || uploaded.url,
+          });
+          setActiveResourceId(newRes.id);
+          return;
+        }
+      } catch (err) {
+        setUploadError(err instanceof Error ? err.message : 'Lỗi tải file lên Cloud');
+        return;
+      } finally {
+        setUploadingFile(false);
+      }
+    }
+
+    if (file.type.startsWith('text/') || /\.(md|txt|json|js|ts|java|sql|py|html|css)$/i.test(file.name)) {
+      const text = await file.text();
+      const newRes: LessonResource = {
+        id: createId('res'),
+        title: file.name,
+        fileName: file.name,
+        content: text.slice(0, 40000),
+        type: 'file',
+      };
+      commitLessonUpdate({ resources: [...current, newRes] });
+      setActiveResourceId(newRes.id);
+      return;
+    }
+
+    if (file.type.startsWith('image/') && file.size <= 1.5 * 1024 * 1024) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const newRes: LessonResource = {
+          id: createId('res'),
+          title: file.name,
+          fileName: file.name,
+          url: String(reader.result ?? ''),
+          type: 'file',
+        };
+        commitLessonUpdate({ resources: [...current, newRes] });
+        setActiveResourceId(newRes.id);
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    // For larger PDFs/files, store metadata + temporary object URL
+    const objUrl = URL.createObjectURL(file);
+    const newRes: LessonResource = {
+      id: createId('res'),
+      title: file.name,
+      fileName: file.name,
+      url: objUrl,
+      type: detectResourceType(undefined, file.name),
+    };
+    commitLessonUpdate({ resources: [...current, newRes] });
+    setActiveResourceId(newRes.id);
+  };
+
+  const handleDeleteResource = (resId: string) => {
+    const nextList = getAllResources(lesson).filter(
+      (r) => r.id !== resId && r.id !== 'legacy_url'
+    );
+    commitLessonUpdate({
+      resources: nextList,
+      resourceUrl: nextList.find((r) => r.url)?.url,
+    });
+    if (activeResourceId === resId) {
+      setActiveResourceId(nextList[0]?.id ?? null);
+    }
+  };
+
+  const renderResIcon = (type: LessonResourceType) => {
+    if (type === 'video') return <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />;
+    if (type === 'doc') return <FileText className="w-3.5 h-3.5 text-blue-500 shrink-0" />;
+    if (type === 'note' || type === 'file')
+      return <StickyNote className="w-3.5 h-3.5 text-amber-500 shrink-0" />;
+    return <LinkIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />;
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={`Học ngay: ${lesson.title}`}
+      subtitle={`Thuộc lộ trình "${roadmap.title}" · Ước tính ${formatDurationVi(lesson.estimatedMinutes)}`}
+      onClose={() => {
+        handleSaveNotes();
+        onClose();
+      }}
+      maxWidthClass="max-w-4xl"
+    >
+      <div className="space-y-5">
+        {/* Top Focus Timer Bar */}
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="text-2xl font-bold font-mono tabular-nums text-zinc-900 dark:text-zinc-100 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+              {mm}:{ss}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setRunning((r) => !r)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+              >
+                {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                <span>{running ? 'Tạm dừng' : 'Bắt đầu học'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRunning(false);
+                  setSecondsLeft(durationMins * 60);
+                }}
+                className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                title="Đặt lại bộ đếm"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[25, 45, 60].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setDurationMins(m);
+                  setSecondsLeft(m * 60);
+                  setRunning(false);
+                }}
+                className={`px-2 py-1 rounded-md text-[11px] font-medium border ${
+                  durationMins === m
+                    ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                    : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                {m}p
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => onToggleComplete(roadmap.id, milestoneId, lesson.id)}
+              className={`ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                lesson.completed
+                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                  : 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/70'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{lesson.completed ? 'Đã hoàn thành' : 'Đánh dấu hoàn thành'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Main 2-column Study Room: Resource List + Viewer & Notes */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* Left: Resource list + quick add */}
+          <div className="lg:col-span-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Tài liệu &amp; Đường dẫn ({resources.length})
+              </h3>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={uploadingFile}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60"
+                  title={
+                    isSupabaseConfigured
+                      ? 'Tải PDF / ảnh / tài liệu lên Supabase Cloud (tối đa 15MB)'
+                      : 'Đính kèm file tài liệu từ máy'
+                  }
+                >
+                  {uploadingFile ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Upload className="w-3 h-3" />
+                  )}
+                  {uploadingFile ? 'Đang tải...' : 'File'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddingRes((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900"
+                >
+                  <Plus className="w-3 h-3" />
+                  Thêm link
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleUploadLocalFile(f);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            {uploadError && (
+              <p className="text-[11px] text-rose-600 dark:text-rose-400">{uploadError}</p>
+            )}
+
+            {addingRes && (
+              <form
+                onSubmit={handleAddResource}
+                className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2.5"
+              >
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setResKind('url')}
+                    className={`flex-1 py-1 rounded-md text-[11px] font-medium ${
+                      resKind === 'url'
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    Đường dẫn (URL / YouTube)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResKind('note')}
+                    className={`flex-1 py-1 rounded-md text-[11px] font-medium ${
+                      resKind === 'note'
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    Nội dung tóm tắt
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  value={resTitle}
+                  onChange={(e) => setResTitle(e.target.value)}
+                  placeholder="Tên tài liệu (VD: Video bài giảng Servlet)"
+                  className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                />
+
+                {resKind === 'url' ? (
+                  <input
+                    type="url"
+                    required
+                    value={resUrl}
+                    onChange={(e) => setResUrl(e.target.value)}
+                    placeholder="https://youtube.com/... hoặc Google Drive / Docs"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                  />
+                ) : (
+                  <textarea
+                    rows={3}
+                    required
+                    value={resNoteContent}
+                    onChange={(e) => setResNoteContent(e.target.value)}
+                    placeholder="Dán đoạn tóm tắt bài học hoặc công thức..."
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                  />
+                )}
+
+                <div className="flex justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAddingRes(false)}
+                    className="px-2.5 py-1 rounded-md text-[11px] text-zinc-500"
+                  >
+                    Huỷ
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-3 py-1 rounded-md text-[11px] font-medium bg-indigo-600 text-white"
+                  >
+                    Lưu tài liệu
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {resources.length === 0 ? (
+              <div className="p-5 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 text-center space-y-1.5">
+                <BookOpen className="w-5 h-5 text-zinc-400 mx-auto" />
+                <p className="text-xs text-zinc-500">Chưa có tài liệu nào gắn với bài học này.</p>
+                <p className="text-[11px] text-zinc-400">
+                  Bấm <strong>+ Thêm link</strong> hoặc <strong>File</strong> để đính kèm video YouTube, Google Docs, Slide hoặc ghi chú!
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                {resources.map((res) => {
+                  const selected = activeResource?.id === res.id;
+                  return (
+                    <div
+                      key={res.id}
+                      onClick={() => setActiveResourceId(res.id)}
+                      className={`p-2.5 rounded-lg border cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                        selected
+                          ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-500/15'
+                          : 'border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {renderResIcon(res.type)}
+                        <span className="text-xs font-medium text-zinc-800 dark:text-zinc-100 truncate">
+                          {res.title}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {res.url && !res.url.startsWith('data:') && (
+                          <a
+                            href={res.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1 text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+                            title="Mở trong tab mới"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteResource(res.id);
+                          }}
+                          className="p-1 text-zinc-400 hover:text-rose-500"
+                          title="Xoá tài liệu"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Active Resource Viewer + Live Study Notes */}
+          <div className="lg:col-span-7 space-y-3">
+            {activeResource && (
+              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60 overflow-hidden">
+                <div className="px-3.5 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 truncate">
+                    {activeResource.title}
+                  </span>
+                  {activeResource.url && !activeResource.url.startsWith('data:') && (
+                    <a
+                      href={activeResource.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+                    >
+                      <span>Mở link học</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+
+                {ytEmbedUrl ? (
+                  <div className="aspect-video w-full bg-black">
+                    <iframe
+                      src={ytEmbedUrl}
+                      title={activeResource.title}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : activeResource.url?.startsWith('data:image/') ? (
+                  <div className="p-3 bg-white dark:bg-zinc-900">
+                    <img
+                      src={activeResource.url}
+                      alt={activeResource.title}
+                      className="max-h-60 mx-auto rounded-lg object-contain"
+                    />
+                  </div>
+                ) : activeResource.content ? (
+                  <pre className="p-3.5 text-xs text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap font-sans max-h-56 overflow-y-auto leading-relaxed">
+                    {activeResource.content}
+                  </pre>
+                ) : (
+                  <div className="p-4 flex items-center justify-between gap-3">
+                    <p className="text-xs text-zinc-500 truncate">{activeResource.url}</p>
+                    {activeResource.url && (
+                      <a
+                        href={activeResource.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Mở học ngay
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Live Study Notes */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Ghi chú trong lúc học (tự động lưu)
+                </label>
+                <button
+                  type="button"
+                  onClick={handleSaveNotes}
+                  className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Lưu ghi chú
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                value={notesDraft}
+                onChange={(e) => setNotesDraft(e.target.value)}
+                onBlur={handleSaveNotes}
+                placeholder="Ghi lại ý chính, đoạn code cần nhớ hoặc câu hỏi cho giảng viên..."
+                className="w-full px-3 py-2 rounded-xl text-xs leading-relaxed border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+};
