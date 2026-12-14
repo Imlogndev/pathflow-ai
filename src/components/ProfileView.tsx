@@ -15,6 +15,7 @@ import {
   MonthlyRecurringEvent,
   UserAccount,
   UserLifestyleProfile,
+  UserMode,
   WorkShiftTemplate,
 } from '../types';
 import {
@@ -23,7 +24,7 @@ import {
   formatMinutesToTime,
   parseTimeToMinutes,
 } from '../utils/date';
-import { FOCUS_STYLE_META } from '../utils/styles';
+import { FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
 
 interface ProfileViewProps {
   account: UserAccount;
@@ -124,6 +125,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const dayLabel = (dow: number) =>
     DAY_OPTIONS.find((d) => d.value === dow)?.label ?? '';
 
+  const userMode: UserMode = profile.userMode ?? 'student';
+  const workingDays = profile.workingDays ?? [1, 2, 3, 4, 5];
+
+  const toggleWorkingDay = (dow: number) => {
+    const exists = workingDays.includes(dow);
+    const nextDays = exists
+      ? workingDays.filter((d) => d !== dow)
+      : [...workingDays, dow];
+    onUpdateProfile({
+      ...profile,
+      workingDays: nextDays,
+    });
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
@@ -150,9 +165,153 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </div>
 
-      {/* 1. Balance Style & Preferences */}
-      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
-        <div className="flex items-center gap-2">
+      {/* 1. User Role Mode & Balance Style */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-5">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Briefcase className="w-4 h-4 text-sky-500" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Chế độ lập lịch theo vai trò
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {(['professional', 'student', 'freelancer'] as UserMode[]).map((m) => {
+              const meta = USER_MODE_META[m];
+              const active = userMode === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() =>
+                    onUpdateProfile({
+                      ...profile,
+                      userMode: m,
+                      workStartMinute: profile.workStartMinute ?? 8 * 60 + 30,
+                      workEndMinute: profile.workEndMinute ?? 17 * 60 + 30,
+                      workingDays: profile.workingDays ?? [1, 2, 3, 4, 5],
+                    })
+                  }
+                  className={`p-3.5 rounded-xl border text-left transition-all ${
+                    active
+                      ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs'
+                      : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                  }`}
+                >
+                  <p className="text-xs font-semibold">{meta.label}</p>
+                  <p
+                    className={`text-[11px] mt-1 ${
+                      active
+                        ? 'text-zinc-300 dark:text-zinc-600'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                  >
+                    {meta.shortDesc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Office hours configuration for Working Professionals & Freelancers */}
+        {userMode !== 'student' && (
+          <div className="p-4 rounded-xl border border-sky-200/80 dark:border-sky-500/30 bg-sky-50/40 dark:bg-sky-950/20 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  Khung giờ làm việc hành chính &amp; ngày làm việc
+                </h3>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  AI sẽ tự chia Deep Work buổi sáng, phối hợp/họp, nghỉ trưa, triển khai dự án chiều và chốt việc cuối ngày đúng khung này.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { label: '08:00–17:00', s: 8 * 60, e: 17 * 60 },
+                  { label: '08:30–17:30', s: 8 * 60 + 30, e: 17 * 60 + 30 },
+                  { label: '09:00–18:00', s: 9 * 60, e: 18 * 60 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      onUpdateProfile({
+                        ...profile,
+                        workStartMinute: preset.s,
+                        workEndMinute: preset.e,
+                      })
+                    }
+                    className="px-2 py-1 rounded-md text-[11px] font-medium border border-sky-200 dark:border-sky-500/30 bg-white dark:bg-zinc-900 text-sky-700 dark:text-sky-300 hover:bg-sky-100/70"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  Bắt đầu làm việc
+                </label>
+                <input
+                  type="time"
+                  value={formatMinutesToTime(profile.workStartMinute ?? 8 * 60 + 30)}
+                  onChange={(e) =>
+                    onUpdateProfile({
+                      ...profile,
+                      workStartMinute: parseTimeToMinutes(e.target.value),
+                    })
+                  }
+                  className="w-full px-3 py-1.5 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  Kết thúc làm việc
+                </label>
+                <input
+                  type="time"
+                  value={formatMinutesToTime(profile.workEndMinute ?? 17 * 60 + 30)}
+                  onChange={(e) =>
+                    onUpdateProfile({
+                      ...profile,
+                      workEndMinute: parseTimeToMinutes(e.target.value),
+                    })
+                  }
+                  className="w-full px-3 py-1.5 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                />
+              </div>
+              <div className="sm:col-span-6">
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  Các ngày đi làm trong tuần
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {DAY_OPTIONS.map((d) => {
+                    const active = workingDays.includes(d.value);
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => toggleWorkingDay(d.value)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                          active
+                            ? 'border-sky-600 bg-sky-600 text-white'
+                            : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-800">
           <Sliders className="w-4 h-4 text-indigo-500" />
           <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
             Phong cách cân bằng 4 trụ cột
@@ -500,7 +659,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="flex items-center gap-2">
             <GraduationCap className="w-4 h-4 text-blue-600" />
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              Thời khóa biểu / Lịch cố định hằng tuần ({profile.fixedWeeklyEvents.length} buổi)
+              {userMode === 'student'
+                ? `Thời khóa biểu / Lịch cố định hằng tuần (${profile.fixedWeeklyEvents.length} buổi)`
+                : `Lịch họp định kỳ & Lịch cố định hằng tuần (${profile.fixedWeeklyEvents.length} buổi)`}
             </h2>
           </div>
         </div>
@@ -598,7 +759,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               required
               value={newFixedTitle}
               onChange={(e) => setNewFixedTitle(e.target.value)}
-              placeholder="VD: PRJ301 - SE21A01"
+              placeholder={
+                userMode === 'student'
+                  ? 'VD: PRJ301 - SE21A01'
+                  : 'VD: Họp giao ban đầu tuần, 1-on-1, Review Sprint...'
+              }
               className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
             />
           </div>

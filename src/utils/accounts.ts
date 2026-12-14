@@ -1,4 +1,4 @@
-import { AccentColor, AppData, FocusStyle, UserAccount } from '../types';
+import { AccentColor, AppData, FocusStyle, UserAccount, UserMode } from '../types';
 import {
   createCustomUserWorkspaceData,
   createSE21A01WorkspaceData,
@@ -99,8 +99,12 @@ export interface RegisterPayload {
   password: string;
   displayName: string;
   roleTitle: string;
+  userMode?: UserMode;
   focusStyle: FocusStyle;
   targetShiftsPerWeek: number;
+  workStartMinute?: number;
+  workEndMinute?: number;
+  workingDays?: number[];
   initialGoalTitle: string;
   initialGoalCategory: string;
 }
@@ -137,8 +141,12 @@ export function registerNewAccount(
   const ws = createCustomUserWorkspaceData({
     displayName: newAccount.displayName,
     roleTitle: newAccount.roleTitle,
+    userMode: payload.userMode,
     focusStyle: payload.focusStyle,
     targetShiftsPerWeek: payload.targetShiftsPerWeek,
+    workStartMinute: payload.workStartMinute,
+    workEndMinute: payload.workEndMinute,
+    workingDays: payload.workingDays,
     initialGoalTitle: payload.initialGoalTitle,
     initialGoalCategory: payload.initialGoalCategory,
   });

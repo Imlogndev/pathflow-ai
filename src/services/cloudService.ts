@@ -1,4 +1,4 @@
-import { AccentColor, AppData, FocusStyle, UserAccount } from '../types';
+import { AccentColor, AppData, FocusStyle, UserAccount, UserMode } from '../types';
 import {
   createCustomUserWorkspaceData,
   createSE21A01WorkspaceData,
@@ -10,8 +10,12 @@ export interface CloudRegisterPayload {
   password: string;
   displayName: string;
   roleTitle: string;
+  userMode?: UserMode;
   focusStyle: FocusStyle;
   targetShiftsPerWeek: number;
+  workStartMinute?: number;
+  workEndMinute?: number;
+  workingDays?: number[];
   initialGoalTitle: string;
   useSE21Template?: boolean;
 }
@@ -125,10 +129,13 @@ export async function fetchActiveCloudSession(): Promise<{
       : createCustomUserWorkspaceData({
           displayName: account.displayName,
           roleTitle: account.roleTitle,
+          userMode: (meta.user_mode as UserMode) || 'professional',
           focusStyle: (meta.focus_style as FocusStyle) || 'balanced',
           targetShiftsPerWeek: Number(meta.target_shifts) || 4,
-          initialGoalTitle: meta.initial_goal || 'Lộ trình học tập cá nhân',
-          initialGoalCategory: 'Học tập',
+          workStartMinute: Number(meta.work_start) || 8 * 60 + 30,
+          workEndMinute: Number(meta.work_end) || 17 * 60 + 30,
+          initialGoalTitle: meta.initial_goal || 'Kế hoạch Công việc & Phát triển cá nhân',
+          initialGoalCategory: meta.user_mode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
         });
 
   await saveCloudWorkspace(account, starterData);
@@ -193,9 +200,12 @@ export async function signUpCloudAccount(
         display_name: payload.displayName.trim() || payload.email.split('@')[0],
         role_title: payload.roleTitle.trim() || 'Thành viên PathFlow',
         avatar_color: avatarColor,
+        user_mode: payload.userMode ?? 'professional',
         focus_style: payload.focusStyle,
         target_shifts: String(payload.targetShiftsPerWeek),
-        initial_goal: payload.initialGoalTitle.trim() || 'Lộ trình học tập cá nhân',
+        work_start: String(payload.workStartMinute ?? 8 * 60 + 30),
+        work_end: String(payload.workEndMinute ?? 17 * 60 + 30),
+        initial_goal: payload.initialGoalTitle.trim() || 'Kế hoạch Công việc & Phát triển cá nhân',
         use_se21_template: payload.useSE21Template ? 'true' : 'false',
       },
     },
@@ -227,10 +237,16 @@ export async function signUpCloudAccount(
     : createCustomUserWorkspaceData({
         displayName: account.displayName,
         roleTitle: account.roleTitle,
+        userMode: payload.userMode,
         focusStyle: payload.focusStyle,
         targetShiftsPerWeek: payload.targetShiftsPerWeek,
-        initialGoalTitle: payload.initialGoalTitle || 'Lộ trình học tập cá nhân',
-        initialGoalCategory: 'Học tập',
+        workStartMinute: payload.workStartMinute,
+        workEndMinute: payload.workEndMinute,
+        workingDays: payload.workingDays,
+        initialGoalTitle:
+          payload.initialGoalTitle || 'Kế hoạch Công việc & Phát triển cá nhân',
+        initialGoalCategory:
+          payload.userMode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
       });
 
   await saveCloudWorkspace(account, starterData);

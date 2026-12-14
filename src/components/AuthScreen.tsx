@@ -11,7 +11,7 @@ import {
   Loader2,
   MailCheck,
 } from 'lucide-react';
-import { AppData, FocusStyle, UserAccount } from '../types';
+import { AppData, FocusStyle, UserAccount, UserMode } from '../types';
 import {
   loginWithCredentials,
   registerNewAccount,
@@ -22,7 +22,7 @@ import {
   signInCloudAccount,
   signUpCloudAccount,
 } from '../services/cloudService';
-import { ACCENT_STYLES, FOCUS_STYLE_META } from '../utils/styles';
+import { ACCENT_STYLES, FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
 
 interface AuthScreenProps {
   accounts: UserAccount[];
@@ -44,12 +44,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [loginPass, setLoginPass] = useState(isCloud ? '' : '123456');
 
   // Register fields
+  const [regUserMode, setRegUserMode] = useState<UserMode>('professional');
   const [regIdentifier, setRegIdentifier] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regDisplayName, setRegDisplayName] = useState('');
-  const [regRoleTitle, setRegRoleTitle] = useState('Sinh viên / Tự học');
+  const [regRoleTitle, setRegRoleTitle] = useState('Nhân viên văn phòng / Chuyên viên');
   const [regFocusStyle, setRegFocusStyle] = useState<FocusStyle>('balanced');
   const [regShifts, setRegShifts] = useState(4);
+  const [regWorkStart, setRegWorkStart] = useState(8 * 60 + 30);
+  const [regWorkEnd, setRegWorkEnd] = useState(17 * 60 + 30);
+  const [regWorkingDays, setRegWorkingDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [regGoalTitle, setRegGoalTitle] = useState('');
   const [useSE21Template, setUseSE21Template] = useState(false);
 
@@ -94,10 +98,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           password: regPassword,
           displayName: regDisplayName || regIdentifier.split('@')[0],
           roleTitle: regRoleTitle,
+          userMode: regUserMode,
           focusStyle: regFocusStyle,
           targetShiftsPerWeek: regShifts,
-          initialGoalTitle: regGoalTitle || 'Lộ trình học tập cá nhân',
-          useSE21Template,
+          workStartMinute: regWorkStart,
+          workEndMinute: regWorkEnd,
+          workingDays: regWorkingDays,
+          initialGoalTitle:
+            regGoalTitle ||
+            (regUserMode === 'student'
+              ? 'Lộ trình học tập cá nhân'
+              : 'Kế hoạch Công việc & Phát triển sự nghiệp'),
+          useSE21Template: regUserMode === 'student' && useSE21Template,
         });
         if (!res.ok) {
           setError(res.error);
@@ -122,10 +134,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       password: regPassword,
       displayName: regDisplayName || regIdentifier,
       roleTitle: regRoleTitle,
+      userMode: regUserMode,
       focusStyle: regFocusStyle,
       targetShiftsPerWeek: regShifts,
-      initialGoalTitle: regGoalTitle || 'Lộ trình học tập cá nhân',
-      initialGoalCategory: 'Học tập',
+      workStartMinute: regWorkStart,
+      workEndMinute: regWorkEnd,
+      workingDays: regWorkingDays,
+      initialGoalTitle:
+        regGoalTitle ||
+        (regUserMode === 'student'
+          ? 'Lộ trình học tập cá nhân'
+          : 'Kế hoạch Công việc & Phát triển sự nghiệp'),
+      initialGoalCategory: regUserMode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
     });
     if (!res.ok) {
       setError(res.error);
@@ -153,7 +173,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div>
                   <h1 className="text-lg font-semibold tracking-tight">PathFlow AI</h1>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Lộ trình học &amp; Cân bằng cuộc sống
+                    Timeline công việc &amp; Lộ trình phát triển
                   </p>
                 </div>
               </div>
@@ -177,13 +197,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
                   <span>
-                    Lộ trình học tập, tài liệu PDF/Video &amp; phòng Học ngay tách biệt hoàn toàn theo từng người dùng.
+                    Phù hợp cho cả <strong>Người đi làm</strong> (Deep Work giờ hành chính, lịch họp, KPI dự án) và <strong>Sinh viên</strong> (lịch học, ca làm, tài liệu PDF/Video).
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
                   <span>
-                    Nhập thời khóa biểu bằng ảnh, văn bản hoặc kết quả AI ngoài để tự động cân bằng Học tập, Kiếm tiền, Sinh hoạt và Nghỉ ngơi.
+                    Nhập lịch trình bằng ảnh, văn bản hoặc AI bên ngoài để tự động cân bằng 4 trụ cột: Công việc, Phát triển, Sinh hoạt và Nghỉ ngơi.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -422,10 +442,54 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Phong cách cân bằng Học tập &amp; Kiếm tiền của riêng bạn
+                  Bạn đang là... (AI sẽ tự thiết lập khung Timeline phù hợp)
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {(['study-first', 'balanced', 'income-first'] as const).map((style) => {
+                  {(['professional', 'student', 'freelancer'] as const).map((m) => {
+                    const meta = USER_MODE_META[m];
+                    const selected = regUserMode === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setRegUserMode(m);
+                          setRegRoleTitle(
+                            m === 'professional'
+                              ? 'Nhân viên văn phòng / Chuyên viên'
+                              : m === 'freelancer'
+                              ? 'Freelancer / Kinh doanh tự do'
+                              : 'Sinh viên / Tự học'
+                          );
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition-all ${
+                          selected
+                            ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                            : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                        }`}
+                      >
+                        <p className="text-xs font-semibold">{meta.label}</p>
+                        <p
+                          className={`text-[10px] mt-0.5 ${
+                            selected
+                              ? 'text-zinc-300 dark:text-zinc-600'
+                              : 'text-zinc-500 dark:text-zinc-400'
+                          }`}
+                        >
+                          {meta.badge}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  Phong cách cân bằng cuộc sống
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(['balanced', 'study-first', 'income-first'] as const).map((style) => {
                     const meta = FOCUS_STYLE_META[style];
                     const selected = regFocusStyle === style;
                     return (
@@ -456,35 +520,85 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
               </div>
 
+              {regUserMode !== 'student' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                      Khung giờ làm việc chính
+                    </label>
+                    <select
+                      value={`${regWorkStart}-${regWorkEnd}`}
+                      onChange={(e) => {
+                        const [s, en] = e.target.value.split('-').map(Number);
+                        setRegWorkStart(s);
+                        setRegWorkEnd(en);
+                      }}
+                      className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                    >
+                      <option value={`${8 * 60}-${17 * 60}`}>08:00 – 17:00 (Hành chính sớm)</option>
+                      <option value={`${8 * 60 + 30}-${17 * 60 + 30}`}>
+                        08:30 – 17:30 (Hành chính chuẩn)
+                      </option>
+                      <option value={`${9 * 60}-${18 * 60}`}>09:00 – 18:00 (Tech / Agency)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                      Ngày làm việc trong tuần
+                    </label>
+                    <select
+                      value={regWorkingDays.length === 6 ? 'mon-sat' : 'mon-fri'}
+                      onChange={(e) =>
+                        setRegWorkingDays(
+                          e.target.value === 'mon-sat' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5]
+                        )
+                      }
+                      className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                    >
+                      <option value="mon-fri">Thứ 2 – Thứ 6 (Nghỉ T7 &amp; CN)</option>
+                      <option value="mon-sat">Thứ 2 – Thứ 7 (Nghỉ Chủ nhật)</option>
+                    </select>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
+                <div className={regUserMode === 'student' ? 'sm:col-span-2' : 'sm:col-span-3'}>
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                    Mục tiêu lộ trình học đầu tiên
+                    {regUserMode === 'student'
+                      ? 'Mục tiêu lộ trình học đầu tiên'
+                      : 'Dự án trọng tâm / Mục tiêu phát triển đầu tiên'}
                   </label>
                   <input
                     type="text"
                     value={regGoalTitle}
                     onChange={(e) => setRegGoalTitle(e.target.value)}
-                    placeholder="VD: IELTS 7.0, Học kỳ CNTT, Thiết kế UI/UX..."
+                    placeholder={
+                      regUserMode === 'student'
+                        ? 'VD: IELTS 7.0, Học kỳ CNTT, Thiết kế UI/UX...'
+                        : 'VD: Hoàn thành KPI Q4, Học AI ứng dụng công việc, Lên Senior...'
+                    }
                     className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                    Số ca làm/tuần
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={10}
-                    value={regShifts}
-                    onChange={(e) => setRegShifts(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-                  />
-                </div>
+                {regUserMode === 'student' && (
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                      Số ca làm/tuần
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      value={regShifts}
+                      onChange={(e) => setRegShifts(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                  </div>
+                )}
               </div>
 
-              {isCloud && (
+              {isCloud && regUserMode === 'student' && (
                 <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
                   <input
                     type="checkbox"

@@ -43,7 +43,7 @@ const NAV_ITEMS: {
   badge?: string;
 }[] = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'roadmaps', label: 'Lộ trình học', icon: Map },
+  { id: 'roadmaps', label: 'Lộ trình & Dự án', icon: Map },
   { id: 'timeline', label: 'Timeline hằng ngày', icon: CalendarClock },
   { id: 'import', label: 'Nhập & Chuyển hoá', icon: FileUp, badge: 'Mới' },
   { id: 'ai-coach', label: 'AI Cố vấn', icon: Sparkles, badge: 'AI' },
@@ -91,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               PathFlow AI
             </span>
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Học tập · Công việc · Đời sống
+              Công việc · Học tập · Đời sống
             </p>
           </div>
         </div>

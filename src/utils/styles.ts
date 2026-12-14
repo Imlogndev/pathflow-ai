@@ -1,4 +1,11 @@
-import { AccentColor, BlockCategory, FocusStyle, LifePillar, Priority } from '../types';
+import {
+  AccentColor,
+  BlockCategory,
+  FocusStyle,
+  LifePillar,
+  Priority,
+  UserMode,
+} from '../types';
 
 export const ACCENT_STYLES: Record<
   AccentColor,
@@ -74,7 +81,7 @@ export const CATEGORY_STYLES: Record<
   }
 > = {
   school: {
-    label: 'Lịch trường',
+    label: 'Lịch cố định / Họp',
     pillar: 'study',
     dot: 'bg-blue-600',
     cardBg: 'bg-blue-50/85 dark:bg-blue-950/50',
@@ -83,7 +90,7 @@ export const CATEGORY_STYLES: Record<
     badge: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300',
   },
   study: {
-    label: 'Tự học',
+    label: 'Học / Upskill',
     pillar: 'study',
     dot: 'bg-indigo-500',
     cardBg: 'bg-indigo-50/80 dark:bg-indigo-950/45',
@@ -101,7 +108,7 @@ export const CATEGORY_STYLES: Record<
     badge: 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300',
   },
   review: {
-    label: 'Ôn tập',
+    label: 'Ôn tập / Review',
     pillar: 'study',
     dot: 'bg-amber-500',
     cardBg: 'bg-amber-50/80 dark:bg-amber-950/40',
@@ -110,7 +117,7 @@ export const CATEGORY_STYLES: Record<
     badge: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
   },
   work: {
-    label: 'Đi làm / Ca',
+    label: 'Công việc / Ca làm',
     pillar: 'income',
     dot: 'bg-sky-500',
     cardBg: 'bg-sky-50/85 dark:bg-sky-950/45',
@@ -158,22 +165,22 @@ export const PILLAR_META: Record<
   }
 > = {
   study: {
-    label: 'Học tập',
-    description: 'Lịch trường, tự học, ôn thi & làm dự án',
+    label: 'Học tập & Phát triển',
+    description: 'Lịch học, Deep Work, dự án & nâng cấp kỹ năng',
     colorBar: 'bg-indigo-500',
     text: 'text-indigo-600 dark:text-indigo-400',
     dot: 'bg-indigo-500',
   },
   income: {
-    label: 'Kiếm tiền',
-    description: 'Ca làm thêm & job sự kiện ngoài',
+    label: 'Công việc & Thu nhập',
+    description: 'Giờ hành chính, ca làm thêm & job dự án ngoài',
     colorBar: 'bg-sky-500',
     text: 'text-sky-600 dark:text-sky-400',
     dot: 'bg-sky-500',
   },
   life: {
     label: 'Sinh hoạt',
-    description: 'Ăn uống, thể dục, bạn bè & cá nhân',
+    description: 'Ăn uống, thể dục, gia đình, bạn bè & cá nhân',
     colorBar: 'bg-emerald-500',
     text: 'text-emerald-600 dark:text-emerald-400',
     dot: 'bg-emerald-500',
@@ -187,6 +194,31 @@ export const PILLAR_META: Record<
   },
 };
 
+export const USER_MODE_META: Record<
+  UserMode,
+  {
+    label: string;
+    shortDesc: string;
+    badge: string;
+  }
+> = {
+  professional: {
+    label: 'Người đi làm (Full-time)',
+    shortDesc: 'Timeline giờ hành chính (Deep Work, họp, dự án) + cân bằng thể thao & nâng cấp kỹ năng.',
+    badge: 'Công sở / Toàn thời gian',
+  },
+  student: {
+    label: 'Sinh viên',
+    shortDesc: 'Thời khóa biểu trường + ca làm thêm linh hoạt + lộ trình ôn thi & dự án.',
+    badge: 'Học tập & Làm thêm',
+  },
+  freelancer: {
+    label: 'Freelancer / Tự do',
+    shortDesc: 'Chia block tập trung sâu cho khách hàng, quản trị công việc và chống quá tải.',
+    badge: 'Linh hoạt / Dự án',
+  },
+};
+
 export const FOCUS_STYLE_META: Record<
   FocusStyle,
   {
@@ -196,19 +228,19 @@ export const FOCUS_STYLE_META: Record<
   }
 > = {
   'study-first': {
-    label: 'Ưu tiên học tập',
-    shortDesc: 'Tập trung điểm số & dự án, làm 2–3 ca/tuần chủ yếu cuối tuần.',
-    recommendedShifts: '2–3 ca/tuần',
+    label: 'Ưu tiên học & phát triển',
+    shortDesc: 'Dành nhiều quỹ thời gian cho học tập, nâng cấp kỹ năng hoặc dự án trọng tâm.',
+    recommendedShifts: '2–3 ca/tuần · Học sâu',
   },
   balanced: {
-    label: 'Cân bằng Học & Kiếm tiền',
-    shortDesc: 'Phân bổ đều 4–5 ca/tuần, giữ nhịp tự học ổn định và sức khoẻ tốt.',
-    recommendedShifts: '4–5 ca/tuần',
+    label: 'Cân bằng Công việc & Cuộc sống',
+    shortDesc: 'Giữ hiệu suất làm việc tốt, vẫn đủ thời gian thể thao, gia đình và nghỉ ngơi.',
+    recommendedShifts: 'Cân bằng 4 trụ cột',
   },
   'income-first': {
-    label: 'Ưu tiên thu nhập',
-    shortDesc: 'Tối ưu 5–7 ca/tuần, học tinh gọn đúng trọng tâm để vẫn qua môn.',
-    recommendedShifts: '5–7 ca/tuần',
+    label: 'Tăng tốc Công việc & Thu nhập',
+    shortDesc: 'Tối ưu năng suất làm việc, tăng ca/dự án thêm trong ngưỡng giữ sức khoẻ.',
+    recommendedShifts: 'Tối đa hiệu suất',
   },
 };
 

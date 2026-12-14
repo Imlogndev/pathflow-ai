@@ -11,7 +11,7 @@ import {
 } from '../utils/date';
 import { calculatePillarBreakdown } from '../utils/scheduler';
 import { getRoadmapStats } from '../utils/storage';
-import { FOCUS_STYLE_META } from '../utils/styles';
+import { FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
 
 function dayName(dow: number): string {
   return DAY_OPTIONS.find((d) => d.value === dow)?.label ?? `Ngày ${dow}`;
@@ -73,10 +73,19 @@ function buildContextSummary(
     })
     .join('\n');
 
+  const userMode = profile.userMode ?? 'student';
+  const workHoursText =
+    userMode === 'professional' || userMode === 'freelancer'
+      ? `${formatMinutesToTime(profile.workStartMinute ?? 8 * 60 + 30)}–${formatMinutesToTime(
+          profile.workEndMinute ?? 17 * 60 + 30
+        )} (${(profile.workingDays ?? [1, 2, 3, 4, 5]).map(dayName).join(', ')})`
+      : `${profile.targetShiftsPerWeek} ca làm thêm/tuần`;
+
   return `THÔNG TIN NGƯỜI DÙNG:
 - Tên: ${account.displayName} (${account.roleTitle})
+- Nhóm người dùng: ${USER_MODE_META[userMode].label}
 - Phong cách ưu tiên: ${FOCUS_STYLE_META[profile.focusStyle].label}
-- Mục tiêu số ca làm thêm/tuần: ${profile.targetShiftsPerWeek} ca
+- Giờ làm việc / Mục tiêu công việc: ${workHoursText}
 - Giờ dậy / Giờ ngủ: ${formatMinutesToTime(profile.wakeTimeMinute)} / ${formatMinutesToTime(
     profile.sleepTimeMinute
   )} (đệm di chuyển ${profile.commuteMinutes} phút)
@@ -126,6 +135,26 @@ function generateOfflineAdvice(
     );
     lines.push(
       '3. **Học bù nhẹ nhàng**: Hoàn thành xong phần chuẩn bị bài cho Thứ 2 (`PRJ301` & `CSD201`) vào **sáng Thứ 7 (08:30–11:00)** để tối Chủ nhật sau 22:00 chỉ việc nghỉ ngơi hồi sức.'
+    );
+    return lines.join('\n\n');
+  }
+
+  if (
+    q.includes('deep work') ||
+    q.includes('hành chính') ||
+    q.includes('họp') ||
+    q.includes('văn phòng') ||
+    q.includes('deadline')
+  ) {
+    lines.push('### Chiến lược tối ưu Timeline làm việc cho Người đi làm');
+    lines.push(
+      '1. **Bảo vệ khung vàng Deep Work buổi sáng (`08:30–10:30`)**: Xử lý 1 đầu việc khó/quan trọng nhất trước khi mở email hay chat nhóm.'
+    );
+    lines.push(
+      '2. **Gom nhóm họp & xử lý hành chính (`10:30–12:00`)**: Tránh để các cuộc họp rải rác cắt vụn toàn bộ buổi sáng và buổi chiều.'
+    );
+    lines.push(
+      '3. **Chốt ngày làm việc đúng giờ (Wrap-up 30p cuối chiều)**: Tổng kết việc xong + viết 3 việc ưu tiên cho sáng mai để sau giờ làm được nghỉ ngơi trọn vẹn (tập thể dục, gia đình & chỉ dành 1 giờ upskilling vào tối T2/T4/T6).'
     );
     return lines.join('\n\n');
   }

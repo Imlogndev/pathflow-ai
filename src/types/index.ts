@@ -16,6 +16,8 @@ export type LifePillar = 'study' | 'income' | 'life' | 'rest';
 
 export type FocusStyle = 'study-first' | 'balanced' | 'income-first';
 
+export type UserMode = 'student' | 'professional' | 'freelancer';
+
 export type NavTab = 'overview' | 'roadmaps' | 'timeline' | 'import' | 'ai-coach' | 'profile';
 
 export type LessonResourceType = 'link' | 'video' | 'doc' | 'note' | 'file';
@@ -108,8 +110,12 @@ export interface MonthlyRecurringEvent {
 }
 
 export interface UserLifestyleProfile {
+  userMode?: UserMode;
   focusStyle: FocusStyle;
   targetShiftsPerWeek: number;
+  workStartMinute?: number; // VD: 510 (08:30) cho người đi làm
+  workEndMinute?: number; // VD: 1050 (17:30) cho người đi làm
+  workingDays?: number[]; // VD: [1,2,3,4,5] (T2-T6)
   wakeTimeMinute: number;
   sleepTimeMinute: number;
   commuteMinutes: number;

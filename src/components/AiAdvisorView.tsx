@@ -32,11 +32,18 @@ interface AiAdvisorViewProps {
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
-const QUICK_PROMPTS = [
+const STUDENT_PROMPTS = [
   'Phân tích cân bằng 4 trụ cột tuần này',
   'Tối ưu tuần giải Liên Quân Garena (CN giữa tháng)',
   'Cách chia ca làm không kiệt sức',
-  'Sắp xếp ôn 5 môn học hiệu quả',
+  'Sắp xếp ôn các môn học hiệu quả',
+];
+
+const PROFESSIONAL_PROMPTS = [
+  'Phân tích cân bằng 4 trụ cột tuần này',
+  'Sắp xếp Deep Work trong giờ hành chính tránh bị họp cắt vụn',
+  'Cách dành 1 giờ học kỹ năng sau giờ làm mà không kiệt sức',
+  'Tối ưu timeline tuần bận deadline dự án',
 ];
 
 function renderFormattedLine(line: string, lineIdx: number): React.ReactNode {
@@ -125,6 +132,9 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
   }, []);
 
   const hasGeminiKey = Boolean(data.aiSettings.geminiApiKey.trim());
+  const isProfessional =
+    data.profile.userMode === 'professional' || data.profile.userMode === 'freelancer';
+  const activePrompts = isProfessional ? PROFESSIONAL_PROMPTS : STUDENT_PROMPTS;
 
   const handleSaveAiSettings = (e: React.FormEvent) => {
     e.preventDefault();
@@ -484,7 +494,7 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
 
           {/* Quick prompts */}
           <div className="px-4 py-2 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-1.5">
-            {QUICK_PROMPTS.map((prompt) => (
+            {activePrompts.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
