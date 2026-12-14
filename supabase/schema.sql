@@ -31,7 +31,10 @@ create trigger trg_user_workspaces_updated_at
   for each row
   execute function public.handle_updated_at();
 
--- 2. Bật Row Level Security (RLS): Mỗi người CHỈ đọc/ghi dữ liệu của chính mình
+-- 2. Bật Row Level Security (RLS) & cấp quyền API cho người dùng đã đăng nhập
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.user_workspaces to authenticated;
+
 alter table public.user_workspaces enable row level security;
 
 drop policy if exists "Users can view own workspace" on public.user_workspaces;
