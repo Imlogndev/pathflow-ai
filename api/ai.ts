@@ -21,7 +21,6 @@ async function verifySupabaseAuth(req: VercelRequest): Promise<boolean> {
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 
-  // If Supabase is not configured on this deployment, allow request
   if (!url || !anonKey) return true;
 
   const authHeader = req.headers.authorization;
@@ -40,7 +39,6 @@ async function verifySupabaseAuth(req: VercelRequest): Promise<boolean> {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
-  // Health check: tells frontend whether server-side Gemini AI is configured
   if (req.method === 'GET') {
     return res.status(200).json({
       configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
@@ -72,40 +70,57 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const requestedModel = body.model || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-  const model = ALLOWED_MODELS.has(requestedModel)
+  const primaryModel = ALLOWED_MODELS.has(requestedModel)
     ? requestedModel
     : 'gemini-3.8-flash';
 
-  try {
-    const client = new GoogleGenAI({ apiKey });
+  // Build resilient failover chain so temporary 503 spikes never break the user experience
+  const candidateModels =
+    primaryModel === 'gemini-3.5-flash-lite'
+      ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
+      : [primaryModel, 'gemini-3.5-flash-lite'];
 
-    const inputPayload =
-      body.imageBase64 && body.imageMimeType
-        ? [
-            { type: 'text' as const, text: body.prompt },
-            {
-              type: 'image' as const,
-              data: body.imageBase64,
-              mime_type: body.imageMimeType,
-            },
-          ]
-        : body.prompt;
+  const inputPayload =
+    body.imageBase64 && body.imageMimeType
+      ? [
+          { type: 'text' as const, text: body.prompt },
+          {
+            type: 'image' as const,
+            data: body.imageBase64,
+            mime_type: body.imageMimeType,
+          },
+        ]
+      : body.prompt;
 
-    const interaction = await client.interactions.create({
-      model,
-      system_instruction: body.systemInstruction,
-      input: inputPayload,
-      store: false,
-    });
+  const client = new GoogleGenAI({ apiKey });
+  let lastError = 'Lỗi máy chủ Gemini API';
 
-    const text = (interaction.output_text ?? '').trim();
-    if (!text) {
-      return res.status(502).json({ error: 'Gemini trả về nội dung trống.' });
+  for (const model of candidateModels) {
+    try {
+      const interaction = await client.interactions.create(
+        {
+          model,
+          system_instruction: body.systemInstruction,
+          input: inputPayload,
+          store: false,
+          generation_config: {
+            thinking_level: model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+          },
+        },
+        {
+          timeout_ms: 10000,
+        }
+      );
+
+      const text = (interaction.output_text ?? '').trim();
+      if (text) {
+        return res.status(200).json({ text, model });
+      }
+      lastError = 'Gemini trả về nội dung trống.';
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : 'Lỗi máy chủ Gemini API';
     }
-
-    return res.status(200).json({ text, model });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Lỗi máy chủ Gemini API';
-    return res.status(500).json({ error: message });
   }
+
+  return res.status(502).json({ error: lastError });
 }
