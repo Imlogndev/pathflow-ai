@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Circle,
@@ -11,6 +11,7 @@ import {
   Sparkles,
   Scale,
   Brain,
+  X,
 } from 'lucide-react';
 import {
   LessonItem,
@@ -70,6 +71,44 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     () => getDueFlashcards(roadmaps, today).length,
     [roadmaps, today]
   );
+
+  const onboardingKey = `pathflow_onboarding_dismissed_${account.id}`;
+  const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(onboardingKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const onboardingSteps = useMemo(
+    () => [
+      {
+        id: 'roadmap',
+        done: roadmaps.length > 0 && roadmaps.some((r) => r.milestones.some((m) => m.lessons.length > 0)),
+        title: '1. Tạo / Nhập Lộ trình hoặc chọn Mẫu cộng đồng',
+        cta: 'Vào Kho mẫu',
+        tab: 'library' as NavTab,
+      },
+      {
+        id: 'habits',
+        done: Boolean(profile.habits?.chronotype),
+        title: '2. Thiết lập Nhịp sinh học & Thói quen cá nhân',
+        cta: 'Chỉnh Hồ sơ',
+        tab: 'profile' as NavTab,
+      },
+      {
+        id: 'timeline',
+        done: timelineBlocks.length >= 3,
+        title: '3. Tự động xếp lịch Timeline chuẩn khoa học',
+        cta: 'Mở Timeline',
+        tab: 'timeline' as NavTab,
+      },
+    ],
+    [roadmaps, profile.habits, timelineBlocks.length]
+  );
+  const completedOnboarding = onboardingSteps.filter((s) => s.done).length;
+  const showOnboarding = !onboardingDismissed && completedOnboarding < onboardingSteps.length;
 
   const breakdown = useMemo(
     () => calculatePillarBreakdown(timelineBlocks, weekDates, profile),
@@ -153,6 +192,68 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* 3-Step First-Run Onboarding Checklist (Auto-hides once completed or dismissed) */}
+      {showOnboarding && (
+        <section className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/20 p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                Khởi động nhanh PathFlow ({completedOnboarding}/{onboardingSteps.length} bước)
+              </p>
+              <p className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5">
+                Hoàn thành 3 bước ngắn để hệ thống tối ưu lịch học &amp; làm việc đúng theo thói quen riêng của bạn.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setOnboardingDismissed(true);
+                try {
+                  localStorage.setItem(onboardingKey, '1');
+                } catch {
+                  // ignore
+                }
+              }}
+              className="p-1 rounded-md text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-200"
+              aria-label="Ẩn hướng dẫn"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {onboardingSteps.map((step) => (
+              <div
+                key={step.id}
+                className={`p-3 rounded-lg border flex items-center justify-between gap-2 text-xs ${
+                  step.done
+                    ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-200'
+                    : 'border-white/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/80 text-zinc-800 dark:text-zinc-100'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0 font-medium">
+                  {step.done ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  ) : (
+                    <Circle className="w-4 h-4 text-zinc-300 shrink-0" />
+                  )}
+                  <span className="truncate">{step.title}</span>
+                </span>
+                {!step.done && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab(step.tab)}
+                    className="shrink-0 px-2 py-1 rounded-md text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
+                  >
+                    {step.cta}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* KPI cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

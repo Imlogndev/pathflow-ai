@@ -22,6 +22,8 @@ import {
   Users,
   LayoutGrid,
   List,
+  AlertTriangle,
+  Wand2,
 } from 'lucide-react';
 import {
   BlockCategory,
@@ -42,6 +44,7 @@ import {
   parseDateKey,
 } from '../utils/date';
 import { getTermPhaseForDate } from '../utils/scheduler';
+import { getDueFlashcards } from '../utils/srs';
 import { getStudyProtocolMeta } from '../data/scienceMethods';
 import { ACCENT_STYLES, CATEGORY_STYLES } from '../utils/styles';
 
@@ -129,6 +132,7 @@ interface TimelineViewProps {
   onExportCalendarIcs: () => void;
   onOpenWeeklyWrapped: () => void;
   onOpenFreeSlotMatcher: () => void;
+  onOpenSrsReview: () => void;
   onOpenStudyLesson: (roadmapId: string, milestoneId: string, lessonId: string) => void;
   hasMonthlyEvents: boolean;
   onOpenHangoutModal: () => void;
@@ -152,6 +156,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onExportCalendarIcs,
   onOpenWeeklyWrapped,
   onOpenFreeSlotMatcher,
+  onOpenSrsReview,
   onOpenStudyLesson,
   hasMonthlyEvents,
   onOpenHangoutModal,
@@ -159,6 +164,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
   const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
+  const [draggingWeekBlockId, setDraggingWeekBlockId] = useState<string | null>(null);
+  const [dragOverDate, setDragOverDate] = useState<string | null>(null);
+  const dueFlashcardsCount = useMemo(
+    () => getDueFlashcards(roadmaps, today).length,
+    [roadmaps, today]
+  );
   const phaseInfo = useMemo(
     () => getTermPhaseForDate(selectedDate, profile),
     [selectedDate, profile]
@@ -212,6 +223,48 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     () => blocks.filter((b) => b.date === selectedDate),
     [blocks, selectedDate]
   );
+
+  // Detect conflicts where a flexible block overlaps a fixed (school/work/event) block on selectedDate
+  const fixedConflictsToday = useMemo(() => {
+    const fixed = allDayBlocks.filter(
+      (b) => b.category === 'school' || b.category === 'work' || b.category === 'event'
+    );
+    const flex = allDayBlocks.filter(
+      (b) => b.category !== 'school' && b.category !== 'work' && b.category !== 'event'
+    );
+    const conflicting: { flexBlock: TimelineBlock; fixedBlock: TimelineBlock }[] = [];
+    for (const fl of flex) {
+      const flEnd = fl.startMinute + fl.durationMinutes;
+      const hit = fixed.find(
+        (fx) => fl.startMinute < fx.startMinute + fx.durationMinutes && fx.startMinute < flEnd
+      );
+      if (hit) conflicting.push({ flexBlock: fl, fixedBlock: hit });
+    }
+    return conflicting;
+  }, [allDayBlocks]);
+
+  const handleAutoResolveConflict = (flexBlock: TimelineBlock) => {
+    const sameDayOthers = allDayBlocks
+      .filter((b) => b.id !== flexBlock.id)
+      .sort((a, b) => a.startMinute - b.startMinute);
+
+    for (let cand = 7 * 60; cand <= 22 * 60 - flexBlock.durationMinutes; cand += 15) {
+      const candEnd = cand + flexBlock.durationMinutes;
+      const busy = sameDayOthers.some(
+        (o) => cand < o.startMinute + o.durationMinutes + 10 && o.startMinute < candEnd + 10
+      );
+      if (!busy) {
+        onUpdateBlock({ ...flexBlock, startMinute: cand });
+        return;
+      }
+    }
+    // If today is completely full, move cleanly to tomorrow at 14:15
+    onUpdateBlock({
+      ...flexBlock,
+      date: addDays(flexBlock.date, 1),
+      startMinute: 14 * 60 + 15,
+    });
+  };
   const completedCount = allDayBlocks.filter((b) => b.completed).length;
   const focusMinutes = allDayBlocks
     .filter((b) => b.category !== 'break')
@@ -528,6 +581,47 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         </div>
       </div>
 
+      {/* SM-2 Daily Flashcard Queue Banner (when viewing today & cards are due) */}
+      {selectedDate === today && dueFlashcardsCount > 0 && (
+        <div className="rounded-xl border border-violet-200/80 dark:border-violet-500/30 bg-violet-50/60 dark:bg-violet-950/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-violet-900 dark:text-violet-200 flex items-center gap-2">
+            <Brain className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+            <span>
+              Hôm nay bạn có <strong>{dueFlashcardsCount} thẻ Flashcard SM-2</strong> đến hạn ôn tập củng cố trí nhớ dài hạn.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={onOpenSrsReview}
+            className="px-3 py-1 rounded-lg text-xs font-semibold bg-violet-600 text-white hover:bg-violet-700 transition-colors"
+          >
+            Ôn ngay (+điểm thưởng)
+          </button>
+        </div>
+      )}
+
+      {/* Conflict Warning + 1-Click Auto-Resolve */}
+      {fixedConflictsToday.length > 0 && (
+        <div className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/25 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Phát hiện <strong>{fixedConflictsToday.length} khung giờ bị trùng</strong> với lịch cố định (
+              <strong>{fixedConflictsToday[0].flexBlock.title}</strong> trùng với{' '}
+              <strong>{fixedConflictsToday[0].fixedBlock.title}</strong>).
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleAutoResolveConflict(fixedConflictsToday[0].flexBlock)}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+            <span>Tự dời sang khung trống</span>
+          </button>
+        </div>
+      )}
+
       {/* 7-day week selector */}
       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
         {weekDates.map((dk) => {
@@ -616,7 +710,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
           <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
             <span>
-              Toàn cảnh tuần {formatShortDateVi(weekDates[0])} → {formatShortDateVi(weekDates[6])} · Bấm vào thẻ để sửa, hoặc bấm nút <strong>Học</strong> để vào phòng Học ngay
+              Toàn cảnh tuần {formatShortDateVi(weekDates[0])} → {formatShortDateVi(weekDates[6])} · <strong>Kéo thả thẻ sang cột ngày khác</strong> để đổi ngày nhanh, hoặc bấm <strong>Học</strong> để vào phòng Học ngay
             </span>
           </div>
           <div className="overflow-x-auto">
@@ -624,13 +718,38 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               {weekDates.map((dk) => {
                 const isToday = dk === today;
                 const isSel = dk === selectedDate;
+                const isDragOver = dragOverDate === dk;
                 const colBlocks = blocks
                   .filter((b) => b.date === dk)
                   .filter((b) => (categoryFilter === 'all' ? true : b.category === categoryFilter))
                   .sort((a, b) => a.startMinute - b.startMinute);
 
                 return (
-                  <div key={dk} className="flex flex-col min-h-[480px]">
+                  <div
+                    key={dk}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragOverDate !== dk) setDragOverDate(dk);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverDate === dk) setDragOverDate(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragOverDate(null);
+                      const movedId =
+                        e.dataTransfer.getData('text/plain') || draggingWeekBlockId;
+                      setDraggingWeekBlockId(null);
+                      if (!movedId) return;
+                      const blk = blocks.find((item) => item.id === movedId);
+                      if (blk && blk.date !== dk) {
+                        onUpdateBlock({ ...blk, date: dk });
+                      }
+                    }}
+                    className={`flex flex-col min-h-[480px] transition-colors ${
+                      isDragOver ? 'bg-indigo-50/60 dark:bg-indigo-500/15' : ''
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => {
@@ -672,8 +791,18 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                           return (
                             <div
                               key={b.id}
+                              draggable
+                              onDragStart={(e) => {
+                                setDraggingWeekBlockId(b.id);
+                                e.dataTransfer.setData('text/plain', b.id);
+                                e.dataTransfer.effectAllowed = 'move';
+                              }}
+                              onDragEnd={() => {
+                                setDraggingWeekBlockId(null);
+                                setDragOverDate(null);
+                              }}
                               onClick={() => onEditBlock(b)}
-                              className={`relative rounded-lg border p-2 cursor-pointer transition-shadow hover:shadow-sm ${cat.cardBg} ${cat.cardBorder} ${
+                              className={`relative rounded-lg border p-2 cursor-grab active:cursor-grabbing transition-shadow hover:shadow-sm ${cat.cardBg} ${cat.cardBorder} ${
                                 b.completed ? 'opacity-60' : ''
                               }`}
                             >

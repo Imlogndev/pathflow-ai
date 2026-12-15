@@ -355,8 +355,26 @@ export async function saveCloudWorkspace(
   data: AppData
 ): Promise<boolean> {
   if (!supabase) return false;
+  // Optimize JSONB payload size: keep latest 60 AI messages & cap extracted text per resource
+  const compactRoadmaps = data.roadmaps.map((rm) => ({
+    ...rm,
+    milestones: rm.milestones.map((ms) => ({
+      ...ms,
+      lessons: ms.lessons.map((ls) => ({
+        ...ls,
+        resources: ls.resources?.map((res) =>
+          res.content && res.content.length > 12000
+            ? { ...res, content: res.content.slice(0, 12000) }
+            : res
+        ),
+      })),
+    })),
+  }));
+
   const sanitizedData: AppData = {
     ...data,
+    roadmaps: compactRoadmaps,
+    aiMessages: data.aiMessages.slice(-60),
     aiSettings: {
       ...data.aiSettings,
       geminiApiKey: '',

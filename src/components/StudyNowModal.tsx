@@ -41,6 +41,10 @@ import {
 } from '../utils/studyFileExport';
 import { extractTextFromPdfFile } from '../utils/pdfExtractor';
 import {
+  notifyFocusCompleteBrowser,
+  playFocusCompleteChime,
+} from '../utils/sound';
+import {
   RecommendedResource,
   recommendResourcesWithAi,
 } from '../services/resourceRecommender';
@@ -75,6 +79,7 @@ interface StudyNowModalProps {
   onAiUsed?: () => void;
   onOpenUpgrade?: () => void;
   onQuizCompleted?: (correct: number, total: number, lessonTitle: string) => void;
+  onFocusSessionCompleted?: (minutes: number, lessonTitle: string) => void;
 }
 
 function getAllResources(lesson: LessonItem): LessonResource[] {
@@ -104,6 +109,7 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   onAiUsed,
   onOpenUpgrade,
   onQuizCompleted,
+  onFocusSessionCompleted,
 }) => {
   // Study timer state
   const [durationMins, setDurationMins] = useState(25);
@@ -165,13 +171,20 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           setRunning(false);
+          playFocusCompleteChime();
+          if (lesson) {
+            notifyFocusCompleteBrowser(lesson.title, durationMins);
+            if (onFocusSessionCompleted) {
+              onFocusSessionCompleted(durationMins, lesson.title);
+            }
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, durationMins, lesson, onFocusSessionCompleted]);
 
   if (!open || !roadmap || !milestoneId || !lesson) return null;
 

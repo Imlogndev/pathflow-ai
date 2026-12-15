@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Menu,
   Sparkles,
@@ -7,6 +7,12 @@ import {
   Loader2,
   Megaphone,
   X,
+  LayoutDashboard,
+  Map,
+  CalendarClock,
+  Library,
+  Trophy,
+  RotateCcw,
 } from 'lucide-react';
 import {
   AiSettings,
@@ -63,22 +69,56 @@ import { computeNextSrsState, SrsRating } from './utils/srs';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { OverviewView } from './components/OverviewView';
-import { RoadmapView } from './components/RoadmapView';
-import { TimelineView } from './components/TimelineView';
-import { ImportScheduleScope, SmartImportView } from './components/SmartImportView';
-import { LibraryView } from './components/LibraryView';
-import { RewardsView } from './components/RewardsView';
-import { AiAdvisorView } from './components/AiAdvisorView';
-import { ProfileView } from './components/ProfileView';
-import { AdminView } from './components/AdminView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
-import { HangoutModal } from './components/HangoutModal';
-import { TermPlannerModal } from './components/TermPlannerModal';
-import { UpgradeModal } from './components/UpgradeModal';
-import { WeeklyWrappedModal } from './components/WeeklyWrappedModal';
-import { StudyNowModal } from './components/StudyNowModal';
-import { SrsReviewModal } from './components/SrsReviewModal';
-import { FreeSlotModal } from './components/FreeSlotModal';
+import type { ImportScheduleScope } from './components/SmartImportView';
+
+const RoadmapView = lazy(() =>
+  import('./components/RoadmapView').then((m) => ({ default: m.RoadmapView }))
+);
+const TimelineView = lazy(() =>
+  import('./components/TimelineView').then((m) => ({ default: m.TimelineView }))
+);
+const SmartImportView = lazy(() =>
+  import('./components/SmartImportView').then((m) => ({ default: m.SmartImportView }))
+);
+const LibraryView = lazy(() =>
+  import('./components/LibraryView').then((m) => ({ default: m.LibraryView }))
+);
+const RewardsView = lazy(() =>
+  import('./components/RewardsView').then((m) => ({ default: m.RewardsView }))
+);
+const AiAdvisorView = lazy(() =>
+  import('./components/AiAdvisorView').then((m) => ({ default: m.AiAdvisorView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const AdminView = lazy(() =>
+  import('./components/AdminView').then((m) => ({ default: m.AdminView }))
+);
+const HangoutModal = lazy(() =>
+  import('./components/HangoutModal').then((m) => ({ default: m.HangoutModal }))
+);
+const TermPlannerModal = lazy(() =>
+  import('./components/TermPlannerModal').then((m) => ({ default: m.TermPlannerModal }))
+);
+const UpgradeModal = lazy(() =>
+  import('./components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
+);
+const WeeklyWrappedModal = lazy(() =>
+  import('./components/WeeklyWrappedModal').then((m) => ({
+    default: m.WeeklyWrappedModal,
+  }))
+);
+const StudyNowModal = lazy(() =>
+  import('./components/StudyNowModal').then((m) => ({ default: m.StudyNowModal }))
+);
+const SrsReviewModal = lazy(() =>
+  import('./components/SrsReviewModal').then((m) => ({ default: m.SrsReviewModal }))
+);
+const FreeSlotModal = lazy(() =>
+  import('./components/FreeSlotModal').then((m) => ({ default: m.FreeSlotModal }))
+);
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -89,6 +129,8 @@ interface ToastMessage {
   id: number;
   text: string;
   type: 'success' | 'error';
+  undoAction?: () => void;
+  undoLabel?: string;
 }
 
 export function App() {
@@ -109,6 +151,7 @@ export function App() {
     'saved'
   );
   const skipNextCloudSaveRef = useRef(true);
+  const pendingCloudSyncRef = useRef<{ account: UserAccount; data: AppData } | null>(null);
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [selectedRoadmapId, setSelectedRoadmapId] = useState<string | null>(() => {
@@ -170,12 +213,23 @@ export function App() {
     });
   }, [isCloud, activeAccount?.id]);
 
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
+  const showToast = (
+    text: string,
+    type: 'success' | 'error' = 'success',
+    options?: { undoAction?: () => void; undoLabel?: string }
+  ) => {
     const id = Date.now();
-    setToast({ id, text, type });
+    setToast({
+      id,
+      text,
+      type,
+      undoAction: options?.undoAction,
+      undoLabel: options?.undoLabel,
+    });
+    const ttl = options?.undoAction ? 6000 : 3500;
     setTimeout(() => {
       setToast((prev) => (prev?.id === id ? null : prev));
-    }, 3500);
+    }, ttl);
   };
 
   // Boot Supabase cloud session if configured
@@ -210,12 +264,14 @@ export function App() {
     };
   }, [isCloud]);
 
-  // Persist current account workspace (LocalStorage immediately, plus debounced Supabase Cloud sync)
+  // Persist current account workspace (Offline-first LocalStorage cache + debounced Supabase Cloud sync)
   useEffect(() => {
     if (!activeAccount || !data) return;
 
+    // Always cache locally for offline safety
+    saveAccountWorkspace(activeAccount.id, data);
+
     if (!isCloud) {
-      saveAccountWorkspace(activeAccount.id, data);
       return;
     }
 
@@ -226,13 +282,47 @@ export function App() {
 
     setSyncStatus('saving');
     const timer = setTimeout(() => {
-      saveCloudWorkspace(activeAccount, data).then((ok) => {
-        setSyncStatus(ok ? 'saved' : 'error');
-      });
+      saveCloudWorkspace(activeAccount, data)
+        .then((ok) => {
+          if (ok) {
+            pendingCloudSyncRef.current = null;
+            setSyncStatus('saved');
+          } else {
+            pendingCloudSyncRef.current = { account: activeAccount, data };
+            setSyncStatus('error');
+          }
+        })
+        .catch(() => {
+          pendingCloudSyncRef.current = { account: activeAccount, data };
+          setSyncStatus('error');
+        });
     }, 700);
 
     return () => clearTimeout(timer);
   }, [activeAccount, data, isCloud]);
+
+  // Auto-flush pending Cloud sync when connection returns online
+  useEffect(() => {
+    if (!isCloud) return;
+    const handleOnline = () => {
+      const pending = pendingCloudSyncRef.current;
+      if (!pending) return;
+      setSyncStatus('saving');
+      saveCloudWorkspace(pending.account, pending.data)
+        .then((ok) => {
+          if (ok) {
+            pendingCloudSyncRef.current = null;
+            setSyncStatus('saved');
+            showToast('Đã có mạng trở lại — tự đồng bộ dữ liệu lên Cloud thành công!');
+          } else {
+            setSyncStatus('error');
+          }
+        })
+        .catch(() => setSyncStatus('error'));
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [isCloud]);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -344,6 +434,7 @@ export function App() {
 
   // --- Auto-generate Balanced Week (preserving manual blocks) ---
   const handleAutoGenerateWeek = (forceMonthlyEvent: boolean) => {
+    const snapshotBlocks = data.timelineBlocks;
     const weekDates = getWeekDates(selectedDate);
     const weekSet = new Set(weekDates);
 
@@ -393,7 +484,14 @@ export function App() {
         : '';
 
     showToast(
-      `Đã xếp lịch khoa học tuần này (${result.summary.classesCount} lịch cố định, ${result.summary.shiftsCount} ca làm, ${result.summary.studyBlocksCount} phiên tự học${srsNote}${eventNote}).`
+      `Đã xếp lịch khoa học tuần này (${result.summary.classesCount} lịch cố định, ${result.summary.shiftsCount} ca làm, ${result.summary.studyBlocksCount} phiên tự học${srsNote}${eventNote}).`,
+      'success',
+      {
+        undoLabel: 'Hoàn tác',
+        undoAction: () => {
+          setData((prev) => (prev ? { ...prev, timelineBlocks: snapshotBlocks } : prev));
+        },
+      }
     );
     setActiveTab('timeline');
   };
@@ -406,6 +504,8 @@ export function App() {
     generateFullTerm: boolean;
     fromDate: string;
   }) => {
+    const snapshotProfile = data.profile;
+    const snapshotBlocks = data.timelineBlocks;
     const nextProfile: UserLifestyleProfile = {
       ...data.profile,
       termConfig: payload.termConfig,
@@ -440,7 +540,18 @@ export function App() {
       showToast(
         `Đã xếp xong ${termResult.summary.totalWeeks} tuần từ hôm nay → ${formatShortDateVi(
           payload.termConfig.termEndDate
-        )} (${preNote}${termResult.summary.activeTermWeeks} tuần chính khóa, ${termResult.summary.examSprintWeeks} tuần ôn thi, ${termResult.summary.spacedReviewCount} phiên Spaced +24h)!`
+        )} (${preNote}${termResult.summary.activeTermWeeks} tuần chính khóa, ${termResult.summary.examSprintWeeks} tuần ôn thi, ${termResult.summary.spacedReviewCount} phiên Spaced +24h)!`,
+        'success',
+        {
+          undoLabel: 'Hoàn tác',
+          undoAction: () => {
+            setData((prev) =>
+              prev
+                ? { ...prev, profile: snapshotProfile, timelineBlocks: snapshotBlocks }
+                : prev
+            );
+          },
+        }
       );
     } else {
       const targetWeekDate = payload.termConfig.termStartDate || selectedDate;
@@ -466,7 +577,16 @@ export function App() {
       setTermPlannerOpen(false);
       setSelectedDate(targetWeekDate);
       setActiveTab('timeline');
-      showToast('Đã lưu phương pháp học khoa học & xếp lịch tuần thành công!');
+      showToast('Đã lưu phương pháp học khoa học & xếp lịch tuần thành công!', 'success', {
+        undoLabel: 'Hoàn tác',
+        undoAction: () => {
+          setData((prev) =>
+            prev
+              ? { ...prev, profile: snapshotProfile, timelineBlocks: snapshotBlocks }
+              : prev
+          );
+        },
+      });
     }
   };
 
@@ -653,6 +773,7 @@ export function App() {
   };
 
   const handleDeleteBlock = (blockId: string) => {
+    const deleted = data.timelineBlocks.find((b) => b.id === blockId);
     setData((prev) =>
       prev
         ? {
@@ -661,7 +782,25 @@ export function App() {
           }
         : prev
     );
-    showToast('Đã xoá khung giờ.');
+    if (deleted) {
+      showToast(`Đã xoá "${deleted.title}".`, 'success', {
+        undoLabel: 'Hoàn tác',
+        undoAction: () => {
+          setData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  timelineBlocks: [...prev.timelineBlocks, deleted].sort(
+                    (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
+                  ),
+                }
+              : prev
+          );
+        },
+      });
+    } else {
+      showToast('Đã xoá khung giờ.');
+    }
   };
 
   const handleDuplicateBlockTomorrow = (block: TimelineBlock) => {
@@ -1078,6 +1217,22 @@ export function App() {
     );
   };
 
+  const handleFocusSessionCompleted = (minutes: number, lessonTitle: string) => {
+    const earned = Math.max(15, Math.round(minutes * 0.5));
+    setData((prev) => {
+      if (!prev) return prev;
+      const aw = awardPoints(
+        prev.rewards,
+        earned,
+        `Hoàn thành phiên Focus ${minutes} phút: ${lessonTitle}`
+      );
+      return { ...prev, rewards: aw.nextState };
+    });
+    showToast(
+      `Hoàn thành phiên Focus ${minutes} phút "${lessonTitle}" — nhận +${earned} điểm thưởng!`
+    );
+  };
+
   const handleRateSrsCard = (
     roadmapId: string,
     milestoneId: string,
@@ -1357,7 +1512,15 @@ export function App() {
         )}
 
         {/* Main workspace content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
+          <Suspense
+            fallback={
+              <div className="py-20 flex items-center justify-center gap-2 text-xs text-zinc-400">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                <span>Đang tải giao diện...</span>
+              </div>
+            }
+          >
           {activeTab === 'overview' && (
             <OverviewView
               account={activeAccount}
@@ -1396,6 +1559,7 @@ export function App() {
               onAiUsed={handleAiUsed}
               onOpenUpgrade={() => setUpgradeModalOpen(true)}
               onQuizCompleted={handleQuizCompleted}
+              onFocusSessionCompleted={handleFocusSessionCompleted}
               onNotify={showToast}
             />
           )}
@@ -1470,6 +1634,7 @@ export function App() {
               onExportCalendarIcs={handleExportCalendarIcs}
               onOpenWeeklyWrapped={() => setWrappedModalOpen(true)}
               onOpenFreeSlotMatcher={() => setFreeSlotOpen(true)}
+              onOpenSrsReview={() => setSrsReviewOpen(true)}
               onOpenStudyLesson={(roadmapId, milestoneId, lessonId) =>
                 setGlobalStudyTarget({ roadmapId, milestoneId, lessonId })
               }
@@ -1524,7 +1689,42 @@ export function App() {
               onNotify={showToast}
             />
           )}
+          </Suspense>
         </main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav
+          aria-label="Điều hướng nhanh"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur px-2 py-1.5 flex items-center justify-around"
+        >
+          {(
+            [
+              { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+              { id: 'roadmaps', label: 'Lộ trình', icon: Map },
+              { id: 'timeline', label: 'Timeline', icon: CalendarClock },
+              { id: 'library', label: 'Kho', icon: Library },
+              { id: 'rewards', label: 'Thưởng', icon: Trophy },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-medium transition-colors ${
+                  active
+                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-500/10'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Shared Block Create / Edit Modal */}
@@ -1536,110 +1736,134 @@ export function App() {
         onDelete={handleDeleteBlock}
       />
 
-      {/* Spontaneous Hangout / Social Rescheduler Modal */}
-      <HangoutModal
-        open={hangoutModalOpen}
-        defaultDate={selectedDate}
-        allBlocks={data.timelineBlocks}
-        onClose={() => setHangoutModalOpen(false)}
-        onConfirm={handleConfirmHangout}
-      />
-
-      {/* Science-Based Full-Term Schedule Planner Modal */}
-      <TermPlannerModal
-        open={termPlannerOpen}
-        profile={data.profile}
-        onClose={() => setTermPlannerOpen(false)}
-        onConfirm={handleConfirmTermPlan}
-      />
-
-      {/* PathFlow Pro Upgrade & VietQR Modal */}
-      <UpgradeModal
-        open={upgradeModalOpen}
-        onClose={() => setUpgradeModalOpen(false)}
-        account={activeAccount}
-        onDemoActivatePro={(expiresAt) => {
-          handleUpdateAccount({ planTier: 'pro', planExpiresAt: expiresAt });
-          showToast(
-            `Demo Sandbox: Đã kích hoạt PathFlow Pro (đến ${expiresAt}) và lưu đơn vào Admin!`
-          );
-        }}
-        onNotify={showToast}
-      />
-
-      {/* SM-2 Spaced Repetition Daily Review Queue Modal */}
-      <SrsReviewModal
-        open={srsReviewOpen}
-        onClose={() => setSrsReviewOpen(false)}
-        roadmaps={data.roadmaps}
-        onRateCard={handleRateSrsCard}
-        onFinishSession={handleFinishSrsSession}
-      />
-
-      {/* Privacy-Safe Group Free-Slot Matcher Modal */}
-      <FreeSlotModal
-        open={freeSlotOpen}
-        onClose={() => setFreeSlotOpen(false)}
-        account={activeAccount}
-        blocks={data.timelineBlocks}
-        selectedDate={selectedDate}
-        initialFriendCode={initialFriendFreeSlot}
-        onBookCommonSlot={handleBookCommonSlot}
-        onNotify={showToast}
-      />
-
-      {/* Weekly Wrapped Shareable Story Card Modal */}
-      <WeeklyWrappedModal
-        open={wrappedModalOpen}
-        onClose={() => setWrappedModalOpen(false)}
-        account={activeAccount}
-        profile={data.profile}
-        blocks={data.timelineBlocks}
-        selectedDate={selectedDate}
-        onNotify={showToast}
-      />
-
-      {/* Global Cross-App Study Room Modal (Opened directly from Timeline & Knowledge Library) */}
-      {(() => {
-        const targetRm = globalStudyTarget
-          ? data.roadmaps.find((r) => r.id === globalStudyTarget.roadmapId) ?? null
-          : null;
-        const targetMs =
-          targetRm && globalStudyTarget
-            ? targetRm.milestones.find((m) => m.id === globalStudyTarget.milestoneId) ?? null
-            : null;
-        const targetLs =
-          targetMs && globalStudyTarget
-            ? targetMs.lessons.find((l) => l.id === globalStudyTarget.lessonId) ?? null
-            : null;
-        return (
-          <StudyNowModal
-            open={Boolean(globalStudyTarget && targetRm && targetMs && targetLs)}
-            userId={activeAccount.id}
-            account={activeAccount}
-            appData={data}
-            roadmap={targetRm}
-            milestoneId={targetMs?.id ?? null}
-            lesson={targetLs}
-            onClose={() => setGlobalStudyTarget(null)}
-            onUpdateLesson={handleUpdateLessonDirect}
-            onToggleComplete={handleToggleLessonComplete}
-            onAiUsed={handleAiUsed}
-            onOpenUpgrade={() => setUpgradeModalOpen(true)}
-            onQuizCompleted={handleQuizCompleted}
+      {/* Lazy-Loaded Feature Modals (fetched on demand) */}
+      <Suspense fallback={null}>
+        {hangoutModalOpen && (
+          <HangoutModal
+            open={hangoutModalOpen}
+            defaultDate={selectedDate}
+            allBlocks={data.timelineBlocks}
+            onClose={() => setHangoutModalOpen(false)}
+            onConfirm={handleConfirmHangout}
           />
-        );
-      })()}
+        )}
 
-      {/* Toast Notification */}
+        {termPlannerOpen && (
+          <TermPlannerModal
+            open={termPlannerOpen}
+            profile={data.profile}
+            onClose={() => setTermPlannerOpen(false)}
+            onConfirm={handleConfirmTermPlan}
+          />
+        )}
+
+        {upgradeModalOpen && (
+          <UpgradeModal
+            open={upgradeModalOpen}
+            onClose={() => setUpgradeModalOpen(false)}
+            account={activeAccount}
+            onDemoActivatePro={(expiresAt) => {
+              handleUpdateAccount({ planTier: 'pro', planExpiresAt: expiresAt });
+              showToast(
+                `Demo Sandbox: Đã kích hoạt PathFlow Pro (đến ${expiresAt}) và lưu đơn vào Admin!`
+              );
+            }}
+            onNotify={showToast}
+          />
+        )}
+
+        {srsReviewOpen && (
+          <SrsReviewModal
+            open={srsReviewOpen}
+            onClose={() => setSrsReviewOpen(false)}
+            roadmaps={data.roadmaps}
+            onRateCard={handleRateSrsCard}
+            onFinishSession={handleFinishSrsSession}
+          />
+        )}
+
+        {freeSlotOpen && (
+          <FreeSlotModal
+            open={freeSlotOpen}
+            onClose={() => setFreeSlotOpen(false)}
+            account={activeAccount}
+            blocks={data.timelineBlocks}
+            selectedDate={selectedDate}
+            initialFriendCode={initialFriendFreeSlot}
+            onBookCommonSlot={handleBookCommonSlot}
+            onNotify={showToast}
+          />
+        )}
+
+        {wrappedModalOpen && (
+          <WeeklyWrappedModal
+            open={wrappedModalOpen}
+            onClose={() => setWrappedModalOpen(false)}
+            account={activeAccount}
+            profile={data.profile}
+            blocks={data.timelineBlocks}
+            selectedDate={selectedDate}
+            onNotify={showToast}
+          />
+        )}
+
+        {/* Global Cross-App Study Room Modal (Opened directly from Timeline & Knowledge Library) */}
+        {(() => {
+          const targetRm = globalStudyTarget
+            ? data.roadmaps.find((r) => r.id === globalStudyTarget.roadmapId) ?? null
+            : null;
+          const targetMs =
+            targetRm && globalStudyTarget
+              ? targetRm.milestones.find((m) => m.id === globalStudyTarget.milestoneId) ?? null
+              : null;
+          const targetLs =
+            targetMs && globalStudyTarget
+              ? targetMs.lessons.find((l) => l.id === globalStudyTarget.lessonId) ?? null
+              : null;
+          if (!globalStudyTarget || !targetRm || !targetMs || !targetLs) return null;
+          return (
+            <StudyNowModal
+              open
+              userId={activeAccount.id}
+              account={activeAccount}
+              appData={data}
+              roadmap={targetRm}
+              milestoneId={targetMs.id}
+              lesson={targetLs}
+              onClose={() => setGlobalStudyTarget(null)}
+              onUpdateLesson={handleUpdateLessonDirect}
+              onToggleComplete={handleToggleLessonComplete}
+              onAiUsed={handleAiUsed}
+              onOpenUpgrade={() => setUpgradeModalOpen(true)}
+              onQuizCompleted={handleQuizCompleted}
+              onFocusSessionCompleted={handleFocusSessionCompleted}
+            />
+          );
+        })()}
+      </Suspense>
+
+      {/* Toast Notification with Optional Undo */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg text-xs font-medium text-zinc-800 dark:text-zinc-100 max-w-md">
+        <div className="fixed bottom-20 lg:bottom-5 right-4 lg:right-5 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg text-xs font-medium text-zinc-800 dark:text-zinc-100 max-w-md">
           {toast.type === 'success' ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
           ) : (
             <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
           )}
-          <span>{toast.text}</span>
+          <span className="flex-1">{toast.text}</span>
+          {toast.undoAction && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.undoAction?.();
+                setToast(null);
+              }}
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 font-semibold transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              {toast.undoLabel || 'Hoàn tác'}
+            </button>
+          )}
         </div>
       )}
     </div>
