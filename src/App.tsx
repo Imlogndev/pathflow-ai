@@ -45,6 +45,7 @@ import {
   fetchCloudAnnouncement,
   saveCloudWorkspace,
   signOutCloudAccount,
+  updateAccountPassword,
 } from './services/cloudService';
 import { exportAppDataToJson, validateImportedData } from './utils/storage';
 import {
@@ -66,11 +67,32 @@ import {
   extractSharedRoadmapFromWindow,
 } from './utils/roadmapShare';
 import { computeNextSrsState, SrsRating } from './utils/srs';
+import {
+  captureReferralFromUrl,
+  getPendingReferralCode,
+  hasUserClaimedReferral,
+  validateAndClaimReferral,
+} from './utils/referral';
+import { extractFocusPodCodeFromWindow } from './utils/focusPod';
+import {
+  COMMUNITY_ROADMAP_TEMPLATES,
+  instantiateCommunityTemplate,
+} from './data/communityTemplates';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { OverviewView } from './components/OverviewView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
 import type { ImportScheduleScope } from './components/SmartImportView';
+
+const LandingPage = lazy(() =>
+  import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const FocusPodModal = lazy(() =>
+  import('./components/FocusPodModal').then((m) => ({ default: m.FocusPodModal }))
+);
+const BatchCourseModal = lazy(() =>
+  import('./components/BatchCourseModal').then((m) => ({ default: m.BatchCourseModal }))
+);
 
 const RoadmapView = lazy(() =>
   import('./components/RoadmapView').then((m) => ({ default: m.RoadmapView }))
@@ -169,6 +191,20 @@ export function App() {
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
   const [srsReviewOpen, setSrsReviewOpen] = useState(false);
+  const [batchCourseOpen, setBatchCourseOpen] = useState(false);
+  const [initialPodCode] = useState<string | null>(() => extractFocusPodCodeFromWindow());
+  const [focusPodOpen, setFocusPodOpen] = useState<boolean>(() =>
+    Boolean(extractFocusPodCodeFromWindow())
+  );
+  const [incomingReferralCode, setIncomingReferralCode] = useState<string | null>(() =>
+    captureReferralFromUrl()
+  );
+  const [authGateView, setAuthGateView] = useState<'landing' | 'auth'>('landing');
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const [passwordRecoveryOpen, setPasswordRecoveryOpen] = useState(false);
+  const [newRecoveryPassword, setNewRecoveryPassword] = useState('');
+  const [savingRecoveryPass, setSavingRecoveryPass] = useState(false);
   const [initialFriendFreeSlot] = useState<string | undefined>(() => {
     if (typeof window === 'undefined') return undefined;
     const raw = new URLSearchParams(window.location.search).get('free_slot');
@@ -255,6 +291,17 @@ export function App() {
       if (event === 'SIGNED_OUT') {
         setActiveAccount(null);
         setData(null);
+      } else if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryOpen(true);
+      } else if (event === 'SIGNED_IN') {
+        fetchActiveCloudSession().then((res) => {
+          if (mounted && res) {
+            skipNextCloudSaveRef.current = true;
+            setActiveAccount(res.account);
+            setData(res.data);
+            setSelectedRoadmapId(res.data.roadmaps[0]?.id ?? null);
+          }
+        });
       }
     });
 
@@ -335,22 +382,62 @@ export function App() {
   }, [data?.theme]);
 
   const handleAuthenticated = (account: UserAccount, cloudData?: AppData) => {
-    if (isCloud && cloudData) {
-      skipNextCloudSaveRef.current = true;
-      setActiveAccount(account);
-      setData(cloudData);
-      setSelectedRoadmapId(cloudData.roadmaps[0]?.id ?? null);
+    let nextAccount = account;
+    let nextWs: AppData =
+      isCloud && cloudData ? cloudData : loadAccountWorkspace(account);
+
+    // Auto-clone preselected community template if user clicked one on Landing Page
+    if (pendingTemplateId) {
+      const tpl = COMMUNITY_ROADMAP_TEMPLATES.find((t) => t.id === pendingTemplateId);
+      if (tpl) {
+        const cloned = instantiateCommunityTemplate(tpl);
+        nextWs = { ...nextWs, roadmaps: [cloned, ...nextWs.roadmaps] };
+      }
+      setPendingTemplateId(null);
+    }
+
+    // Auto-claim pending referral bonus (+7 days Pro + 200 pts) on fresh login/register
+    const pendingRef = getPendingReferralCode();
+    let refBonusMsg = '';
+    if (pendingRef && !hasUserClaimedReferral(account.id)) {
+      const claim = validateAndClaimReferral(
+        account.id,
+        account.username,
+        pendingRef,
+        account.planExpiresAt
+      );
+      if (claim.ok) {
+        nextAccount = {
+          ...nextAccount,
+          planTier: 'pro',
+          planExpiresAt: claim.nextPlanExpiresAt,
+        };
+        const aw = awardPoints(
+          nextWs.rewards,
+          claim.bonusPoints,
+          `Quà giới thiệu từ mã ${claim.code} (+7 ngày Pro)`
+        );
+        nextWs = { ...nextWs, rewards: aw.nextState };
+        setIncomingReferralCode(null);
+        refBonusMsg = ` Đã tặng +${claim.bonusPoints}đ & 7 ngày PathFlow Pro từ mã ${claim.code}!`;
+      }
+    }
+
+    if (isCloud) {
+      skipNextCloudSaveRef.current = !refBonusMsg && !pendingTemplateId;
+      setActiveAccount(nextAccount);
+      setData(nextWs);
+      setSelectedRoadmapId(nextWs.roadmaps[0]?.id ?? null);
       setSyncStatus('saved');
     } else {
       setAccounts(getAccounts());
-      setActiveAccount(account);
-      const ws = loadAccountWorkspace(account);
-      setData(ws);
-      setSelectedRoadmapId(ws.roadmaps[0]?.id ?? null);
+      setActiveAccount(nextAccount);
+      setData(nextWs);
+      setSelectedRoadmapId(nextWs.roadmaps[0]?.id ?? null);
     }
-    setActiveTab('overview');
+    setActiveTab(pendingTemplateId ? 'roadmaps' : 'overview');
     setSelectedDate(getTodayKey());
-    showToast(`Chào mừng ${account.displayName} quay trở lại!`);
+    showToast(`Chào mừng ${nextAccount.displayName}!${refBonusMsg}`);
   };
 
   const handleLogout = async () => {
@@ -362,6 +449,8 @@ export function App() {
     }
     setActiveAccount(null);
     setData(null);
+    setAuthGateView('auth');
+    setAuthInitialMode('login');
   };
 
   if (bootingCloud) {
@@ -376,9 +465,32 @@ export function App() {
   }
 
   if (!activeAccount || !data) {
+    if (authGateView === 'landing') {
+      return (
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center bg-white dark:bg-zinc-950">
+              <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
+            </div>
+          }
+        >
+          <LandingPage
+            incomingReferralCode={incomingReferralCode}
+            onOpenAuth={(mode, preselectTplId) => {
+              if (preselectTplId) setPendingTemplateId(preselectTplId);
+              setAuthInitialMode(mode);
+              setAuthGateView('auth');
+            }}
+          />
+        </Suspense>
+      );
+    }
     return (
       <AuthScreen
         accounts={accounts}
+        initialMode={authInitialMode}
+        incomingReferralCode={incomingReferralCode}
+        onBackToLanding={() => setAuthGateView('landing')}
         onAuthenticated={handleAuthenticated}
       />
     );
@@ -1556,6 +1668,7 @@ export function App() {
                 handleScheduleLesson(rm, msId, ls, selectedDate)
               }
               onGoToSmartImport={() => setActiveTab('import')}
+              onOpenBatchCourse={() => setBatchCourseOpen(true)}
               onAiUsed={handleAiUsed}
               onOpenUpgrade={() => setUpgradeModalOpen(true)}
               onQuizCompleted={handleQuizCompleted}
@@ -1599,10 +1712,41 @@ export function App() {
 
           {activeTab === 'rewards' && (
             <RewardsView
+              account={activeAccount}
               rewards={data.rewards}
               onRedeemReward={handleRedeemReward}
               onAddCustomReward={handleAddCustomReward}
               onDeleteReward={handleDeleteReward}
+              onClaimReferralCode={(code) => {
+                const res = validateAndClaimReferral(
+                  activeAccount.id,
+                  activeAccount.username,
+                  code,
+                  activeAccount.planExpiresAt
+                );
+                if (!res.ok) {
+                  showToast(res.error, 'error');
+                  return;
+                }
+                handleUpdateAccount({
+                  planTier: 'pro',
+                  planExpiresAt: res.nextPlanExpiresAt,
+                });
+                setData((prev) => {
+                  if (!prev) return prev;
+                  const aw = awardPoints(
+                    prev.rewards,
+                    res.bonusPoints,
+                    `Nhận thưởng giới thiệu từ mã ${res.code} (+7 ngày Pro)`
+                  );
+                  return { ...prev, rewards: aw.nextState };
+                });
+                setIncomingReferralCode(null);
+                showToast(
+                  `Chúc mừng! Bạn vừa nhận +${res.bonusPoints} điểm thưởng và 7 ngày PathFlow Pro (đến ${res.nextPlanExpiresAt})!`
+                );
+              }}
+              onNotify={showToast}
             />
           )}
 
@@ -1634,6 +1778,7 @@ export function App() {
               onExportCalendarIcs={handleExportCalendarIcs}
               onOpenWeeklyWrapped={() => setWrappedModalOpen(true)}
               onOpenFreeSlotMatcher={() => setFreeSlotOpen(true)}
+              onOpenFocusPod={() => setFocusPodOpen(true)}
               onOpenSrsReview={() => setSrsReviewOpen(true)}
               onOpenStudyLesson={(roadmapId, milestoneId, lessonId) =>
                 setGlobalStudyTarget({ roadmapId, milestoneId, lessonId })
@@ -1671,10 +1816,14 @@ export function App() {
             <ProfileView
               account={activeAccount}
               profile={data.profile}
+              roadmaps={data.roadmaps}
               timelineBlocks={data.timelineBlocks}
               onUpdateAccount={handleUpdateAccount}
               onUpdateProfile={handleUpdateProfile}
               onAutoGenerateWeek={handleAutoGenerateWeek}
+              onExportCalendarIcs={handleExportCalendarIcs}
+              onGoToSmartImport={() => setActiveTab('import')}
+              onNotify={showToast}
             />
           )}
 
@@ -1805,6 +1954,106 @@ export function App() {
             selectedDate={selectedDate}
             onNotify={showToast}
           />
+        )}
+
+        {focusPodOpen && (
+          <FocusPodModal
+            open={focusPodOpen}
+            onClose={() => setFocusPodOpen(false)}
+            account={activeAccount}
+            initialPodCode={initialPodCode}
+            onPodSessionCompleted={(mins, podName) =>
+              handleFocusSessionCompleted(mins, `Phòng Focus: ${podName}`)
+            }
+            onNotify={showToast}
+          />
+        )}
+
+        {batchCourseOpen && (
+          <BatchCourseModal
+            open={batchCourseOpen}
+            onClose={() => setBatchCourseOpen(false)}
+            onCreateRoadmapFromBatch={(roadmap, autoScheduleWeek) => {
+              const nextRoadmaps = [roadmap, ...data.roadmaps];
+              if (autoScheduleWeek) {
+                const weekDates = getWeekDates(selectedDate);
+                const weekSet = new Set(weekDates);
+                const res = generateBalancedWeekSchedule(
+                  data.profile,
+                  nextRoadmaps,
+                  selectedDate,
+                  { historyBlocks: data.timelineBlocks }
+                );
+                setData((prev) => {
+                  if (!prev) return prev;
+                  const kept = prev.timelineBlocks.filter(
+                    (b) => !weekSet.has(b.date) || !b.isAutoGenerated
+                  );
+                  return {
+                    ...prev,
+                    roadmaps: nextRoadmaps,
+                    timelineBlocks: [...kept, ...res.blocks].sort(
+                      (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
+                    ),
+                  };
+                });
+                setSelectedRoadmapId(roadmap.id);
+                setActiveTab('timeline');
+              } else {
+                handleCreateRoadmap(roadmap);
+                setActiveTab('roadmaps');
+              }
+            }}
+            onNotify={showToast}
+          />
+        )}
+
+        {/* Password Recovery Modal (triggered after clicking Email Reset Link) */}
+        {passwordRecoveryOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-2xl">
+              <h3 className="text-base font-semibold">Đặt mật khẩu mới</h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Nhập mật khẩu mới (tối thiểu 6 ký tự) cho tài khoản PathFlow của bạn.
+              </p>
+              <input
+                type="password"
+                minLength={6}
+                value={newRecoveryPassword}
+                onChange={(e) => setNewRecoveryPassword(e.target.value)}
+                placeholder="Nhập mật khẩu mới..."
+                className="w-full px-3.5 py-2 rounded-xl text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPasswordRecoveryOpen(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-700"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  disabled={savingRecoveryPass || newRecoveryPassword.length < 6}
+                  onClick={async () => {
+                    setSavingRecoveryPass(true);
+                    const r = await updateAccountPassword(newRecoveryPassword);
+                    setSavingRecoveryPass(false);
+                    if (!r.ok) {
+                      showToast(r.error, 'error');
+                      return;
+                    }
+                    setPasswordRecoveryOpen(false);
+                    setNewRecoveryPassword('');
+                    showToast('Đã cập nhật mật khẩu mới thành công!');
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  Lưu mật khẩu mới
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Global Cross-App Study Room Modal (Opened directly from Timeline & Knowledge Library) */}

@@ -1,14 +1,17 @@
-import { AppData, PlanTier, UserAccount } from '../types';
+import { AppData, PlanTier, ProPlanCode, UserAccount } from '../types';
 import { getTodayKey } from './date';
 
 export const FREE_DAILY_AI_LIMIT = 5;
 export const FREE_MAX_ROADMAPS = 3;
 
 export interface PricingTierInfo {
-  id: 'free' | 'pro-monthly' | 'pro-semester';
+  id: 'free' | ProPlanCode;
   tier: PlanTier;
   name: string;
   priceLabel: string;
+  amountVnd: number;
+  durationDays: number;
+  memoTag?: '1M' | 'HK' | '1Y' | 'WORK';
   periodLabel: string;
   badge?: string;
   description: string;
@@ -22,49 +25,119 @@ export const PRICING_TIERS: PricingTierInfo[] = [
     tier: 'free',
     name: 'PathFlow Free',
     priceLabel: '0đ',
+    amountVnd: 0,
+    durationDays: 0,
     periodLabel: 'Miễn phí mãi mãi',
     description: 'Đủ dùng để lập lịch học, đi làm và trải nghiệm AI chuẩn khoa học.',
     features: [
       `Tối đa ${FREE_MAX_ROADMAPS} lộ trình cá nhân`,
       `${FREE_DAILY_AI_LIMIT} lượt Gemini AI Cloud / ngày`,
-      'Xếp lịch cả kỳ (Ultradian, Spaced +24h, Quy tắc 70%)',
-      'Xuất Google/Apple Calendar (.ics) & Chia sẻ Weekly Wrapped',
-      'Đồng bộ Cloud bảo mật & dùng PWA trên điện thoại',
+      'Xếp lịch tuần khoa học (Ultradian, Spaced +24h)',
+      'Tìm giờ rảnh ẩn danh & Phòng Focus nhóm',
+      'Đồng bộ Cloud bảo mật & dùng PWA di động',
     ],
   },
   {
     id: 'pro-monthly',
     tier: 'pro',
-    name: 'PathFlow Pro · Tháng',
+    name: 'Pro Sinh viên · Tháng',
     priceLabel: '29.000đ',
+    amountVnd: 29000,
+    durationDays: 30,
+    memoTag: '1M',
     periodLabel: '/ tháng',
-    description: 'Linh hoạt cho người đi làm hoặc giai đoạn chạy deadline/ôn thi.',
+    description: 'Nhẹ ví như 1 ly trà sữa — phù hợp giai đoạn chạy deadline hoặc ôn thi.',
     features: [
-      'Không giới hạn số lượng Lộ trình & Tài liệu',
-      'Không giới hạn lượt Gemini AI Cloud hằng ngày',
-      'Mở khóa model tư duy sâu (gemini-4-argon)',
-      'AI tự tạo Flashcard Active Recall từ ghi chú/slide',
-      'Ưu tiên hỗ trợ & huy hiệu Pro trên hồ sơ',
+      'Không giới hạn Lộ trình & Kho tài liệu',
+      'Không giới hạn lượt Gemini AI Cloud',
+      'Đẩy nhiều PDF/Slide → Lộ trình + Đề thi',
+      'Flashcard Active Recall SM-2 tự động',
+      'Không tự động trừ tiền gia hạn',
     ],
   },
   {
     id: 'pro-semester',
     tier: 'pro',
-    name: 'PathFlow Pro · Gói Học Kỳ',
-    priceLabel: '89.000đ',
-    periodLabel: '/ 4 tháng (~22k/tháng)',
-    badge: 'Phổ biến nhất · Tiết kiệm 24%',
+    name: 'Pro Sinh viên · Học Kỳ',
+    priceLabel: '69.000đ',
+    amountVnd: 69000,
+    durationDays: 90,
+    memoTag: 'HK',
+    periodLabel: '/ 3 tháng (~23k/tháng)',
+    badge: 'Phổ biến nhất',
     highlighted: true,
-    description: 'Thiết kế riêng cho 1 học kỳ đại học trọn vẹn (từ chạy đà tới thi cuối kỳ).',
+    description: 'Trọn 1 học kỳ từ tuần chạy đà, chính khóa đến nước rút ôn thi.',
     features: [
-      'Toàn bộ quyền lợi của PathFlow Pro trong 4 tháng',
+      'Toàn bộ quyền lợi PathFlow Pro trong 90 ngày',
+      'Xếp lịch trọn kỳ 3 giai đoạn + Nhắc Telegram',
       'Quét ảnh TKB, giáo trình & AI Cố vấn không giới hạn',
-      'Tạo bộ đề Active Recall & ôn tập theo chuẩn từng trường',
-      'Thanh toán 1 lần qua VietQR (không tự động trừ tiền)',
-      'Tặng kho mẫu lộ trình học & làm việc chuẩn hóa',
+      'Tặng kho 12 lộ trình mẫu chuẩn hóa',
+      'Thanh toán 1 lần qua VietQR (tự kích hoạt 5s)',
+    ],
+  },
+  {
+    id: 'pro-yearly',
+    tier: 'pro',
+    name: 'Pro Sinh viên · Năm',
+    priceLabel: '199.000đ',
+    amountVnd: 199000,
+    durationDays: 365,
+    memoTag: '1Y',
+    periodLabel: '/ năm (~16.5k/tháng)',
+    badge: 'Tiết kiệm 43%',
+    description: 'Tiết kiệm nhất cho cả năm học và phát triển kỹ năng dài hạn.',
+    features: [
+      '365 ngày sử dụng toàn bộ tính năng Pro',
+      'Không giới hạn AI tạo lộ trình, Quiz & Flashcard',
+      'Xuất lịch & đồng bộ đa thiết bị không giới hạn',
+      'Ưu tiên trải nghiệm các tính năng AI mới sớm nhất',
+    ],
+  },
+  {
+    id: 'pro-work',
+    tier: 'pro',
+    name: 'Pro Đi làm / Freelancer',
+    priceLabel: '59.000đ',
+    amountVnd: 59000,
+    durationDays: 30,
+    memoTag: 'WORK',
+    periodLabel: '/ tháng',
+    badge: 'Deep Work',
+    description: 'Thiết kế riêng cho người đi làm tối ưu KPI, Deep Work & cân bằng cuộc sống.',
+    features: [
+      'Mở khóa model tư duy sâu AI (gemini-4-argon)',
+      'Lập kế hoạch OKR/KPI & đa dự án không giới hạn',
+      'Đồng bộ Google Calendar & Nhắc lịch Telegram sáng',
+      'Hỗ trợ ưu tiên & huy hiệu Pro trên hồ sơ',
     ],
   },
 ];
+
+export function parseVietQrTransferMemo(
+  rawMemo: string,
+  amountVnd: number
+): {
+  planCode: ProPlanCode;
+  username: string;
+  durationDays: number;
+  expectedAmount: number;
+  sufficient: boolean;
+} | null {
+  const upper = rawMemo.toUpperCase();
+  const m = upper.match(/PATHFLOW\s+(HK|1M|1Y|WORK)\s+([A-Z0-9._-]+)/);
+  if (!m) return null;
+  const tag = m[1] as 'HK' | '1M' | '1Y' | 'WORK';
+  const username = m[2].toLowerCase();
+  const tier = PRICING_TIERS.find((t) => t.memoTag === tag);
+  if (!tier || tier.id === 'free') return null;
+  return {
+    planCode: tier.id,
+    username,
+    durationDays: tier.durationDays,
+    expectedAmount: tier.amountVnd,
+    sufficient: amountVnd >= tier.amountVnd,
+  };
+}
 
 export const SCHOOL_STANDARD_PRESETS = [
   {

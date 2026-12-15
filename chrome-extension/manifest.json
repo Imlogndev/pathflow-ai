@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "PathFlow AI — New Tab Focus & Timeline",
+  "version": "1.0.0",
+  "description": "Biến mỗi tab mới Chrome thành bảng tập trung PathFlow AI: Đồng hồ Ultradian/Pomodoro, việc trọng tâm hôm nay và lối tắt vào lộ trình học.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "permissions": ["storage"]
+}

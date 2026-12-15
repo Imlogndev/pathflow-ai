@@ -6,6 +6,7 @@ import {
   parseTimeToMinutes,
 } from '../utils/date';
 import { CATEGORY_STYLES } from '../utils/styles';
+import { buildGoogleCalendarEventUrl } from '../utils/digestFormatter';
 import { Modal } from './Modal';
 
 export interface BlockModalDraft {
@@ -231,8 +232,8 @@ export const BlockModal: React.FC<BlockModalProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-between pt-2">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <div className="flex items-center gap-1.5">
             {isEditing && onDelete && draft.id && (
               <button
                 type="button"
@@ -244,6 +245,26 @@ export const BlockModal: React.FC<BlockModalProps> = ({
               >
                 Xoá khung giờ
               </button>
+            )}
+            {title.trim() && (
+              <a
+                href={buildGoogleCalendarEventUrl({
+                  id: draft.id || 'tmp',
+                  date,
+                  title: title.trim(),
+                  description: description.trim() || undefined,
+                  startMinute: parseTimeToMinutes(startTime),
+                  durationMinutes: duration,
+                  category,
+                  priority,
+                  completed: Boolean(draft.completed),
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-2 rounded-lg text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors"
+              >
+                + Google Calendar ↗
+              </a>
             )}
           </div>
           <div className="flex items-center gap-2">

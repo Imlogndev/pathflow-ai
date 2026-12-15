@@ -1,4 +1,4 @@
-import { AccentColor, Roadmap } from '../types';
+import { AccentColor, DifficultyLevel, Roadmap } from '../types';
 import { addDays, createId, getTodayKey } from '../utils/date';
 
 export interface CommunityRoadmapTemplate {
@@ -8,6 +8,7 @@ export interface CommunityRoadmapTemplate {
   author: string;
   durationLabel: string;
   color: AccentColor;
+  difficulty?: DifficultyLevel;
   description: string;
   tags: string[];
   milestones: {
@@ -21,6 +22,7 @@ export interface CommunityRoadmapTemplate {
       resourceTitle?: string;
       resourceUrl?: string;
       resourceType?: 'video' | 'doc' | 'link';
+      flashcards?: { question: string; answer: string }[];
     }[];
   }[];
 }
@@ -272,6 +274,314 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
             notes: 'Xây 5 mẫu prompt dùng lại hằng tuần cho đúng công việc chuyên môn của bạn.',
             estimatedMinutes: 60,
             priority: 'high',
+            flashcards: [
+              {
+                question: '4 thành phần giúp 1 Prompt AI công việc đạt độ chính xác cao?',
+                answer: 'Vai trò (Role) + Ngữ cảnh dữ liệu (Context) + Đầu ra cụ thể (Format) + Ràng buộc kiểm chứng (Constraints).',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl_japanese_n4_n3',
+    title: 'Tiếng Nhật giao tiếp & JLPT N4 → N3 bền vững (SRS)',
+    category: 'Ngoại ngữ',
+    author: 'Cộng đồng PathFlow',
+    durationLabel: '16 tuần · 60p/ngày',
+    color: 'rose',
+    difficulty: 'hard',
+    description:
+      'Kết hợp Spaced Repetition SM-2 cho Kanji & Ngữ pháp cốt lõi, kèm luyện nghe Shadowing 15 phút mỗi ngày.',
+    tags: ['Tiếng Nhật', 'JLPT', 'Kanji', 'SM-2'],
+    milestones: [
+      {
+        title: 'Giai đoạn 1: 300 Kanji nền tảng & Ngữ pháp liên kết câu',
+        description: 'Ghi nhớ theo bộ thủ thay vì chép phạt thụ động.',
+        lessons: [
+          {
+            title: 'Học 100 bộ thủ Kanji thường gặp & tạo thẻ Flashcard SM-2',
+            notes: 'Ôn 15 phút sáng + 10 phút tối bằng chế độ Active Recall.',
+            estimatedMinutes: 60,
+            priority: 'high',
+            resourceTitle: 'Jisho.org — Từ điển Kanji & Bộ thủ',
+            resourceUrl: 'https://jisho.org/',
+            resourceType: 'link',
+            flashcards: [
+              {
+                question: 'Vì sao học Kanji theo bộ thủ + Spaced Repetition hiệu quả hơn chép phạt?',
+                answer: 'Bộ thủ tạo liên kết ngữ nghĩa (Elaborative Encoding), còn SM-2 ép não truy xuất đúng lúc sắp quên.',
+              },
+            ],
+          },
+          {
+            title: 'Luyện nghe Shadowing hội thoại đời sống & phân biệt trợ từ は/が/に/で',
+            notes: 'Nghe nhắc lại không nhìn phụ đề 2 lượt trước khi đối chiếu transcript.',
+            estimatedMinutes: 60,
+            priority: 'medium',
+          },
+        ],
+      },
+      {
+        title: 'Giai đoạn 2: Đọc hiểu đoạn văn ngắn & Luyện đề JLPT bấm giờ',
+        description: 'Tăng tốc độ đọc lướt tìm ý chính và xử lý bẫy câu phủ định.',
+        lessons: [
+          {
+            title: 'Giải 1 đề Đọc hiểu & Nghe hiểu bấm giờ + lập sổ lỗi sai',
+            notes: 'Ghi lại 5 cấu trúc ngữ pháp hay nhầm nhất vào Flashcard.',
+            estimatedMinutes: 90,
+            priority: 'high',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl_uiux_figma',
+    title: 'Thiết kế UI/UX & Product Design với Figma từ số 0',
+    category: 'Thiết kế',
+    author: 'Cộng đồng PathFlow',
+    durationLabel: '8 tuần · 60–90p/ngày',
+    color: 'violet',
+    difficulty: 'medium',
+    description:
+      'Tư duy người dùng, Auto Layout, Design System, Prototype tương tác và hoàn thiện 2 Case Study Portfolio.',
+    tags: ['UI/UX', 'Figma', 'Design System', 'Portfolio'],
+    milestones: [
+      {
+        title: 'Giai đoạn 1: Nền tảng Thị giác, Typography & Auto Layout trong Figma',
+        description: 'Làm chủ khoảng cách lưới 8pt, độ tương phản và component tái sử dụng.',
+        lessons: [
+          {
+            title: 'Hệ thống lưới 8pt, thứ bậc chữ (Typography) & tương phản màu chuẩn WCAG',
+            notes: 'Thực hành thiết kế lại 1 màn hình ứng dụng di động theo lưới 8pt.',
+            estimatedMinutes: 60,
+            priority: 'high',
+            resourceTitle: 'Figma Learn — Design Basics',
+            resourceUrl: 'https://help.figma.com/hc/en-us/categories/360002051613',
+            resourceType: 'doc',
+            flashcards: [
+              {
+                question: 'Tỷ lệ tương phản tối thiểu chuẩn WCAG AA cho chữ thường là bao nhiêu?',
+                answer: 'Tối thiểu 4.5:1 cho văn bản thường và 3:1 cho tiêu đề lớn hoặc icon UI.',
+              },
+            ],
+          },
+          {
+            title: 'Xây dựng Component, Variants & Variables (Light/Dark Mode)',
+            notes: 'Tạo bộ Button, Input, Card hỗ trợ tự đổi màu Dark/Light.',
+            estimatedMinutes: 90,
+            priority: 'high',
+          },
+        ],
+      },
+      {
+        title: 'Giai đoạn 2: User Flow, Prototype & Viết Case Study xin việc',
+        description: 'Trình bày rõ bài toán, quyết định thiết kế và kết quả kiểm thử.',
+        lessons: [
+          {
+            title: 'Hoàn thiện 1 Case Study hoàn chỉnh & Usability Test với 3 người dùng thật',
+            notes: 'Ghi lại 3 điểm người dùng hay ngập ngừng nhất và chỉnh sửa ngay.',
+            estimatedMinutes: 90,
+            priority: 'high',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl_cs_dsa',
+    title: 'Khoa học Máy tính & Cấu trúc dữ liệu – Giải thuật thực chiến',
+    category: 'Lập trình',
+    author: 'Cộng đồng PathFlow',
+    durationLabel: '10 tuần · 90p/ngày',
+    color: 'indigo',
+    difficulty: 'hard',
+    description:
+      'Rèn tư duy giải thuật bài bản: Độ phức tạp Big-O, Cây, Đồ thị, Quy hoạch động và luyện phỏng vấn kỹ thuật.',
+    tags: ['DSA', 'Thuật toán', 'Phỏng vấn Tech'],
+    milestones: [
+      {
+        title: 'Giai đoạn 1: Mảng, Hai con trỏ, Cửa sổ trượt & Bảng băm',
+        description: 'Nắm các mẫu tư duy chiếm 60% bài toán phỏng vấn thực tế.',
+        lessons: [
+          {
+            title: 'Phân tích Big-O & 10 bài mẫu Two Pointers / Sliding Window',
+            notes: 'Giải không nhìn lời giải 25 phút trước khi đọc gợi ý; tự viết lại sau 24h.',
+            estimatedMinutes: 90,
+            priority: 'high',
+            resourceTitle: 'Visualgo — Trực quan hóa Cấu trúc dữ liệu & Thuật toán',
+            resourceUrl: 'https://visualgo.net/',
+            resourceType: 'link',
+            flashcards: [
+              {
+                question: 'Khi nào nên dùng kỹ thuật Sliding Window thay vì 2 vòng lặp lồng nhau?',
+                answer: 'Khi bài toán yêu cầu tìm dãy con liên tiếp thỏa điều kiện đơn điệu, giúp giảm độ phức tạp từ O(n²) xuống O(n).',
+              },
+            ],
+          },
+          {
+            title: 'Stack, Queue, Linked List & Binary Search trên không gian đáp án',
+            notes: 'Lập bảng so sánh thời gian truy cập, thêm, xóa của từng cấu trúc.',
+            estimatedMinutes: 90,
+            priority: 'high',
+          },
+        ],
+      },
+      {
+        title: 'Giai đoạn 2: Cây (Tree), Đồ thị (BFS/DFS) & Quy hoạch động (DP)',
+        description: 'Chinh phục nhóm bài khó nhất bằng phương pháp tách bài toán con.',
+        lessons: [
+          {
+            title: 'Duyệt BFS/DFS trên Cây & Đồ thị + Đường đi ngắn nhất Dijkstra',
+            notes: 'Vẽ tay bảng trạng thái trên giấy trước khi code.',
+            estimatedMinutes: 90,
+            priority: 'high',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl_pm_agile',
+    title: 'Quản trị Dự án hiện đại (Agile, Scrum, BA & Giao tiếp đội nhóm)',
+    category: 'Kỹ năng Công sở',
+    author: 'Cộng đồng PathFlow',
+    durationLabel: '6 tuần · 60p/ngày',
+    color: 'amber',
+    difficulty: 'medium',
+    description:
+      'Lập kế hoạch phạm vi dự án, viết User Story chuẩn, quản trị rủi ro và vận hành Sprint trơn tru.',
+    tags: ['Project Management', 'Agile', 'Scrum', 'BA'],
+    milestones: [
+      {
+        title: 'Giai đoạn 1: Khung Agile/Scrum & Phân tích yêu cầu (PRD / User Story)',
+        description: 'Chuyển ý tưởng mơ hồ thành backlog rõ ràng, đo lường được.',
+        lessons: [
+          {
+            title: 'Viết PRD 1 trang & User Story kèm Acceptance Criteria rõ ràng',
+            notes: 'Áp dụng tiêu chí INVEST để rà soát độ rõ của từng task.',
+            estimatedMinutes: 60,
+            priority: 'high',
+            resourceTitle: 'Atlassian Agile Coach',
+            resourceUrl: 'https://www.atlassian.com/agile',
+            resourceType: 'doc',
+          },
+          {
+            title: 'Quản trị rủi ro, ước lượng tiến độ & xử lý trễ deadline chuyên nghiệp',
+            notes: 'Luyện kịch bản báo cáo trạng thái Đỏ/Vàng/Xanh cho cấp trên.',
+            estimatedMinutes: 60,
+            priority: 'medium',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl_digital_marketing',
+    title: 'Digital Marketing, Content & Tăng trưởng sản phẩm từ A–Z',
+    category: 'Kinh doanh',
+    author: 'Cộng đồng PathFlow',
+    durationLabel: '8 tuần · 60p/ngày',
+    color: 'emerald',
+    difficulty: 'medium',
+    description:
+      'Nghiên cứu chân dung khách hàng, SEO cơ bản, Content Video ngắn, Phễu chuyển đổi và đọc chỉ số đo lường.',
+    tags: ['Marketing', 'Content', 'SEO', 'Growth'],
+    milestones: [
+      {
+        title: 'Giai đoạn 1: Nghiên cứu khách hàng, Thông điệp & Phễu chuyển đổi',
+        description: 'Hiểu đúng nỗi đau người dùng trước khi viết bài hay chạy quảng cáo.',
+        lessons: [
+          {
+            title: 'Xây chân dung khách hàng (ICP) & Khung viết Content AIDA / PAS',
+            notes: 'Viết 3 bài đăng ngắn giải quyết đúng 1 vấn đề cụ thể và đo tỷ lệ tương tác.',
+            estimatedMinutes: 60,
+            priority: 'high',
+            resourceTitle: 'Google Search Central — Hướng dẫn SEO cơ bản',
+            resourceUrl: 'https://developers.google.com/search/docs/fundamentals/seo-starter-guide',
+            resourceType: 'doc',
+          },
+          {
+            title: 'Đọc hiểu phễu AARRR (Acquisition, Activation, Retention, Referral, Revenue)',
+            notes: 'Xác định 1 chỉ số nghẽn cổ chai quan trọng nhất cần cải thiện tuần này.',
+            estimatedMinutes: 60,
+            priority: 'high',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl_mobile_flutter',
+    title: 'Lập trình App Mobile đa nền tảng (Flutter / React Native)',
+    category: 'Lập trình',
+    author: 'Cộng đồng PathFlow',
+    durationLabel: '10 tuần · 90p/ngày',
+    color: 'sky',
+    difficulty: 'hard',
+    description:
+      'Xây dựng ứng dụng iOS & Android mượt mà: Layout responsive, Quản lý trạng thái, gọi API & phát hành Store.',
+    tags: ['Mobile App', 'Flutter', 'React Native', 'iOS/Android'],
+    milestones: [
+      {
+        title: 'Giai đoạn 1: Giao diện Mobile, Điều hướng & Quản lý State',
+        description: 'Thành thạo điều hướng đa màn hình và bố cục thích ứng mọi kích thước máy.',
+        lessons: [
+          {
+            title: 'Xây màn hình danh sách mượt, Bottom Navigation & Dark Mode chuẩn di động',
+            notes: 'Kiểm thử trực tiếp trên máy ảo hoặc điện thoại thật.',
+            estimatedMinutes: 90,
+            priority: 'high',
+            resourceTitle: 'Flutter Official Documentation',
+            resourceUrl: 'https://docs.flutter.dev/',
+            resourceType: 'doc',
+          },
+          {
+            title: 'Kết nối REST API / Supabase, lưu đệm Offline & thông báo đẩy (Push)',
+            notes: 'Xử lý đầy đủ trạng thái Loading, Empty và mất mạng.',
+            estimatedMinutes: 90,
+            priority: 'high',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl_communication_speaking',
+    title: 'Giao tiếp chuyên nghiệp, Thuyết trình & Tư duy phản biện',
+    category: 'Kỹ năng mềm',
+    author: 'Cộng đồng PathFlow',
+    durationLabel: '4 tuần · 30–45p/ngày',
+    color: 'amber',
+    difficulty: 'easy',
+    description:
+      'Trình bày ý tưởng mạch lạc bằng mô hình PREP/Pyramid, tự tin trả lời phỏng vấn và thương lượng công việc.',
+    tags: ['Thuyết trình', 'Giao tiếp', 'Phỏng vấn'],
+    milestones: [
+      {
+        title: 'Giai đoạn 1: Cấu trúc tư duy mạch lạc & Kể chuyện thuyết phục',
+        description: 'Nói ngắn gọn, đi thẳng trọng tâm, tránh lan man.',
+        lessons: [
+          {
+            title: 'Áp dụng mô hình PREP (Point – Reason – Example – Point) trong 2 phút',
+            notes: 'Tự quay video 2 phút trả lời 1 câu hỏi phỏng vấn và xem lại để sửa tốc độ nói.',
+            estimatedMinutes: 45,
+            priority: 'high',
+            flashcards: [
+              {
+                question: 'Mô hình PREP trong giao tiếp & thuyết trình gồm 4 bước nào?',
+                answer: 'Point (Kết luận chính) → Reason (Lý do) → Example (Ví dụ/Số liệu) → Point (Chốt lại thông điệp).',
+              },
+            ],
+          },
+          {
+            title: 'Luyện đặt câu hỏi sắc bén & phản biện lịch sự trong buổi họp/bảo vệ đồ án',
+            notes: 'Tách biệt phản biện ý tưởng với công kích cá nhân.',
+            estimatedMinutes: 45,
+            priority: 'medium',
           },
         ],
       },
@@ -287,6 +597,7 @@ export function instantiateCommunityTemplate(tpl: CommunityRoadmapTemplate): Roa
     description: tpl.description,
     category: tpl.category,
     color: tpl.color,
+    difficulty: tpl.difficulty ?? 'medium',
     targetDate: addDays(today, 60),
     createdAt: new Date().toISOString(),
     milestones: tpl.milestones.map((ms, idx) => ({
@@ -316,6 +627,11 @@ export function instantiateCommunityTemplate(tpl: CommunityRoadmapTemplate): Roa
           completed: false,
           resourceUrl: resources[0]?.url,
           resources,
+          recallCards: l.flashcards?.map((fc) => ({
+            id: createId('rc'),
+            question: fc.question,
+            answer: fc.answer,
+          })),
         };
       }),
     })),

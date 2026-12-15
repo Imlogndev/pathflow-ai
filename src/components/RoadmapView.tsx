@@ -22,6 +22,7 @@ import {
   Link as LinkIcon,
   Upload,
   Share2,
+  FolderUp,
 } from 'lucide-react';
 import {
   AccentColor,
@@ -63,6 +64,7 @@ interface RoadmapViewProps {
     lesson: LessonItem
   ) => void;
   onGoToSmartImport: () => void;
+  onOpenBatchCourse?: () => void;
   onAiUsed: () => void;
   onOpenUpgrade: () => void;
   onQuizCompleted: (correct: number, total: number, lessonTitle: string) => void;
@@ -85,6 +87,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onToggleLessonComplete,
   onScheduleLesson,
   onGoToSmartImport,
+  onOpenBatchCourse,
   onAiUsed,
   onOpenUpgrade,
   onQuizCompleted,
@@ -450,6 +453,17 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onOpenBatchCourse && (
+            <button
+              type="button"
+              onClick={onOpenBatchCourse}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-violet-200 dark:border-violet-500/30 bg-violet-50/70 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 transition-colors"
+              title="Tải lên nhiều file PDF/Slide cùng lúc để tự sinh Lộ trình + Flashcard SM-2 + Đề thi"
+            >
+              <FolderUp className="w-3.5 h-3.5" />
+              <span>Thư mục PDF → Lộ trình</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onGoToSmartImport}

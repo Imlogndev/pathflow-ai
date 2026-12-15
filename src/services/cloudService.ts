@@ -250,6 +250,80 @@ export async function signInCloudAccount(
   return { ok: true, account: loaded.account, data: loaded.data };
 }
 
+export async function signInWithGoogleOAuth(): Promise<
+  { ok: true } | { ok: false; error: string }
+> {
+  if (!supabase) {
+    return { ok: false, error: 'Chưa cấu hình kết nối Supabase Cloud.' };
+  }
+  const redirectTo =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://pathflower.vercel.app';
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      queryParams: {
+        access_type: 'offline',
+        prompt: 'select_account',
+      },
+    },
+  });
+  if (error) {
+    return {
+      ok: false,
+      error: error.message.toLowerCase().includes('provider')
+        ? 'Đăng nhập Google cần quản trị viên bật Provider Google (Client ID/Secret) trong Supabase Auth.'
+        : error.message,
+    };
+  }
+  return { ok: true };
+}
+
+export async function sendPasswordResetEmail(
+  email: string
+): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  if (!supabase) {
+    return { ok: false, error: 'Tính năng đặt lại mật khẩu qua Email yêu cầu chế độ Cloud.' };
+  }
+  const clean = email.trim().toLowerCase();
+  if (!clean.includes('@')) {
+    return {
+      ok: false,
+      error: 'Vui lòng nhập đúng địa chỉ Email đã dùng khi đăng ký tài khoản.',
+    };
+  }
+  const redirectTo =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://pathflower.vercel.app';
+  const { error } = await supabase.auth.resetPasswordForEmail(clean, {
+    redirectTo,
+  });
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return {
+    ok: true,
+    message: `Đã gửi liên kết đặt lại mật khẩu tới ${clean}. Hãy kiểm tra hộp thư (kể cả mục Spam/Quảng cáo) và bấm vào link để tạo mật khẩu mới!`,
+  };
+}
+
+export async function updateAccountPassword(
+  newPassword: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!supabase) {
+    return { ok: false, error: 'Chưa kết nối Supabase Cloud.' };
+  }
+  if (newPassword.length < 6) {
+    return { ok: false, error: 'Mật khẩu mới cần tối thiểu 6 ký tự.' };
+  }
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
 export async function signUpCloudAccount(
   payload: CloudRegisterPayload
 ): Promise<

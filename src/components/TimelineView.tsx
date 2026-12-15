@@ -132,6 +132,7 @@ interface TimelineViewProps {
   onExportCalendarIcs: () => void;
   onOpenWeeklyWrapped: () => void;
   onOpenFreeSlotMatcher: () => void;
+  onOpenFocusPod?: () => void;
   onOpenSrsReview: () => void;
   onOpenStudyLesson: (roadmapId: string, milestoneId: string, lessonId: string) => void;
   hasMonthlyEvents: boolean;
@@ -156,6 +157,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onExportCalendarIcs,
   onOpenWeeklyWrapped,
   onOpenFreeSlotMatcher,
+  onOpenFocusPod,
   onOpenSrsReview,
   onOpenStudyLesson,
   hasMonthlyEvents,
@@ -475,6 +477,18 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <Users className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Giờ rảnh chung</span>
           </button>
+
+          {onOpenFocusPod && (
+            <button
+              type="button"
+              onClick={onOpenFocusPod}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-violet-200 dark:border-violet-500/30 bg-violet-50/80 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100/80 transition-colors"
+              title="Mở phòng học & Deep Work nhóm 3–5 người cùng giữ Streak"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Phòng Focus Nhóm</span>
+            </button>
+          )}
 
           <button
             type="button"

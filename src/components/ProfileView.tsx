@@ -16,6 +16,11 @@ import {
   ShieldCheck,
   Brain,
   Heart,
+  Bell,
+  Send,
+  Monitor,
+  CalendarSync,
+  Loader2,
 } from 'lucide-react';
 import {
   AccentColor,
@@ -44,14 +49,22 @@ import {
   CHRONOTYPE_META,
   getEffectiveHabits,
 } from '../utils/habits';
+import { buildDailyDigestText } from '../utils/digestFormatter';
+import { getTodayKey } from '../utils/date';
+import { getDueFlashcards } from '../utils/srs';
+import { Roadmap } from '../types';
 
 interface ProfileViewProps {
   account: UserAccount;
   profile: UserLifestyleProfile;
+  roadmaps?: Roadmap[];
   timelineBlocks?: TimelineBlock[];
   onUpdateAccount: (patch: Partial<UserAccount>) => void;
   onUpdateProfile: (next: UserLifestyleProfile) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
+  onExportCalendarIcs?: () => void;
+  onGoToSmartImport?: () => void;
+  onNotify?: (text: string, type?: 'success' | 'error') => void;
 }
 
 const AVATAR_COLORS: AccentColor[] = [
@@ -74,11 +87,58 @@ function normalizeExternalUrl(raw?: string): string {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   account,
   profile,
+  roadmaps = [],
   timelineBlocks = [],
   onUpdateAccount,
   onUpdateProfile,
   onAutoGenerateWeek,
+  onExportCalendarIcs,
+  onGoToSmartImport,
+  onNotify,
 }) => {
+  const [sendingDigest, setSendingDigest] = useState(false);
+  const [digestPreview, setDigestPreview] = useState<string | null>(null);
+
+  const handleSendTestDigest = async () => {
+    setSendingDigest(true);
+    setDigestPreview(null);
+    const todayKey = getTodayKey();
+    const dueCount = getDueFlashcards(roadmaps, todayKey).length;
+    const message = buildDailyDigestText({
+      displayName: account.displayName,
+      dateKey: todayKey,
+      blocks: timelineBlocks,
+      dueFlashcardsCount: dueCount,
+    });
+    try {
+      const res = await fetch('/api/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chatId: profile.notifications?.telegramChatId || '',
+          message,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        mode?: string;
+        message?: string;
+        previewText?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        onNotify?.(json.error || 'Không gửi được bản tin Telegram.', 'error');
+        return;
+      }
+      if (json.previewText) setDigestPreview(json.previewText);
+      onNotify?.(json.message || 'Đã gửi bản tin nhắc lịch thành công!');
+    } catch {
+      setDigestPreview(message);
+      onNotify?.('Đã tạo bản xem trước nhắc lịch sáng hôm nay.');
+    } finally {
+      setSendingDigest(false);
+    }
+  };
   const habits = getEffectiveHabits(profile);
   const learnedHabits = analyzeUserCompletionHabits(timelineBlocks);
 
@@ -1325,6 +1385,157 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </button>
           </div>
         </form>
+      </section>
+
+      {/* Retention Integrations: Telegram Daily Digest, Google Calendar 2-Way Bridge & Chrome Extension */}
+      <section className="p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Bell className="w-4 h-4 text-indigo-500" />
+              Nhắc lịch Telegram, Đồng bộ Google Calendar &amp; Chrome Tab mới
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Giữ nhịp học &amp; làm việc hằng ngày không bỏ lỡ phiên Môn khó hay thẻ Flashcard SM-2 đến hạn.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Telegram Digest */}
+          <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60 space-y-3">
+            <p className="text-xs font-semibold flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
+              <Send className="w-3.5 h-3.5" />
+              Telegram Bot Nhắc lịch sáng
+            </p>
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={profile.notifications?.telegramChatId ?? ''}
+                onChange={(e) =>
+                  onUpdateProfile({
+                    ...profile,
+                    notifications: {
+                      ...profile.notifications,
+                      telegramChatId: e.target.value,
+                    },
+                  })
+                }
+                placeholder="Nhập Telegram Chat ID (lấy từ @userinfobot)"
+                className="w-full px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>Giờ gửi bản tin sáng:</span>
+                <select
+                  value={profile.notifications?.dailyDigestHour ?? 7}
+                  onChange={(e) =>
+                    onUpdateProfile({
+                      ...profile,
+                      notifications: {
+                        ...profile.notifications,
+                        dailyDigestHour: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                >
+                  <option value={6}>06:00 sáng</option>
+                  <option value={7}>07:00 sáng</option>
+                  <option value={8}>08:00 sáng</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                disabled={sendingDigest}
+                onClick={handleSendTestDigest}
+                className="w-full py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+              >
+                {sendingDigest ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                Gửi thử tóm tắt hôm nay
+              </button>
+            </div>
+          </div>
+
+          {/* Google Calendar 2-Way Bridge */}
+          <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60 space-y-3 flex flex-col justify-between">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                <CalendarSync className="w-3.5 h-3.5" />
+                Đồng bộ 2 chiều Google / Apple Calendar
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                Chiều đi: Xuất toàn bộ lịch PathFlow kèm nhắc trước 15 phút sang Google/Apple Calendar. Chiều về: Nhập file <code>.ics</code> từ Google Calendar vào Smart Import để AI tự tránh trùng lịch họp.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {onExportCalendarIcs && (
+                <button
+                  type="button"
+                  onClick={onExportCalendarIcs}
+                  className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                >
+                  Xuất sang Calendar (.ics)
+                </button>
+              )}
+              {onGoToSmartImport && (
+                <button
+                  type="button"
+                  onClick={onGoToSmartImport}
+                  className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                >
+                  Nhập từ Calendar (.ics)
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Chrome Extension Companion */}
+          <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60 space-y-3 flex flex-col justify-between">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
+                <Monitor className="w-3.5 h-3.5" />
+                Chrome Extension · New Tab Dashboard
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                Mỗi lần mở tab mới trên Chrome/Edge sẽ hiển thị ngay đồng hồ Focus, lịch học hôm nay và lối tắt ôn Flashcard SM-2. Bộ cài Manifest V3 nằm sẵn trong thư mục <code>chrome-extension/</code> của mã nguồn.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                  Notification.requestPermission().then((perm) => {
+                    onNotify?.(
+                      perm === 'granted'
+                        ? 'Đã bật thông báo nhắc phiên Focus trên trình duyệt!'
+                        : 'Bạn chưa cấp quyền thông báo trình duyệt.'
+                    );
+                  });
+                } else {
+                  onNotify?.('Thông báo trình duyệt đang ở trạng thái sẵn sàng!');
+                }
+              }}
+              className="w-full py-2 px-3 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+            >
+              Bật thông báo đẩy trình duyệt (Web Push)
+            </button>
+          </div>
+        </div>
+
+        {digestPreview && (
+          <div className="p-3.5 rounded-xl border border-sky-200 dark:border-sky-500/30 bg-sky-50/60 dark:bg-sky-950/20 space-y-1.5">
+            <p className="text-[11px] font-semibold text-sky-800 dark:text-sky-200">
+              Xem trước bản tin Morning Digest (gắn <code>TELEGRAM_BOT_TOKEN</code> trên Vercel để gửi tự động):
+            </p>
+            <pre className="text-[11px] whitespace-pre-wrap font-sans text-zinc-700 dark:text-zinc-300">
+              {digestPreview}
+            </pre>
+          </div>
+        )}
       </section>
     </div>
   );

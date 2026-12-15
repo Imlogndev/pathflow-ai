@@ -60,14 +60,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const memo = String(body.content || body.description || '').toUpperCase();
   const amountVnd = Number(body.transferAmount ?? body.amount ?? 0);
 
-  // Match order memo like "PATHFLOW HK <USERNAME>" or "PATHFLOW 1M <USERNAME>"
-  const match = memo.match(/PATHFLOW\s+(HK|1M)\s+([A-Z0-9._-]+)/);
+  // Match order memo like "PATHFLOW HK <USERNAME>", "PATHFLOW 1M <USERNAME>", "PATHFLOW 1Y <USERNAME>", "PATHFLOW WORK <USERNAME>"
+  const match = memo.match(/PATHFLOW\s+(HK|1M|1Y|WORK)\s+([A-Z0-9._-]+)/);
   if (!match) {
     return res.status(200).json({ ok: true, ignored: true, reason: 'No PathFlow memo matched' });
   }
 
-  const planCode = match[1] === 'HK' ? 'pro-semester' : 'pro-monthly';
-  const expectedAmount = planCode === 'pro-semester' ? 89000 : 29000;
+  const tagMap: Record<
+    string,
+    { planCode: string; expectedAmount: number; days: number }
+  > = {
+    '1M': { planCode: 'pro-monthly', expectedAmount: 29000, days: 30 },
+    HK: { planCode: 'pro-semester', expectedAmount: 69000, days: 90 },
+    '1Y': { planCode: 'pro-yearly', expectedAmount: 199000, days: 365 },
+    WORK: { planCode: 'pro-work', expectedAmount: 59000, days: 30 },
+  };
+  const planMeta = tagMap[match[1]];
+  if (!planMeta) {
+    return res.status(200).json({ ok: true, ignored: true, reason: 'Unknown plan tag' });
+  }
+  const { planCode, expectedAmount, days } = planMeta;
   if (amountVnd < expectedAmount) {
     return res.status(200).json({ ok: true, ignored: true, reason: 'Underpaid amount' });
   }
@@ -90,7 +102,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true, ignored: true, reason: 'User not found' });
   }
 
-  const days = planCode === 'pro-semester' ? 120 : 30;
   const expDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);

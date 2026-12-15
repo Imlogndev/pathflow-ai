@@ -111,14 +111,26 @@ export interface ActiveRecallCard {
   srs?: FlashcardSrsState;
 }
 
+export type ProPlanCode =
+  | 'pro-monthly'
+  | 'pro-semester'
+  | 'pro-yearly'
+  | 'pro-work';
+
 export interface DemoPaymentOrder {
   id: string;
   orderCode: string;
-  planCode: 'pro-monthly' | 'pro-semester';
+  planCode: ProPlanCode;
   amountVnd: number;
   status: 'paid' | 'pending';
   createdAt: string;
   username: string;
+}
+
+export interface NotificationSettings {
+  telegramChatId?: string;
+  dailyDigestHour?: number; // 6..10, default 7
+  enableBrowserReminders?: boolean;
 }
 
 export interface PracticeMcqItem {
@@ -309,6 +321,7 @@ export interface UserLifestyleProfile {
   enableSpacedRepetition?: boolean;
   habits?: UserHabitProfile;
   contact?: UserContactInfo;
+  notifications?: NotificationSettings;
   workShifts: WorkShiftTemplate[];
   fixedWeeklyEvents: FixedWeeklyEvent[];
   monthlyEvents: MonthlyRecurringEvent[];

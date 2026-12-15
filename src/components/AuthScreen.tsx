@@ -4,12 +4,15 @@ import {
   LogIn,
   UserPlus,
   ArrowRight,
+  ArrowLeft,
   CheckCircle2,
   Shield,
   Users,
   Cloud,
   Loader2,
   MailCheck,
+  KeyRound,
+  Gift,
 } from 'lucide-react';
 import { AppData, FocusStyle, UserAccount, UserMode } from '../types';
 import {
@@ -19,7 +22,9 @@ import {
 } from '../utils/accounts';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import {
+  sendPasswordResetEmail,
   signInCloudAccount,
+  signInWithGoogleOAuth,
   signUpCloudAccount,
 } from '../services/cloudService';
 import { ACCENT_STYLES, FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
@@ -79,17 +84,25 @@ const PROFESSION_GROUPS: {
 interface AuthScreenProps {
   accounts: UserAccount[];
   onAuthenticated: (account: UserAccount, cloudData?: AppData) => void;
+  initialMode?: 'login' | 'register';
+  onBackToLanding?: () => void;
+  incomingReferralCode?: string | null;
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   accounts,
   onAuthenticated,
+  initialMode = 'login',
+  onBackToLanding,
+  incomingReferralCode,
 }) => {
   const isCloud = isSupabaseConfigured;
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
 
   // Login fields
   const [loginIdentifier, setLoginIdentifier] = useState(isCloud ? '' : 'demo');
@@ -228,6 +241,42 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     onAuthenticated(account);
   };
 
+  const handleGoogleLogin = async () => {
+    setError('');
+    setInfoMessage('');
+    if (!isCloud) {
+      setError('Đăng nhập Google yêu cầu chế độ Cloud Sync.');
+      return;
+    }
+    setOauthLoading(true);
+    try {
+      const res = await signInWithGoogleOAuth();
+      if (!res.ok) {
+        setError(res.error);
+      }
+    } finally {
+      setOauthLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setInfoMessage('');
+    setSubmitting(true);
+    try {
+      const res = await sendPasswordResetEmail(forgotEmail);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setInfoMessage(res.message);
+      setForgotEmail('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -354,39 +403,105 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         {/* Right Auth Form */}
         <div className="lg:col-span-7 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-6">
-          <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1 mb-5">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                mode === 'login'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Đăng nhập</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError('');
-                setInfoMessage('');
-              }}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                mode === 'register'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Tạo tài khoản mới</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+            <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  mode === 'login'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Đăng nhập</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError('');
+                  setInfoMessage('');
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  mode === 'register'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Tạo tài khoản mới</span>
+              </button>
+            </div>
+
+            {onBackToLanding && (
+              <button
+                type="button"
+                onClick={onBackToLanding}
+                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Trang giới thiệu
+              </button>
+            )}
           </div>
+
+          {incomingReferralCode && mode === 'register' && (
+            <div className="mb-4 px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/10 text-xs text-indigo-800 dark:text-indigo-200 flex items-center gap-2">
+              <Gift className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>
+                Mã giới thiệu <strong>{incomingReferralCode}</strong> đang được áp dụng — tự động tặng{' '}
+                <strong>7 ngày Pro + 200 điểm thưởng</strong> sau khi đăng ký!
+              </span>
+            </div>
+          )}
+
+          {isCloud && mode !== 'forgot' && (
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={oauthLoading || submitting}
+                className="w-full py-2.5 px-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 text-xs font-semibold text-zinc-800 dark:text-zinc-100 transition-colors flex items-center justify-center gap-2.5 disabled:opacity-60"
+              >
+                {oauthLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.29v3.1A12 12 0 0 0 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.29A7.18 7.18 0 0 1 4.9 12c0-.79.14-1.56.38-2.29v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l3.99-3.1z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.29 6.61l3.99 3.1c.95-2.84 3.6-4.95 6.72-4.95z"
+                    />
+                  </svg>
+                )}
+                <span>Tiếp tục nhanh với Google (1 chạm)</span>
+              </button>
+              <div className="relative my-3.5 text-center">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+                </div>
+                <span className="relative bg-white dark:bg-zinc-900 px-3 text-[11px] text-zinc-400">
+                  hoặc dùng tài khoản / Email
+                </span>
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="mb-4 px-3.5 py-2.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-xs text-rose-700 dark:text-rose-300">
@@ -401,7 +516,52 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
           )}
 
-          {mode === 'login' ? (
+          {mode === 'forgot' ? (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div>
+                <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <KeyRound className="w-4.5 h-4.5 text-indigo-500" />
+                  Đặt lại mật khẩu qua Email
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Nhập địa chỉ Email đã đăng ký. Hệ thống sẽ gửi liên kết xác minh để bạn tự tạo mật khẩu mới.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                  Email của bạn
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="ban@example.com"
+                  className="w-full px-3.5 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Gửi liên kết đặt lại mật khẩu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setError('');
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                >
+                  Quay lại
+                </button>
+              </div>
+            </form>
+          ) : mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
@@ -427,9 +587,27 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  Mật khẩu
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Mật khẩu
+                  </label>
+                  {isCloud && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('forgot');
+                        setError('');
+                        setInfoMessage('');
+                        if (loginIdentifier.includes('@')) {
+                          setForgotEmail(loginIdentifier);
+                        }
+                      }}
+                      className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      Quên mật khẩu?
+                    </button>
+                  )}
+                </div>
                 <input
                   type="password"
                   required

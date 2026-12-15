@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PathFlow AI — New Tab</title>
+    <link rel="stylesheet" href="newtab.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="logo">✦</span>
+          <div>
+            <strong>PathFlow AI</strong>
+            <small>Focus &amp; Timeline Dashboard</small>
+          </div>
+        </div>
+        <div class="actions">
+          <a href="https://pathflower.vercel.app/" class="btn primary" target="_blank" rel="noopener">
+            Mở PathFlow Web ↗
+          </a>
+          <button id="themeToggle" class="btn ghost" type="button" title="Đổi giao diện sáng/tối">
+            ◐
+          </button>
+        </div>
+      </header>
+
+      <main class="grid">
+        <section class="card hero-card">
+          <p id="dateLabel" class="muted"></p>
+          <h1 id="clock" class="clock">00:00</h1>
+          <p id="greeting" class="greeting">Chúc bạn một ngày học &amp; làm việc hiệu quả!</p>
+
+          <div class="science-box">
+            <span class="badge">Mẹo khoa học hôm nay</span>
+            <p id="scienceTip"></p>
+          </div>
+        </section>
+
+        <section class="card timer-card">
+          <div class="card-head">
+            <h2>Đồng hồ tập trung nhanh</h2>
+            <div class="mode-pills">
+              <button type="button" class="pill" data-min="25">25p</button>
+              <button type="button" class="pill active" data-min="50">50p</button>
+              <button type="button" class="pill" data-min="90">90p</button>
+            </div>
+          </div>
+          <div id="timerDisplay" class="timer-display">50:00</div>
+          <div class="timer-controls">
+            <button id="startPauseBtn" type="button" class="btn primary">Bắt đầu Focus</button>
+            <button id="resetTimerBtn" type="button" class="btn ghost">Đặt lại</button>
+          </div>
+        </section>
+
+        <section class="card tasks-card">
+          <div class="card-head">
+            <h2>3 việc trọng tâm hôm nay</h2>
+            <span id="taskCounter" class="muted">0/0 xong</span>
+          </div>
+
+          <form id="taskForm" class="task-form">
+            <input
+              id="taskInput"
+              type="text"
+              placeholder="Thêm phiên học môn khó hoặc đầu việc ưu tiên..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn primary">Thêm</button>
+          </form>
+
+          <ul id="taskList" class="task-list"></ul>
+        </section>
+
+        <section class="card links-card">
+          <h2>Lối tắt nhanh PathFlow AI</h2>
+          <div class="shortcut-grid">
+            <a class="shortcut" href="https://pathflower.vercel.app/" target="_blank" rel="noopener">
+              <strong>Timeline 7 ngày</strong>
+              <span>Kéo-thả &amp; xếp lịch khoa học</span>
+            </a>
+            <a class="shortcut" href="https://pathflower.vercel.app/?tool=calculator" target="_blank" rel="noopener">
+              <strong>Máy tính Ultradian</strong>
+              <span>Chia phiên học 90/20 &amp; 50/10</span>
+            </a>
+            <a class="shortcut" href="https://pathflower.vercel.app/?section=templates" target="_blank" rel="noopener">
+              <strong>12 Lộ trình mẫu</strong>
+              <span>Nhân bản 1 chạm kèm Flashcard</span>
+            </a>
+            <a class="shortcut" href="https://pathflower.vercel.app/" target="_blank" rel="noopener">
+              <strong>Phòng Focus Nhóm</strong>
+              <span>Học cùng bạn giữ Streak chung</span>
+            </a>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="newtab.js"></script>
+  </body>
+</html>
