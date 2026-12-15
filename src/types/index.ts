@@ -43,6 +43,7 @@ export type NavTab =
   | 'overview'
   | 'roadmaps'
   | 'timeline'
+  | 'library'
   | 'import'
   | 'rewards'
   | 'ai-coach'
@@ -97,6 +98,29 @@ export interface ActiveRecallCard {
   question: string;
   answer: string;
   hint?: string;
+}
+
+export interface PracticeMcqItem {
+  id: string;
+  question: string;
+  options: string[]; // 4 lựa chọn A/B/C/D
+  correctIndex: number; // 0..3
+  explanation: string;
+}
+
+export interface PracticeWrittenItem {
+  id: string;
+  prompt: string;
+  sampleSolution: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+}
+
+export interface PracticeExerciseSet {
+  id: string;
+  title: string;
+  generatedAt: string;
+  mcqs: PracticeMcqItem[];
+  written: PracticeWrittenItem[];
 }
 
 export interface AiUsageTracker {
@@ -167,6 +191,7 @@ export interface LessonItem {
   resourceUrl?: string;
   resources?: LessonResource[];
   recallCards?: ActiveRecallCard[];
+  practiceSet?: PracticeExerciseSet;
   estimatedMinutes: number;
   priority: Priority;
   completed: boolean;

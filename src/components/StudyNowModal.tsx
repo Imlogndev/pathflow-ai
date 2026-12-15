@@ -18,6 +18,8 @@ import {
   Sparkles,
   Eye,
   EyeOff,
+  Download,
+  ClipboardCheck,
 } from 'lucide-react';
 import {
   AppData,
@@ -28,7 +30,15 @@ import {
   UserAccount,
 } from '../types';
 import { ACTIVE_RECALL_CHECKLIST } from '../data/scienceMethods';
-import { generateActiveRecallCardsWithAi } from '../services/aiService';
+import {
+  generateActiveRecallCardsWithAi,
+  generatePracticeExercisesWithAi,
+} from '../services/aiService';
+import {
+  exportFlashcardsCsv,
+  exportFlashcardsDocument,
+  exportPracticeExerciseDocument,
+} from '../utils/studyFileExport';
 import {
   RecommendedResource,
   recommendResourcesWithAi,
@@ -63,6 +73,7 @@ interface StudyNowModalProps {
   ) => void;
   onAiUsed?: () => void;
   onOpenUpgrade?: () => void;
+  onQuizCompleted?: (correct: number, total: number, lessonTitle: string) => void;
 }
 
 function getAllResources(lesson: LessonItem): LessonResource[] {
@@ -91,6 +102,7 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   onToggleComplete,
   onAiUsed,
   onOpenUpgrade,
+  onQuizCompleted,
 }) => {
   // Study timer state
   const [durationMins, setDurationMins] = useState(25);
@@ -108,6 +120,13 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
   const [recs, setRecs] = useState<RecommendedResource[]>([]);
   const [loadingRecs, setLoadingRecs] = useState(false);
+
+  // Practice Exercises & Interactive Quiz state
+  const [generatingPractice, setGeneratingPractice] = useState(false);
+  const [practiceNotice, setPracticeNotice] = useState('');
+  const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [revealedWrittenIds, setRevealedWrittenIds] = useState<Record<string, boolean>>({});
 
   // Quick add resource form
   const [addingRes, setAddingRes] = useState(false);
@@ -130,6 +149,10 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
     setRevealedCardIds({});
     setCardNotice('');
     setRecs([]);
+    setPracticeNotice('');
+    setMcqAnswers({});
+    setQuizSubmitted(false);
+    setRevealedWrittenIds({});
     const all = getAllResources(lesson);
     setActiveResourceId(all[0]?.id ?? null);
     setAddingRes(false);
@@ -184,7 +207,22 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
         account,
         data: appData,
       });
-      commitLessonUpdate({ recallCards: res.cards });
+      // Auto-save snapshot note in lesson resources so Spaced Repetition & Library always have it
+      const existingRes = getAllResources(lesson).filter(
+        (r) => r.id !== 'legacy_url' && r.id !== `auto_flashcards_${lesson.id}`
+      );
+      const flashcardDoc: LessonResource = {
+        id: `auto_flashcards_${lesson.id}`,
+        title: `Bộ ${res.cards.length} Flashcard lý thuyết (${lesson.title.slice(0, 32)})`,
+        type: 'note',
+        content: res.cards
+          .map((c, idx) => `Q${idx + 1}: ${c.question}\nĐáp án: ${c.answer}`)
+          .join('\n\n'),
+      };
+      commitLessonUpdate({
+        recallCards: res.cards,
+        resources: [...existingRes, flashcardDoc],
+      });
       setRevealedCardIds({});
       if (res.engine === 'gemini' && onAiUsed) onAiUsed();
       if (res.fallbackNotice) setCardNotice(res.fallbackNotice);
@@ -193,6 +231,64 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
       }
     } finally {
       setGeneratingCards(false);
+    }
+  };
+
+  const handleGeneratePractice = async () => {
+    if (!account || !appData || generatingPractice) return;
+    handleSaveNotes();
+    setGeneratingPractice(true);
+    setPracticeNotice('');
+    try {
+      const res = await generatePracticeExercisesWithAi({
+        lesson: { ...lesson, notes: notesDraft.trim() || lesson.notes },
+        roadmap,
+        account,
+        data: appData,
+      });
+      const existingRes = getAllResources(lesson).filter(
+        (r) => r.id !== 'legacy_url' && r.id !== `auto_practice_${lesson.id}`
+      );
+      const letters = ['A', 'B', 'C', 'D'];
+      const practiceText = [
+        ...res.practiceSet.mcqs.map(
+          (m, idx) =>
+            `Câu ${idx + 1}: ${m.question}\n${m.options
+              .map((o, oi) => `  ${letters[oi]}. ${o}`)
+              .join('\n')}\n=> Đáp án ${letters[m.correctIndex]}: ${m.explanation}`
+        ),
+        ...res.practiceSet.written.map(
+          (w, idx) => `Bài tự luận ${idx + 1}: ${w.prompt}\n=> Gợi ý giải: ${w.sampleSolution}`
+        ),
+      ].join('\n\n');
+
+      const practiceDoc: LessonResource = {
+        id: `auto_practice_${lesson.id}`,
+        title: `Bộ Bài tập ôn tập (${res.practiceSet.mcqs.length} TN + ${res.practiceSet.written.length} TL)`,
+        type: 'note',
+        content: practiceText,
+      };
+      commitLessonUpdate({
+        practiceSet: res.practiceSet,
+        resources: [...existingRes, practiceDoc],
+      });
+      setMcqAnswers({});
+      setQuizSubmitted(false);
+      setRevealedWrittenIds({});
+      if (res.engine === 'gemini' && onAiUsed) onAiUsed();
+      if (res.fallbackNotice) setPracticeNotice(res.fallbackNotice);
+    } finally {
+      setGeneratingPractice(false);
+    }
+  };
+
+  const handleSubmitQuiz = () => {
+    const set = lesson.practiceSet;
+    if (!set || set.mcqs.length === 0 || quizSubmitted) return;
+    const correct = set.mcqs.filter((m) => mcqAnswers[m.id] === m.correctIndex).length;
+    setQuizSubmitted(true);
+    if (onQuizCompleted) {
+      onQuizCompleted(correct, set.mcqs.length, lesson.title);
     }
   };
 
@@ -823,23 +919,69 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
                     <span className="text-[11px] font-semibold text-violet-800 dark:text-violet-300">
                       Bộ thẻ tự kiểm tra Active Recall ({lesson.recallCards?.length ?? 0} câu)
                     </span>
-                    <button
-                      type="button"
-                      disabled={generatingCards}
-                      onClick={handleGenerateRecallCards}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60 transition-colors"
-                    >
-                      {generatingCards ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-3 h-3" />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {lesson.recallCards && lesson.recallCards.length > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              exportFlashcardsCsv(lesson.recallCards!, lesson.title)
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-zinc-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50"
+                            title="Tải file .csv nhập 1-click vào Anki hoặc Quizlet"
+                          >
+                            <Download className="w-3 h-3" /> Anki .csv
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              exportFlashcardsDocument(
+                                lesson.recallCards!,
+                                lesson.title,
+                                roadmap.title,
+                                'doc'
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-zinc-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50"
+                            title="Tải file Microsoft Word (.doc)"
+                          >
+                            Word
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              exportFlashcardsDocument(
+                                lesson.recallCards!,
+                                lesson.title,
+                                roadmap.title,
+                                'html'
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-zinc-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50"
+                            title="Tải trang in PDF đẹp mắt (.html)"
+                          >
+                            PDF
+                          </button>
+                        </>
                       )}
-                      <span>
-                        {lesson.recallCards?.length
-                          ? 'AI Tạo lại 5 câu hỏi'
-                          : 'AI Tạo 5 Flashcard từ bài này'}
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={generatingCards}
+                        onClick={handleGenerateRecallCards}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60 transition-colors"
+                      >
+                        {generatingCards ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3 h-3" />
+                        )}
+                        <span>
+                          {lesson.recallCards?.length
+                            ? 'Tạo lại Flashcard'
+                            : 'AI Tạo Flashcard'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
                   {cardNotice && (
@@ -913,6 +1055,219 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Practice Exercise & Quiz Generator + File Export (.doc / PDF / .md) */}
+            {account && appData && (
+              <div className="p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                    <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Bộ Bài tập ôn tập (Trắc nghiệm + Tự luận)
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {lesson.practiceSet && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            exportPracticeExerciseDocument(
+                              lesson.practiceSet!,
+                              roadmap.title,
+                              'doc'
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                          title="Tải file bài tập Word (.doc) tách riêng Đề và Đáp án"
+                        >
+                          <Download className="w-3 h-3" /> Word .doc
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            exportPracticeExerciseDocument(
+                              lesson.practiceSet!,
+                              roadmap.title,
+                              'html'
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                          title="Tải file in PDF (.html) tách trang Đề & Đáp án"
+                        >
+                          In PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            exportPracticeExerciseDocument(
+                              lesson.practiceSet!,
+                              roadmap.title,
+                              'md'
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                          title="Tải file Markdown (.md)"
+                        >
+                          .md
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      disabled={generatingPractice}
+                      onClick={handleGeneratePractice}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+                    >
+                      {generatingPractice ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                      <span>
+                        {lesson.practiceSet ? 'Tạo bộ đề mới' : 'AI Tạo bộ Bài tập'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {practiceNotice && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 rounded-lg border border-amber-200/70">
+                    {practiceNotice}
+                  </p>
+                )}
+
+                {lesson.practiceSet && (
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    {/* Multiple Choice Interactive Section */}
+                    {lesson.practiceSet.mcqs.map((m, idx) => {
+                      const picked = mcqAnswers[m.id];
+                      const letters = ['A', 'B', 'C', 'D'];
+                      return (
+                        <div
+                          key={m.id}
+                          className="p-2.5 rounded-lg bg-white/90 dark:bg-zinc-900/90 border border-emerald-200/70 dark:border-zinc-700 space-y-1.5 text-xs"
+                        >
+                          <p className="font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
+                            Câu {idx + 1}: {m.question}
+                          </p>
+                          <div className="grid grid-cols-1 gap-1">
+                            {m.options.map((opt, oi) => {
+                              const isChosen = picked === oi;
+                              const isCorrect = m.correctIndex === oi;
+                              let cls =
+                                'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-emerald-400';
+                              if (quizSubmitted) {
+                                if (isCorrect) {
+                                  cls =
+                                    'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 font-semibold';
+                                } else if (isChosen && !isCorrect) {
+                                  cls =
+                                    'border-rose-400 bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300';
+                                }
+                              } else if (isChosen) {
+                                cls =
+                                  'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 font-medium';
+                              }
+                              return (
+                                <button
+                                  key={oi}
+                                  type="button"
+                                  disabled={quizSubmitted}
+                                  onClick={() =>
+                                    setMcqAnswers((prev) => ({ ...prev, [m.id]: oi }))
+                                  }
+                                  className={`text-left px-2.5 py-1.5 rounded-md border text-[11px] transition-colors ${cls}`}
+                                >
+                                  <strong className="mr-1.5">{letters[oi]}.</strong>
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {quizSubmitted && (
+                            <p className="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 px-2 py-1 rounded">
+                              <strong>Giải thích:</strong> {m.explanation}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {lesson.practiceSet.mcqs.length > 0 && (
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        {quizSubmitted ? (
+                          <>
+                            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                              Kết quả:{' '}
+                              {
+                                lesson.practiceSet.mcqs.filter(
+                                  (m) => mcqAnswers[m.id] === m.correctIndex
+                                ).length
+                              }
+                              /{lesson.practiceSet.mcqs.length} câu đúng (+điểm thưởng!)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMcqAnswers({});
+                                setQuizSubmitted(false);
+                              }}
+                              className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                            >
+                              Làm lại
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleSubmitQuiz}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+                          >
+                            Nộp bài &amp; Chấm điểm (+Điểm thưởng)
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Written / Practical Exercises */}
+                    {lesson.practiceSet.written.map((w, idx) => {
+                      const shown = Boolean(revealedWrittenIds[w.id]);
+                      return (
+                        <div
+                          key={w.id}
+                          className="p-2.5 rounded-lg bg-white/90 dark:bg-zinc-900/90 border border-emerald-200/70 dark:border-zinc-700 space-y-1.5 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-medium text-zinc-900 dark:text-zinc-100 leading-snug">
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold mr-1">
+                                Tự luận {idx + 1}:
+                              </span>
+                              {w.prompt}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRevealedWrittenIds((prev) => ({
+                                  ...prev,
+                                  [w.id]: !prev[w.id],
+                                }))
+                              }
+                              className="shrink-0 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            >
+                              {shown ? 'Ẩn lời giải' : 'Xem hướng dẫn'}
+                            </button>
+                          </div>
+                          {shown && (
+                            <p className="text-[11px] text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-950/60 p-2 rounded whitespace-pre-line leading-relaxed">
+                              {w.sampleSolution}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

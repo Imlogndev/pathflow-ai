@@ -18,6 +18,7 @@ import {
   ArrowRight,
   CalendarCheck,
   Share2,
+  Play,
 } from 'lucide-react';
 import {
   BlockCategory,
@@ -124,6 +125,7 @@ interface TimelineViewProps {
   onOpenTermPlanner: () => void;
   onExportCalendarIcs: () => void;
   onOpenWeeklyWrapped: () => void;
+  onOpenStudyLesson: (roadmapId: string, milestoneId: string, lessonId: string) => void;
   hasMonthlyEvents: boolean;
   onOpenHangoutModal: () => void;
 }
@@ -145,6 +147,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onOpenTermPlanner,
   onExportCalendarIcs,
   onOpenWeeklyWrapped,
+  onOpenStudyLesson,
   hasMonthlyEvents,
   onOpenHangoutModal,
 }) => {
@@ -710,8 +713,28 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                           {/* Hover actions */}
                           <div
                             onPointerDown={(e) => e.stopPropagation()}
-                            className="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                            className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0"
                           >
+                            {block.linkedRoadmapId &&
+                              block.linkedMilestoneId &&
+                              block.linkedLessonId && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenStudyLesson(
+                                      block.linkedRoadmapId!,
+                                      block.linkedMilestoneId!,
+                                      block.linkedLessonId!
+                                    );
+                                  }}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold hover:bg-indigo-700"
+                                  title="Mở ngay phòng Học ngay (Tài liệu, Flashcard & Bài tập của bài này)"
+                                >
+                                  <Play className="w-2.5 h-2.5" />
+                                  <span>Học</span>
+                                </button>
+                              )}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -807,17 +830,29 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onScheduleLessonToDate(roadmap, milestoneId, lesson, selectedDate)
-                      }
-                      className="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
-                      title="Đưa vào khung giờ ngày đang chọn"
-                    >
-                      <CalendarPlus className="w-3.5 h-3.5" />
-                      <span>Xếp</span>
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenStudyLesson(roadmap.id, milestoneId, lesson.id)
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+                        title="Mở phòng Học ngay cho bài học này"
+                      >
+                        <Play className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onScheduleLessonToDate(roadmap, milestoneId, lesson, selectedDate)
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
+                        title="Đưa vào khung giờ ngày đang chọn"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                        <span>Xếp</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })

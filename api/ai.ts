@@ -3,7 +3,12 @@ import { GoogleGenAI } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
 
 interface AiRequestBody {
-  action: 'coach' | 'generate-roadmap' | 'analyze-import' | 'generate-recall';
+  action:
+    | 'coach'
+    | 'generate-roadmap'
+    | 'analyze-import'
+    | 'generate-recall'
+    | 'generate-exercises';
   model?: string;
   systemInstruction?: string;
   prompt: string;

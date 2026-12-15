@@ -64,6 +64,7 @@ interface RoadmapViewProps {
   onGoToSmartImport: () => void;
   onAiUsed: () => void;
   onOpenUpgrade: () => void;
+  onQuizCompleted: (correct: number, total: number, lessonTitle: string) => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -84,6 +85,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onGoToSmartImport,
   onAiUsed,
   onOpenUpgrade,
+  onQuizCompleted,
   onNotify,
 }) => {
   const activeRoadmap = useMemo(
@@ -1323,6 +1325,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
             onToggleComplete={onToggleLessonComplete}
             onAiUsed={onAiUsed}
             onOpenUpgrade={onOpenUpgrade}
+            onQuizCompleted={onQuizCompleted}
           />
         );
       })()}

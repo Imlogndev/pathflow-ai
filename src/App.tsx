@@ -13,6 +13,7 @@ import {
   AppData,
   FixedWeeklyEvent,
   LessonItem,
+  LessonResource,
   NavTab,
   RewardItem,
   Roadmap,
@@ -64,6 +65,7 @@ import { OverviewView } from './components/OverviewView';
 import { RoadmapView } from './components/RoadmapView';
 import { TimelineView } from './components/TimelineView';
 import { ImportScheduleScope, SmartImportView } from './components/SmartImportView';
+import { LibraryView } from './components/LibraryView';
 import { RewardsView } from './components/RewardsView';
 import { AiAdvisorView } from './components/AiAdvisorView';
 import { ProfileView } from './components/ProfileView';
@@ -73,6 +75,7 @@ import { HangoutModal } from './components/HangoutModal';
 import { TermPlannerModal } from './components/TermPlannerModal';
 import { UpgradeModal } from './components/UpgradeModal';
 import { WeeklyWrappedModal } from './components/WeeklyWrappedModal';
+import { StudyNowModal } from './components/StudyNowModal';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -119,6 +122,11 @@ export function App() {
   const [termPlannerOpen, setTermPlannerOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
+  const [globalStudyTarget, setGlobalStudyTarget] = useState<{
+    roadmapId: string;
+    milestoneId: string;
+    lessonId: string;
+  } | null>(null);
   const [pendingSharedRoadmap, setPendingSharedRoadmap] = useState<{
     roadmap: Roadmap;
     sharedBy?: string;
@@ -969,6 +977,94 @@ export function App() {
     showToast('Đã xoá phần thưởng khỏi danh sách.');
   };
 
+  // --- Cross-App Lesson Update, Library Resource Sync & Quiz Rewards ---
+  const handleUpdateLessonDirect = (
+    roadmapId: string,
+    milestoneId: string,
+    updatedLesson: LessonItem
+  ) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        roadmaps: prev.roadmaps.map((rm) =>
+          rm.id !== roadmapId
+            ? rm
+            : {
+                ...rm,
+                milestones: rm.milestones.map((ms) =>
+                  ms.id !== milestoneId
+                    ? ms
+                    : {
+                        ...ms,
+                        lessons: ms.lessons.map((l) =>
+                          l.id === updatedLesson.id ? updatedLesson : l
+                        ),
+                      }
+                ),
+              }
+        ),
+      };
+    });
+  };
+
+  const handleAddResourceToLesson = (
+    roadmapId: string,
+    milestoneId: string,
+    lessonId: string,
+    resource: LessonResource
+  ) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        roadmaps: prev.roadmaps.map((rm) =>
+          rm.id !== roadmapId
+            ? rm
+            : {
+                ...rm,
+                milestones: rm.milestones.map((ms) =>
+                  ms.id !== milestoneId
+                    ? ms
+                    : {
+                        ...ms,
+                        lessons: ms.lessons.map((l) =>
+                          l.id !== lessonId
+                            ? l
+                            : {
+                                ...l,
+                                resourceUrl: l.resourceUrl || resource.url,
+                                resources: [...(l.resources ?? []), resource],
+                              }
+                        ),
+                      }
+                ),
+              }
+        ),
+      };
+    });
+  };
+
+  const handleQuizCompleted = (
+    correct: number,
+    total: number,
+    lessonTitle: string
+  ) => {
+    const earned = Math.max(10, correct * 10 + (correct === total ? 20 : 0));
+    setData((prev) => {
+      if (!prev) return prev;
+      const aw = awardPoints(
+        prev.rewards,
+        earned,
+        `Hoàn thành Quiz (${correct}/${total} đúng): ${lessonTitle}`
+      );
+      return { ...prev, rewards: aw.nextState };
+    });
+    showToast(
+      `Bạn đúng ${correct}/${total} câu — nhận ngay +${earned} điểm thưởng!`
+    );
+  };
+
   const handleInstallPwa = async () => {
     if (!pwaPromptEvent) return;
     await pwaPromptEvent.prompt();
@@ -1197,6 +1293,25 @@ export function App() {
               onGoToSmartImport={() => setActiveTab('import')}
               onAiUsed={handleAiUsed}
               onOpenUpgrade={() => setUpgradeModalOpen(true)}
+              onQuizCompleted={handleQuizCompleted}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'library' && (
+            <LibraryView
+              roadmaps={data.roadmaps}
+              onOpenStudyLesson={(roadmapId, milestoneId, lessonId) =>
+                setGlobalStudyTarget({ roadmapId, milestoneId, lessonId })
+              }
+              onScheduleLesson={(rm, msId, ls) =>
+                handleScheduleLesson(rm, msId, ls, selectedDate)
+              }
+              onOpenRoadmap={(id) => {
+                setSelectedRoadmapId(id);
+                setActiveTab('roadmaps');
+              }}
+              onAddResourceToLesson={handleAddResourceToLesson}
               onNotify={showToast}
             />
           )}
@@ -1247,6 +1362,9 @@ export function App() {
               onOpenTermPlanner={() => setTermPlannerOpen(true)}
               onExportCalendarIcs={handleExportCalendarIcs}
               onOpenWeeklyWrapped={() => setWrappedModalOpen(true)}
+              onOpenStudyLesson={(roadmapId, milestoneId, lessonId) =>
+                setGlobalStudyTarget({ roadmapId, milestoneId, lessonId })
+              }
               hasMonthlyEvents={data.profile.monthlyEvents.some((m) => m.enabled)}
               onOpenHangoutModal={() => setHangoutModalOpen(true)}
             />
@@ -1345,6 +1463,38 @@ export function App() {
         selectedDate={selectedDate}
         onNotify={showToast}
       />
+
+      {/* Global Cross-App Study Room Modal (Opened directly from Timeline & Knowledge Library) */}
+      {(() => {
+        const targetRm = globalStudyTarget
+          ? data.roadmaps.find((r) => r.id === globalStudyTarget.roadmapId) ?? null
+          : null;
+        const targetMs =
+          targetRm && globalStudyTarget
+            ? targetRm.milestones.find((m) => m.id === globalStudyTarget.milestoneId) ?? null
+            : null;
+        const targetLs =
+          targetMs && globalStudyTarget
+            ? targetMs.lessons.find((l) => l.id === globalStudyTarget.lessonId) ?? null
+            : null;
+        return (
+          <StudyNowModal
+            open={Boolean(globalStudyTarget && targetRm && targetMs && targetLs)}
+            userId={activeAccount.id}
+            account={activeAccount}
+            appData={data}
+            roadmap={targetRm}
+            milestoneId={targetMs?.id ?? null}
+            lesson={targetLs}
+            onClose={() => setGlobalStudyTarget(null)}
+            onUpdateLesson={handleUpdateLessonDirect}
+            onToggleComplete={handleToggleLessonComplete}
+            onAiUsed={handleAiUsed}
+            onOpenUpgrade={() => setUpgradeModalOpen(true)}
+            onQuizCompleted={handleQuizCompleted}
+          />
+        );
+      })()}
 
       {/* Toast Notification */}
       {toast && (

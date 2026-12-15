@@ -1,7 +1,12 @@
 import { getCloudAccessToken } from './supabaseClient';
 
 export interface ServerAiRequest {
-  action: 'coach' | 'generate-roadmap' | 'analyze-import' | 'generate-recall';
+  action:
+    | 'coach'
+    | 'generate-roadmap'
+    | 'analyze-import'
+    | 'generate-recall'
+    | 'generate-exercises';
   model?: string;
   systemInstruction?: string;
   prompt: string;
