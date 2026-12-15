@@ -104,7 +104,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_data_analytics',
     title: 'Phân tích dữ liệu thực chiến (Excel, SQL, Python & BI)',
-    category: 'Công nghệ & Dữ liệu',
+    category: 'Lập trình & Dữ liệu',
     author: 'Cộng đồng PathFlow',
     durationLabel: '10 tuần · 90p/ngày',
     color: 'indigo',
@@ -159,7 +159,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_uiux_product',
     title: 'Thiết kế UI/UX & Sản phẩm số với Figma từ con số 0',
-    category: 'Thiết kế & Sáng tạo',
+    category: 'Thiết kế',
     author: 'Cộng đồng PathFlow',
     durationLabel: '8 tuần · 75p/ngày',
     color: 'violet',
@@ -205,7 +205,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_personal_finance',
     title: 'Quản lý Tài chính cá nhân & Kinh doanh tinh gọn cho Gen Z',
-    category: 'Kinh tế & Tài chính',
+    category: 'Kinh doanh & Tài chính',
     author: 'Cộng đồng PathFlow',
     durationLabel: '6 tuần · 45p/ngày',
     color: 'emerald',
@@ -251,7 +251,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_office_productivity',
     title: 'Làm chủ Deep Work, OKR & AI Ứng dụng cho Người đi làm',
-    category: 'Kỹ năng Công sở',
+    category: 'Kỹ năng & Công sở',
     author: 'Cộng đồng PathFlow',
     durationLabel: '6 tuần · 45p/ngày',
     color: 'sky',
@@ -339,51 +339,51 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
     ],
   },
   {
-    id: 'tpl_uiux_figma',
-    title: 'Thiết kế UI/UX & Product Design với Figma từ số 0',
-    category: 'Thiết kế',
+    id: 'tpl_fullstack_web',
+    title: 'Tự học Lập trình Web Fullstack (React, TypeScript & API) 12 tuần',
+    category: 'Lập trình & Dữ liệu',
     author: 'Cộng đồng PathFlow',
-    durationLabel: '8 tuần · 60–90p/ngày',
-    color: 'violet',
-    difficulty: 'medium',
+    durationLabel: '12 tuần · 90p/ngày',
+    color: 'indigo',
+    difficulty: 'hard',
     description:
-      'Tư duy người dùng, Auto Layout, Design System, Prototype tương tác và hoàn thiện 2 Case Study Portfolio.',
-    tags: ['UI/UX', 'Figma', 'Design System', 'Portfolio'],
+      'Đi từ HTML/CSS/TypeScript hiện đại đến React, Tailwind, REST API, Cơ sở dữ liệu và deploy sản phẩm thật.',
+    tags: ['Fullstack', 'React', 'TypeScript', 'Web Dev'],
     milestones: [
       {
-        title: 'Giai đoạn 1: Nền tảng Thị giác, Typography & Auto Layout trong Figma',
-        description: 'Làm chủ khoảng cách lưới 8pt, độ tương phản và component tái sử dụng.',
+        title: 'Giai đoạn 1: Frontend hiện đại với TypeScript, React & Tailwind CSS',
+        description: 'Nắm chắc Component, State, Hooks và thiết kế giao diện Responsive.',
         lessons: [
           {
-            title: 'Hệ thống lưới 8pt, thứ bậc chữ (Typography) & tương phản màu chuẩn WCAG',
-            notes: 'Thực hành thiết kế lại 1 màn hình ứng dụng di động theo lưới 8pt.',
-            estimatedMinutes: 60,
+            title: 'TypeScript căn bản, React Hooks & quản lý State sạch sẽ',
+            notes: 'Xây 1 ứng dụng quản lý đầu việc hoàn chỉnh có lọc, tìm kiếm và lưu LocalStorage.',
+            estimatedMinutes: 90,
             priority: 'high',
-            resourceTitle: 'Figma Learn — Design Basics',
-            resourceUrl: 'https://help.figma.com/hc/en-us/categories/360002051613',
+            resourceTitle: 'React Official Learn Guide',
+            resourceUrl: 'https://react.dev/learn',
             resourceType: 'doc',
             flashcards: [
               {
-                question: 'Tỷ lệ tương phản tối thiểu chuẩn WCAG AA cho chữ thường là bao nhiêu?',
-                answer: 'Tối thiểu 4.5:1 cho văn bản thường và 3:1 cho tiêu đề lớn hoặc icon UI.',
+                question: 'Khi nào cần dùng useMemo hoặc React.lazy trong ứng dụng React?',
+                answer: 'useMemo để tránh tính toán nặng lặp lại mỗi lần render; React.lazy để chia nhỏ bundle và chỉ tải component khi người dùng mở.',
               },
             ],
           },
           {
-            title: 'Xây dựng Component, Variants & Variables (Light/Dark Mode)',
-            notes: 'Tạo bộ Button, Input, Card hỗ trợ tự đổi màu Dark/Light.',
+            title: 'Xây REST API, Xác thực tài khoản (Auth) & Deploy Production',
+            notes: 'Tách biệt Frontend và API, kiểm thử tự động trước khi phát hành.',
             estimatedMinutes: 90,
             priority: 'high',
           },
         ],
       },
       {
-        title: 'Giai đoạn 2: User Flow, Prototype & Viết Case Study xin việc',
-        description: 'Trình bày rõ bài toán, quyết định thiết kế và kết quả kiểm thử.',
+        title: 'Giai đoạn 2: Dự án cuối khóa hoàn chỉnh & Portfolio GitHub',
+        description: 'Hoàn thiện 1 sản phẩm Web chạy live kèm README và kiểm thử.',
         lessons: [
           {
-            title: 'Hoàn thiện 1 Case Study hoàn chỉnh & Usability Test với 3 người dùng thật',
-            notes: 'Ghi lại 3 điểm người dùng hay ngập ngừng nhất và chỉnh sửa ngay.',
+            title: 'Hoàn thiện 1 sản phẩm Fullstack chạy thật + tối ưu tốc độ tải trang',
+            notes: 'Đo tốc độ tải, kiểm thử trên màn hình điện thoại và viết tài liệu giới thiệu dự án.',
             estimatedMinutes: 90,
             priority: 'high',
           },
@@ -394,7 +394,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_cs_dsa',
     title: 'Khoa học Máy tính & Cấu trúc dữ liệu – Giải thuật thực chiến',
-    category: 'Lập trình',
+    category: 'Lập trình & Dữ liệu',
     author: 'Cộng đồng PathFlow',
     durationLabel: '10 tuần · 90p/ngày',
     color: 'indigo',
@@ -447,7 +447,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_pm_agile',
     title: 'Quản trị Dự án hiện đại (Agile, Scrum, BA & Giao tiếp đội nhóm)',
-    category: 'Kỹ năng Công sở',
+    category: 'Kỹ năng & Công sở',
     author: 'Cộng đồng PathFlow',
     durationLabel: '6 tuần · 60p/ngày',
     color: 'amber',
@@ -482,7 +482,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_digital_marketing',
     title: 'Digital Marketing, Content & Tăng trưởng sản phẩm từ A–Z',
-    category: 'Kinh doanh',
+    category: 'Kinh doanh & Tài chính',
     author: 'Cộng đồng PathFlow',
     durationLabel: '8 tuần · 60p/ngày',
     color: 'emerald',
@@ -517,7 +517,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_mobile_flutter',
     title: 'Lập trình App Mobile đa nền tảng (Flutter / React Native)',
-    category: 'Lập trình',
+    category: 'Lập trình & Dữ liệu',
     author: 'Cộng đồng PathFlow',
     durationLabel: '10 tuần · 90p/ngày',
     color: 'sky',
@@ -552,7 +552,7 @@ export const COMMUNITY_ROADMAP_TEMPLATES: CommunityRoadmapTemplate[] = [
   {
     id: 'tpl_communication_speaking',
     title: 'Giao tiếp chuyên nghiệp, Thuyết trình & Tư duy phản biện',
-    category: 'Kỹ năng mềm',
+    category: 'Kỹ năng & Công sở',
     author: 'Cộng đồng PathFlow',
     durationLabel: '4 tuần · 30–45p/ngày',
     color: 'amber',

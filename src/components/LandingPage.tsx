@@ -139,6 +139,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   // Templates filter
   const [selectedCat, setSelectedCat] = useState<string>('Tất cả');
+  const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const selectedProtocol =
@@ -165,13 +166,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     return Array.from(set);
   }, []);
 
-  const visibleTemplates = useMemo(() => {
-    const list =
-      selectedCat === 'Tất cả'
-        ? COMMUNITY_ROADMAP_TEMPLATES
-        : COMMUNITY_ROADMAP_TEMPLATES.filter((t) => t.category === selectedCat);
-    return list.slice(0, 6);
+  const filteredTemplates = useMemo(() => {
+    return selectedCat === 'Tất cả'
+      ? COMMUNITY_ROADMAP_TEMPLATES
+      : COMMUNITY_ROADMAP_TEMPLATES.filter((t) => t.category === selectedCat);
   }, [selectedCat]);
+
+  const visibleTemplates = useMemo(
+    () => (showAllTemplates ? filteredTemplates : filteredTemplates.slice(0, 6)),
+    [filteredTemplates, showAllTemplates]
+  );
 
   const chronoInfo = CHRONO_PROFILES[chronotype];
 
@@ -201,16 +205,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Sticky Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shadow-sm">
-              <Sparkles className="w-4.5 h-4.5" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shadow-sm shrink-0">
+              <Sparkles className="w-4 h-4" />
             </div>
-            <div>
-              <span className="font-bold text-base tracking-tight block leading-none">
+            <div className="min-w-0">
+              <span className="font-bold text-sm sm:text-base tracking-tight block leading-none truncate">
                 PathFlow AI
               </span>
-              <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                Lộ trình & Timeline chuẩn khoa học
+              <span className="hidden sm:block text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Lộ trình &amp; Timeline chuẩn khoa học
               </span>
             </div>
           </div>
@@ -230,21 +234,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap"
             >
               Đăng nhập
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('register')}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors inline-flex items-center gap-1.5"
+              className="px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               Dùng miễn phí
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
@@ -711,6 +715,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               );
             })}
           </div>
+
+          {filteredTemplates.length > 6 && (
+            <div className="mt-6 text-center">
+              <button
+                type="button"
+                onClick={() => setShowAllTemplates((v) => !v)}
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+              >
+                {showAllTemplates
+                  ? 'Thu gọn danh sách ↑'
+                  : `Xem đầy đủ toàn bộ ${filteredTemplates.length} lộ trình mẫu ↓`}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
