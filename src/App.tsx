@@ -14,6 +14,7 @@ import {
   FixedWeeklyEvent,
   LessonItem,
   NavTab,
+  RewardItem,
   Roadmap,
   StudyProtocolId,
   SystemAnnouncement,
@@ -48,6 +49,12 @@ import { addDays, createId, formatShortDateVi, getTodayKey, getWeekDates } from 
 import { exportBlocksToIcs } from './utils/calendarExport';
 import { incrementLocalAiUsage } from './utils/planLimits';
 import {
+  awardPoints,
+  calculateBlockPoints,
+  ensureRewardsState,
+  redeemReward,
+} from './utils/rewards';
+import {
   clearSharedRoadmapFromUrl,
   extractSharedRoadmapFromWindow,
 } from './utils/roadmapShare';
@@ -57,6 +64,7 @@ import { OverviewView } from './components/OverviewView';
 import { RoadmapView } from './components/RoadmapView';
 import { TimelineView } from './components/TimelineView';
 import { ImportScheduleScope, SmartImportView } from './components/SmartImportView';
+import { RewardsView } from './components/RewardsView';
 import { AiAdvisorView } from './components/AiAdvisorView';
 import { ProfileView } from './components/ProfileView';
 import { AdminView } from './components/AdminView';
@@ -337,6 +345,7 @@ export function App() {
       {
         forceIncludeMonthlyEvent: forceMonthlyEvent,
         existingFixedIntervalsByDate,
+        historyBlocks: data.timelineBlocks,
       }
     );
 
@@ -477,41 +486,75 @@ export function App() {
     milestoneId: string,
     lessonId: string
   ) => {
+    let earnedMsg = '';
     setData((prev) => {
       if (!prev) return prev;
       let nextCompleted = false;
+      let lessonTitle = '';
+      let milestoneCompletedNow = false;
+      let roadmapCompletedNow = false;
+
       const roadmaps = prev.roadmaps.map((rm) => {
         if (rm.id !== roadmapId) return rm;
-        return {
-          ...rm,
-          milestones: rm.milestones.map((ms) => {
-            if (ms.id !== milestoneId) return ms;
+        const wasRoadmapDone =
+          rm.milestones.length > 0 &&
+          rm.milestones.every((m) => m.lessons.length > 0 && m.lessons.every((l) => l.completed));
+
+        const nextMilestones = rm.milestones.map((ms) => {
+          if (ms.id !== milestoneId) return ms;
+          const wasMsDone = ms.lessons.length > 0 && ms.lessons.every((l) => l.completed);
+          const nextLessons = ms.lessons.map((l) => {
+            if (l.id !== lessonId) return l;
+            nextCompleted = !l.completed;
+            lessonTitle = l.title;
             return {
-              ...ms,
-              lessons: ms.lessons.map((l) => {
-                if (l.id !== lessonId) return l;
-                nextCompleted = !l.completed;
-                return {
-                  ...l,
-                  completed: nextCompleted,
-                  completedAt: nextCompleted ? new Date().toISOString() : undefined,
-                };
-              }),
+              ...l,
+              completed: nextCompleted,
+              completedAt: nextCompleted ? new Date().toISOString() : undefined,
             };
-          }),
-        };
+          });
+          const isMsDoneNow = nextLessons.length > 0 && nextLessons.every((l) => l.completed);
+          if (!wasMsDone && isMsDoneNow) milestoneCompletedNow = true;
+          return { ...ms, lessons: nextLessons };
+        });
+
+        const isRoadmapDoneNow =
+          nextMilestones.length > 0 &&
+          nextMilestones.every((m) => m.lessons.length > 0 && m.lessons.every((l) => l.completed));
+        if (!wasRoadmapDone && isRoadmapDoneNow) roadmapCompletedNow = true;
+
+        return { ...rm, milestones: nextMilestones };
       });
 
       const timelineBlocks = prev.timelineBlocks.map((b) =>
         b.linkedLessonId === lessonId ? { ...b, completed: nextCompleted } : b
       );
 
-      return { ...prev, roadmaps, timelineBlocks };
+      let rewards = prev.rewards;
+      if (nextCompleted) {
+        let totalPts = 50;
+        let reason = `Hoàn thành bài học: ${lessonTitle}`;
+        if (milestoneCompletedNow) {
+          totalPts += 150;
+          reason += ' (+150đ xong Giai đoạn!)';
+        }
+        if (roadmapCompletedNow) {
+          totalPts += 500;
+          reason += ' (+500đ chinh phục trọn Lộ trình!)';
+        }
+        const aw = awardPoints(rewards, totalPts, reason);
+        rewards = aw.nextState;
+        earnedMsg = `+${totalPts + aw.streakBonus} điểm thưởng! ${reason}`;
+      }
+
+      return { ...prev, roadmaps, timelineBlocks, rewards };
     });
+    if (earnedMsg) showToast(earnedMsg);
   };
 
   // --- Timeline handlers ---
   const handleToggleBlockComplete = (blockId: string) => {
+    let earnedMsg = '';
     setData((prev) => {
       if (!prev) return prev;
       const target = prev.timelineBlocks.find((b) => b.id === blockId);
@@ -547,8 +590,17 @@ export function App() {
         });
       }
 
-      return { ...prev, timelineBlocks, roadmaps };
+      let rewards = prev.rewards;
+      if (nextCompleted) {
+        const pts = calculateBlockPoints(target);
+        const aw = awardPoints(rewards, pts, `Hoàn thành: ${target.title}`);
+        rewards = aw.nextState;
+        earnedMsg = `+${pts + aw.streakBonus} điểm thưởng khi hoàn thành "${target.title}"!`;
+      }
+
+      return { ...prev, timelineBlocks, roadmaps, rewards };
     });
+    if (earnedMsg) showToast(earnedMsg);
   };
 
   const handleSaveBlock = (block: TimelineBlock, isNew: boolean) => {
@@ -705,11 +757,12 @@ export function App() {
     });
   };
 
-  // --- Apply Smart Import (Image / Text / External AI JSON + Term Date Range) ---
+  // --- Apply Smart Import (Image / Text / .ics / .csv / External AI JSON + Term Date Range) ---
   const handleApplySmartImport = (
     bundle: {
       roadmap?: Roadmap;
       fixedEvents: FixedWeeklyEvent[];
+      timelineBlocks: TimelineBlock[];
       termStartDate?: string;
       termEndDate?: string;
       termName?: string;
@@ -720,6 +773,10 @@ export function App() {
     const nextRoadmaps = bundle.roadmap
       ? [bundle.roadmap, ...data.roadmaps]
       : data.roadmaps;
+    const mergedExistingBlocks =
+      bundle.timelineBlocks.length > 0
+        ? [...data.timelineBlocks, ...bundle.timelineBlocks]
+        : data.timelineBlocks;
 
     const mergedTermConfig: TermScheduleConfig | undefined =
       bundle.termStartDate || bundle.termEndDate
@@ -753,7 +810,7 @@ export function App() {
       const termResult = generateTermScheduleRange(
         nextProfile,
         nextRoadmaps,
-        data.timelineBlocks,
+        mergedExistingBlocks,
         todayKey,
         endDate
       );
@@ -787,11 +844,12 @@ export function App() {
       const result = generateBalancedWeekSchedule(
         nextProfile,
         nextRoadmaps,
-        targetDate
+        targetDate,
+        { historyBlocks: mergedExistingBlocks }
       );
       setData((prev) => {
         if (!prev) return prev;
-        const otherOrManual = prev.timelineBlocks.filter(
+        const otherOrManual = mergedExistingBlocks.filter(
           (b) => !weekSet.has(b.date) || !b.isAutoGenerated
         );
         return {
@@ -816,10 +874,16 @@ export function App() {
               ...prev,
               profile: nextProfile,
               roadmaps: nextRoadmaps,
+              timelineBlocks: mergedExistingBlocks.sort(
+                (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
+              ),
             }
           : prev
       );
-      if (bundle.roadmap) {
+      if (bundle.timelineBlocks.length > 0) {
+        setSelectedDate(bundle.timelineBlocks[0].date);
+        setActiveTab('timeline');
+      } else if (bundle.roadmap) {
         setSelectedRoadmapId(bundle.roadmap.id);
         setActiveTab('roadmaps');
       } else {
@@ -827,6 +891,82 @@ export function App() {
       }
       showToast('Đã đẩy dữ liệu nhập từ bên ngoài vào tài khoản của bạn!');
     }
+  };
+
+  // --- Rewards & Points handlers ---
+  const handleRedeemReward = (reward: RewardItem, addToTimelineToday: boolean) => {
+    const res = redeemReward(data.rewards, reward);
+    if (!res.ok) {
+      showToast(res.error, 'error');
+      return;
+    }
+    const todayKey = getTodayKey();
+    let extraBlock: TimelineBlock | null = null;
+    if (addToTimelineToday && reward.durationMinutes) {
+      const startMinute = findNextAvailableSlot(todayKey, reward.durationMinutes);
+      extraBlock = {
+        id: createId('tb'),
+        date: todayKey,
+        title: `${reward.emoji} Đổi thưởng: ${reward.title}`,
+        description: 'Phần thưởng xứng đáng sau khi hoàn thành mục tiêu — tận hưởng trọn vẹn nhé!',
+        startMinute,
+        durationMinutes: reward.durationMinutes,
+        category: reward.category === 'rest' ? 'break' : 'social',
+        priority: 'medium',
+        completed: false,
+        isAutoGenerated: false,
+      };
+    }
+
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            rewards: res.nextState,
+            timelineBlocks: extraBlock
+              ? [...prev.timelineBlocks, extraBlock].sort(
+                  (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
+                )
+              : prev.timelineBlocks,
+          }
+        : prev
+    );
+
+    showToast(
+      extraBlock
+        ? `Chúc mừng! Đã đổi "${reward.title}" (-${reward.costPoints}đ) và xếp lịch tận hưởng ngay hôm nay!`
+        : `Chúc mừng! Bạn đã đổi thưởng "${reward.title}" (-${reward.costPoints}đ)!`
+    );
+  };
+
+  const handleAddCustomReward = (reward: RewardItem) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      const st = ensureRewardsState(prev.rewards);
+      return {
+        ...prev,
+        rewards: {
+          ...st,
+          catalog: [reward, ...st.catalog],
+        },
+      };
+    });
+    showToast(`Đã thêm phần thưởng "${reward.title}" vào kho của bạn!`);
+  };
+
+  const handleDeleteReward = (rewardId: string) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      const st = ensureRewardsState(prev.rewards);
+      return {
+        ...prev,
+        rewards: {
+          ...st,
+          catalog: st.catalog.filter((r) => r.id !== rewardId),
+        },
+      };
+    });
+    showToast('Đã xoá phần thưởng khỏi danh sách.');
   };
 
   const handleInstallPwa = async () => {
@@ -1071,6 +1211,15 @@ export function App() {
             />
           )}
 
+          {activeTab === 'rewards' && (
+            <RewardsView
+              rewards={data.rewards}
+              onRedeemReward={handleRedeemReward}
+              onAddCustomReward={handleAddCustomReward}
+              onDeleteReward={handleDeleteReward}
+            />
+          )}
+
           {activeTab === 'timeline' && (
             <TimelineView
               selectedDate={selectedDate}
@@ -1131,6 +1280,7 @@ export function App() {
             <ProfileView
               account={activeAccount}
               profile={data.profile}
+              timelineBlocks={data.timelineBlocks}
               onUpdateAccount={handleUpdateAccount}
               onUpdateProfile={handleUpdateProfile}
               onAutoGenerateWeek={handleAutoGenerateWeek}

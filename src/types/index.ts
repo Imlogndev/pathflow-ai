@@ -44,9 +44,49 @@ export type NavTab =
   | 'roadmaps'
   | 'timeline'
   | 'import'
+  | 'rewards'
   | 'ai-coach'
   | 'profile'
   | 'admin';
+
+export type Chronotype = 'early-bird' | 'day-balanced' | 'night-owl';
+
+export interface UserHabitProfile {
+  chronotype: Chronotype;
+  preferredStudyPeriod: 'auto' | 'morning' | 'afternoon' | 'evening';
+  exerciseDays: number[]; // 0=CN, 1=T2 .. 6=T7
+  exerciseTimeMinute: number; // VD: 17:30 = 1050
+  preferredSocialDays: number[]; // VD: [6, 0] (T7, CN) hoặc [5, 6]
+  maxDailyFocusHours: number; // VD: 2..6
+  autoAdaptFromHistory: boolean; // Tự học khung giờ hoàn thành tốt nhất từ lịch sử
+}
+
+export interface RewardItem {
+  id: string;
+  title: string;
+  description?: string;
+  costPoints: number;
+  category: 'treat' | 'fun' | 'rest' | 'shopping' | 'custom';
+  emoji: string;
+  durationMinutes?: number; // Nếu muốn xếp thẳng vào Timeline khi đổi thưởng
+}
+
+export interface RewardHistoryEntry {
+  id: string;
+  type: 'earn' | 'redeem';
+  title: string;
+  points: number; // dương nếu tích điểm, âm nếu đổi thưởng
+  createdAt: string;
+}
+
+export interface UserRewardsState {
+  points: number;
+  totalEarned: number;
+  streakDays: number;
+  lastActiveDate?: string;
+  catalog: RewardItem[];
+  history: RewardHistoryEntry[];
+}
 
 export type AccountRole = 'user' | 'admin';
 
@@ -219,6 +259,7 @@ export interface UserLifestyleProfile {
   termConfig?: TermScheduleConfig;
   studyMethod?: StudyProtocolId;
   enableSpacedRepetition?: boolean;
+  habits?: UserHabitProfile;
   contact?: UserContactInfo;
   workShifts: WorkShiftTemplate[];
   fixedWeeklyEvents: FixedWeeklyEvent[];
@@ -271,5 +312,6 @@ export interface AppData {
   aiSettings: AiSettings;
   aiMessages: AiChatMessage[];
   aiUsage?: AiUsageTracker;
+  rewards?: UserRewardsState;
   theme: 'light' | 'dark';
 }

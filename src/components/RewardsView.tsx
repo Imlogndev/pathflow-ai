@@ -1,0 +1,378 @@
+import React, { useState } from 'react';
+import {
+  Trophy,
+  Flame,
+  Gift,
+  Plus,
+  Trash2,
+  Sparkles,
+  CheckCircle2,
+  CalendarPlus,
+  History,
+  Star,
+} from 'lucide-react';
+import { RewardItem, UserRewardsState } from '../types';
+import { createId } from '../utils/date';
+import { ensureRewardsState, getLevelInfo } from '../utils/rewards';
+
+interface RewardsViewProps {
+  rewards?: UserRewardsState;
+  onRedeemReward: (reward: RewardItem, addToTimelineToday: boolean) => void;
+  onAddCustomReward: (reward: RewardItem) => void;
+  onDeleteReward: (rewardId: string) => void;
+}
+
+const EMOJI_CHOICES = ['🎁', '🧋', '🎬', '🍜', '🎮', '🌿', '✈️', '📚', '🛍️', '🎧'];
+
+export const RewardsView: React.FC<RewardsViewProps> = ({
+  rewards,
+  onRedeemReward,
+  onAddCustomReward,
+  onDeleteReward,
+}) => {
+  const state = ensureRewardsState(rewards);
+  const level = getLevelInfo(state.totalEarned);
+
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [costPoints, setCostPoints] = useState(200);
+  const [durationMinutes, setDurationMinutes] = useState(90);
+  const [emoji, setEmoji] = useState('🎁');
+  const [scheduleOnRedeem, setScheduleOnRedeem] = useState(true);
+
+  const handleCreateReward = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    onAddCustomReward({
+      id: createId('rw'),
+      title: title.trim(),
+      description: description.trim() || undefined,
+      costPoints: Math.max(10, Math.min(10000, Number(costPoints) || 150)),
+      category: 'custom',
+      emoji,
+      durationMinutes: durationMinutes > 0 ? durationMinutes : undefined,
+    });
+    setTitle('');
+    setDescription('');
+    setCostPoints(200);
+    setAdding(false);
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+            <Trophy className="w-3.5 h-3.5" />
+            <span>Hệ thống động lực tích cực (Dopamine lành mạnh)</span>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 mt-0.5">
+            Tích điểm &amp; Đổi thưởng
+          </h1>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Hoàn thành khung giờ Timeline, bài học và cột mốc để nhận điểm thưởng, nâng cấp độ và tự thưởng cho bản thân không áy náy.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAdding((v) => !v)}
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Tự tạo phần thưởng mới</span>
+        </button>
+      </div>
+
+      {/* KPI Hero Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="rounded-xl border border-amber-200/80 dark:border-amber-500/30 bg-gradient-to-br from-amber-50/80 to-white dark:from-amber-950/30 dark:to-zinc-900/70 p-4 space-y-1">
+          <p className="text-xs font-medium text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            Điểm khả dụng để đổi thưởng
+          </p>
+          <p className="text-3xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {state.points.toLocaleString('vi-VN')}
+            <span className="text-xs font-medium text-amber-600 dark:text-amber-400 ml-1.5">
+              điểm
+            </span>
+          </p>
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Tổng đã tích lũy: {state.totalEarned.toLocaleString('vi-VN')} điểm
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-white dark:bg-zinc-900/70 p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+              <Star className="w-3.5 h-3.5" />
+              Cấp độ {level.level} · {level.title}
+            </p>
+            <span className="text-[11px] font-semibold tabular-nums text-zinc-500">
+              {level.currentXpInLevel}/{level.xpForNextLevel} XP
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-indigo-500 transition-all"
+              style={{ width: `${level.percent}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Còn {level.xpForNextLevel - level.currentXpInLevel} điểm để lên Cấp {level.level + 1}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-rose-200/80 dark:border-rose-500/30 bg-white dark:bg-zinc-900/70 p-4 space-y-1">
+          <p className="text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+            <Flame className="w-3.5 h-3.5" />
+            Chuỗi giữ nhịp (Streak)
+          </p>
+          <p className="text-3xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
+            {state.streakDays}
+            <span className="text-xs font-medium text-rose-500 ml-1.5">ngày liên tiếp</span>
+          </p>
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Hoàn thành ≥1 việc/ngày nhận thưởng thêm +10 đến +50 điểm/ngày!
+          </p>
+        </div>
+      </div>
+
+      {/* Rules banner */}
+      <div className="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+        <span className="font-semibold text-zinc-900 dark:text-zinc-100">Cách tích điểm tự động:</span>
+        <span>• Hoàn thành khung giờ Timeline: <strong>+15–50đ</strong></span>
+        <span>• Hoàn thành 1 bài học Lộ trình: <strong>+50đ</strong></span>
+        <span>• Đạt mục tiêu 1 Giai đoạn: <strong>+150đ</strong></span>
+        <span>• Chinh phục trọn 1 Lộ trình: <strong>+500đ</strong></span>
+      </div>
+
+      {/* Add Custom Reward Form */}
+      {adding && (
+        <form
+          onSubmit={handleCreateReward}
+          className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/30 dark:bg-indigo-950/20 p-4 space-y-3"
+        >
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+            Tạo phần thưởng tự chọn của riêng bạn
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {EMOJI_CHOICES.map((em) => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => setEmoji(em)}
+                className={`w-8 h-8 rounded-lg text-base flex items-center justify-center border ${
+                  emoji === em
+                    ? 'border-indigo-500 bg-white dark:bg-zinc-900 shadow-xs'
+                    : 'border-zinc-200 dark:border-zinc-700 bg-white/50 dark:bg-zinc-950'
+                }`}
+              >
+                {em}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="VD: Mua cuốn sách mới, đi xem phim rạp, ngủ nướng cuối tuần..."
+              className="sm:col-span-6 px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+            <input
+              type="number"
+              min={10}
+              max={10000}
+              step={10}
+              value={costPoints}
+              onChange={(e) => setCostPoints(Number(e.target.value))}
+              placeholder="Điểm cần đổi"
+              className="sm:col-span-3 px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+            <input
+              type="number"
+              min={0}
+              max={480}
+              step={15}
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(Number(e.target.value))}
+              placeholder="Thời lượng (phút, 0 nếu mua đồ)"
+              className="sm:col-span-3 px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+          <input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Mô tả ngắn để tăng động lực (tuỳ chọn)..."
+            className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAdding(false)}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300"
+            >
+              Huỷ
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
+            >
+              Lưu phần thưởng
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Main 2-column: Reward Shop + History */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <Gift className="w-4 h-4 text-pink-500" />
+              Kho phần thưởng của bạn ({state.catalog.length})
+            </h2>
+            <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={scheduleOnRedeem}
+                onChange={(e) => setScheduleOnRedeem(e.target.checked)}
+                className="rounded border-zinc-300 text-indigo-600"
+              />
+              <span>Khi đổi thưởng, tự xếp 1 khung giờ tận hưởng vào Timeline hôm nay</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {state.catalog.map((item) => {
+              const canAfford = state.points >= item.costPoints;
+              const progress = Math.min(100, Math.round((state.points / item.costPoints) * 100));
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span className="text-2xl leading-none shrink-0">{item.emoji}</span>
+                        <div className="min-w-0">
+                          <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
+                            {item.title}
+                          </h3>
+                          {item.description && (
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteReward(item.id)}
+                        className="p-1 text-zinc-400 hover:text-rose-500 shrink-0"
+                        title="Xoá phần thưởng này"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {!canAfford && (
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px] text-zinc-400">
+                          <span>Tiến độ đổi thưởng</span>
+                          <span>
+                            {state.points}/{item.costPoints} điểm ({progress}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-amber-400"
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                    <span className="text-xs font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                      {item.costPoints} điểm
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() =>
+                        onRedeemReward(item, scheduleOnRedeem && Boolean(item.durationMinutes))
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        canAfford
+                          ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {canAfford && scheduleOnRedeem && item.durationMinutes ? (
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{canAfford ? 'Đổi thưởng ngay' : 'Chưa đủ điểm'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right: Points & Redemption History */}
+        <aside className="lg:col-span-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
+          <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 flex items-center gap-2">
+            <History className="w-4 h-4 text-zinc-500" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Lịch sử điểm &amp; Phiếu thưởng
+            </h2>
+          </div>
+
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[520px] overflow-y-auto">
+            {state.history.length === 0 ? (
+              <div className="p-6 text-center text-xs text-zinc-400">
+                Chưa có giao dịch điểm nào. Hãy tick hoàn thành 1 việc trên Timeline hoặc 1 bài học để nhận điểm đầu tiên!
+              </div>
+            ) : (
+              state.history.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="px-4 py-3 flex items-start justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-zinc-800 dark:text-zinc-100 leading-snug">
+                      {entry.title}
+                    </p>
+                    <p className="text-[10px] text-zinc-400 mt-0.5">
+                      {new Date(entry.createdAt).toLocaleString('vi-VN')}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 font-bold tabular-nums ${
+                      entry.points >= 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-pink-600 dark:text-pink-400'
+                    }`}
+                  >
+                    {entry.points >= 0 ? `+${entry.points}` : entry.points}đ
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};

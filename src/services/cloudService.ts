@@ -127,6 +127,8 @@ function hydrateWorkspaceData(raw: Partial<AppData> | undefined, account: UserAc
         model: 'gemini-3.8-flash',
       },
       aiMessages: Array.isArray(raw.aiMessages) ? raw.aiMessages : [],
+      aiUsage: raw.aiUsage,
+      rewards: raw.rewards,
       theme: raw.theme === 'dark' ? 'dark' : 'light',
     };
   }

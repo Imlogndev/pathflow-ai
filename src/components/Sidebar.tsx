@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Crown,
   Smartphone,
+  Trophy,
 } from 'lucide-react';
 import { AppData, NavTab, Roadmap, UserAccount } from '../types';
 import { ACCENT_STYLES } from '../utils/styles';
@@ -54,6 +55,7 @@ const NAV_ITEMS: {
   { id: 'roadmaps', label: 'Lộ trình & Dự án', icon: Map },
   { id: 'timeline', label: 'Timeline hằng ngày', icon: CalendarClock },
   { id: 'import', label: 'Nhập & Chuyển hoá', icon: FileUp, badge: 'Mới' },
+  { id: 'rewards', label: 'Tích điểm & Thưởng', icon: Trophy },
   { id: 'ai-coach', label: 'AI Cố vấn', icon: Sparkles, badge: 'AI' },
   { id: 'profile', label: 'Hồ sơ & Lịch cố định', icon: UserCog },
 ];

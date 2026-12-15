@@ -29,6 +29,10 @@ import {
 } from '../types';
 import { ACTIVE_RECALL_CHECKLIST } from '../data/scienceMethods';
 import { generateActiveRecallCardsWithAi } from '../services/aiService';
+import {
+  RecommendedResource,
+  recommendResourcesWithAi,
+} from '../services/resourceRecommender';
 import { createId, formatDurationVi } from '../utils/date';
 import {
   detectResourceType,
@@ -102,6 +106,8 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   const [generatingCards, setGeneratingCards] = useState(false);
   const [cardNotice, setCardNotice] = useState('');
   const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
+  const [recs, setRecs] = useState<RecommendedResource[]>([]);
+  const [loadingRecs, setLoadingRecs] = useState(false);
 
   // Quick add resource form
   const [addingRes, setAddingRes] = useState(false);
@@ -123,6 +129,7 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
     setRecallChecked({});
     setRevealedCardIds({});
     setCardNotice('');
+    setRecs([]);
     const all = getAllResources(lesson);
     setActiveResourceId(all[0]?.id ?? null);
     setAddingRes(false);
@@ -187,6 +194,40 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
     } finally {
       setGeneratingCards(false);
     }
+  };
+
+  const handleRecommendResources = async () => {
+    if (!account || !appData || loadingRecs) return;
+    setLoadingRecs(true);
+    try {
+      const res = await recommendResourcesWithAi({
+        lesson,
+        roadmap,
+        account,
+        data: appData,
+      });
+      setRecs(res.items);
+      if (res.engine === 'gemini' && onAiUsed) onAiUsed();
+    } finally {
+      setLoadingRecs(false);
+    }
+  };
+
+  const handleAttachRecommended = (item: RecommendedResource) => {
+    const current = getAllResources(lesson).filter((r) => r.id !== 'legacy_url');
+    if (current.some((r) => r.url === item.url)) return;
+    const newRes: LessonResource = {
+      id: createId('res'),
+      title: item.title,
+      url: item.url,
+      type: item.type,
+    };
+    const nextList = [...current, newRes];
+    commitLessonUpdate({
+      resources: nextList,
+      resourceUrl: lesson.resourceUrl || newRes.url,
+    });
+    setActiveResourceId(newRes.id);
   };
 
   const handleAddResource = (e: React.FormEvent) => {
@@ -534,7 +575,7 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
                 <BookOpen className="w-5 h-5 text-zinc-400 mx-auto" />
                 <p className="text-xs text-zinc-500">Chưa có tài liệu nào gắn với bài học này.</p>
                 <p className="text-[11px] text-zinc-400">
-                  Bấm <strong>+ Thêm link</strong> hoặc <strong>File</strong> để đính kèm video YouTube, Google Docs, Slide hoặc ghi chú!
+                  Bấm <strong>+ Thêm link</strong>, <strong>File</strong> hoặc dùng nút đề xuất Video &amp; Tài liệu bên dưới!
                 </p>
               </div>
             ) : (
@@ -585,6 +626,71 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {/* Recommended Video & Study Material Panel */}
+            {account && appData && (
+              <div className="p-3 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/15 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    Đề xuất Video &amp; Tài liệu học
+                  </p>
+                  <button
+                    type="button"
+                    disabled={loadingRecs}
+                    onClick={handleRecommendResources}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    {loadingRecs ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3 h-3" />
+                    )}
+                    <span>{recs.length > 0 ? 'Gợi ý lại' : 'Tìm tài liệu hay'}</span>
+                  </button>
+                </div>
+
+                {recs.length > 0 && (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                    {recs.map((item) => {
+                      const alreadySaved = resources.some((r) => r.url === item.url);
+                      return (
+                        <div
+                          key={item.url}
+                          className="p-2 rounded-lg bg-white/90 dark:bg-zinc-900/90 border border-indigo-100 dark:border-zinc-800 space-y-1"
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:underline flex items-start gap-1 leading-snug"
+                            >
+                              {renderResIcon(item.type)}
+                              <span>{item.title}</span>
+                            </a>
+                            <button
+                              type="button"
+                              disabled={alreadySaved}
+                              onClick={() => handleAttachRecommended(item)}
+                              className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                                alreadySaved
+                                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:opacity-90'
+                              }`}
+                            >
+                              {alreadySaved ? 'Đã lưu' : '+ Lưu'}
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                            {item.reason}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>

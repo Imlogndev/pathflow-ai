@@ -23,12 +23,15 @@ import {
   FixedWeeklyEvent,
   ParsedImportBundle,
   Roadmap,
+  TimelineBlock,
   UserAccount,
 } from '../types';
 import {
   analyzeExternalInputWithAi,
   EXTERNAL_AI_PROMPT_TEMPLATE,
   ImportIntent,
+  parseCsvScheduleContent,
+  parseIcsFileContent,
 } from '../services/importService';
 import { checkServerAiStatus } from '../services/serverAiClient';
 import {
@@ -50,6 +53,7 @@ interface SmartImportViewProps {
     bundle: {
       roadmap?: Roadmap;
       fixedEvents: FixedWeeklyEvent[];
+      timelineBlocks: TimelineBlock[];
       termStartDate?: string;
       termEndDate?: string;
       termName?: string;
@@ -60,7 +64,7 @@ interface SmartImportViewProps {
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
-type ImportMode = 'image' | 'text' | 'external-ai';
+type ImportMode = 'image' | 'text' | 'external-ai' | 'ai-generate';
 
 const SAMPLE_TEXT_INPUT = `# Lộ trình Tự học Fullstack TypeScript & Lịch học thêm
 Thứ 2 18:30-20:30 Họp nhóm dự án (Online / Thư viện)
@@ -152,13 +156,34 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
   const handleTextFileUpload = async (file: File) => {
     try {
       const content = await file.text();
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.ics')) {
+        const bundle = parseIcsFileContent(content);
+        setPreview(bundle);
+        if (bundle.detectedTermStartDate) setTermStartDate(bundle.detectedTermStartDate);
+        if (bundle.detectedTermEndDate) setTermEndDate(bundle.detectedTermEndDate);
+        onNotify(
+          `Đã đọc file lịch "${file.name}" (${bundle.timelineBlocks.length} khung giờ có sẵn). Kiểm tra cột bên phải rồi đẩy vào Timeline!`
+        );
+        return;
+      }
+      if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
+        const bundle = parseCsvScheduleContent(content);
+        setPreview(bundle);
+        if (bundle.detectedTermStartDate) setTermStartDate(bundle.detectedTermStartDate);
+        if (bundle.detectedTermEndDate) setTermEndDate(bundle.detectedTermEndDate);
+        onNotify(
+          `Đã đọc bảng lịch "${file.name}" (${bundle.timelineBlocks.length} khung giờ + ${bundle.fixedEvents.length} lịch cố định tuần).`
+        );
+        return;
+      }
       setRawText(content);
       if (!customTitle.trim()) {
         setCustomTitle(file.name.replace(/\.[^.]+$/, ''));
       }
       onNotify(`Đã nạp nội dung từ file "${file.name}".`);
     } catch {
-      onNotify('Không thể đọc tệp văn bản này.', 'error');
+      onNotify('Không thể đọc tệp này.', 'error');
     }
   };
 
@@ -224,6 +249,14 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
     );
   };
 
+  const handleRemovePreviewBlock = (id: string) => {
+    setPreview((prev) =>
+      prev
+        ? { ...prev, timelineBlocks: prev.timelineBlocks.filter((b) => b.id !== id) }
+        : prev
+    );
+  };
+
   const handleRemovePreviewLesson = (msId: string, lsId: string) => {
     setPreview((prev) => {
       if (!prev || !prev.roadmap) return prev;
@@ -246,8 +279,12 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
 
   const handleCommit = (scope: ImportScheduleScope) => {
     if (!preview) return;
-    if (!preview.roadmap && preview.fixedEvents.length === 0) {
-      onNotify('Không có lộ trình hoặc lịch cố định nào trong bản xem trước để lưu.', 'error');
+    if (
+      !preview.roadmap &&
+      preview.fixedEvents.length === 0 &&
+      preview.timelineBlocks.length === 0
+    ) {
+      onNotify('Không có lộ trình, lịch cố định hoặc khung giờ nào trong bản xem trước để lưu.', 'error');
       return;
     }
     const cleanStart = termStartDate.trim() || undefined;
@@ -262,9 +299,10 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
       {
         roadmap: preview.roadmap,
         fixedEvents: taggedFixed,
+        timelineBlocks: preview.timelineBlocks,
         termStartDate: cleanStart,
         termEndDate: cleanEnd,
-        termName: customTitle.trim() || preview.roadmap?.title || 'Học kỳ mới',
+        termName: customTitle.trim() || preview.roadmap?.title || 'Kế hoạch mới',
       },
       scope
     );
@@ -307,25 +345,31 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
       </div>
 
       {/* Mode Switcher */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         {(
           [
             {
-              id: 'image',
-              title: 'Từ Ảnh (Thời khóa biểu / Giáo trình)',
-              desc: 'Tải lên hoặc dán ảnh Ctrl+V để AI trích xuất lịch & môn học',
-              icon: ImageIcon,
-            },
-            {
               id: 'text',
-              title: 'Từ Văn bản / Link / File (.txt, .md)',
-              desc: 'Dán syllabus, ghi chú, danh sách YouTube/Docs để chuyển thành lộ trình',
+              title: 'Đẩy Timeline / File (.ics, .csv, .txt)',
+              desc: 'Nhập lịch sẵn có từ Google/Apple Calendar, Excel CSV, văn bản hoặc link bài học',
               icon: FileText,
             },
             {
+              id: 'ai-generate',
+              title: 'AI Tạo lịch theo thói quen',
+              desc: 'Mô tả mục tiêu & thói quen → AI tự dựng Timeline, Lộ trình & Video học',
+              icon: Sparkles,
+            },
+            {
+              id: 'image',
+              title: 'Từ Ảnh (Lịch / Giáo trình)',
+              desc: 'Tải lên hoặc dán ảnh Ctrl+V để AI đọc lịch & tách môn học tự động',
+              icon: ImageIcon,
+            },
+            {
               id: 'external-ai',
-              title: 'Đẩy từ AI bên ngoài (ChatGPT / Gemini)',
-              desc: 'Copy Prompt chuẩn → nhờ AI ngoài tóm gọn → dán JSON đẩy thẳng vào App',
+              title: 'Đẩy từ AI ngoài (ChatGPT / Claude)',
+              desc: 'Copy Prompt chuẩn → nhờ AI ngoài tổng hợp → dán JSON đẩy thẳng vào App',
               icon: Bot,
             },
           ] as const
@@ -445,16 +489,16 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Dán nội dung thô (Syllabus, lịch học, link YouTube / Google Docs...)
+                  Dán Timeline có sẵn, ghi chú, hoặc tải file (.ics, .csv, .txt, .md, .json)
                 </label>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => textFileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400"
                   >
                     <Upload className="w-3 h-3" />
-                    Tải file .txt/.md
+                    Tải file .ics / .csv / .txt
                   </button>
                   <button
                     type="button"
@@ -466,7 +510,7 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
                   <input
                     ref={textFileInputRef}
                     type="file"
-                    accept=".txt,.md,.json,text/plain,text/markdown"
+                    accept=".ics,.csv,.tsv,.txt,.md,.json,text/calendar,text/csv,text/plain,text/markdown"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) handleTextFileUpload(f);
@@ -481,8 +525,29 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
                 rows={10}
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
-                placeholder={`Ví dụ:\nThứ 2 08:30-10:30 Họp dự án / Lịch học cố định\n## Giai đoạn 1: Nền tảng\n- Học kiến thức cốt lõi phần 1 (60 phút) https://youtube.com/...\n- Đọc tài liệu hướng dẫn (45 phút) https://docs.google.com/...`}
+                placeholder={`Hỗ trợ cả lịch lặp theo thứ, lịch theo ngày cụ thể & lộ trình:\nThứ 2 08:30-10:30 Họp dự án / Lịch học cố định\n20/12 19:00-21:00 Đi cà phê cùng bạn bè\n## Giai đoạn 1: Nền tảng\n- Học kiến thức cốt lõi phần 1 (60 phút) https://youtube.com/...`}
                 className="w-full px-3 py-2.5 rounded-lg text-xs font-mono leading-relaxed border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+            </div>
+          )}
+
+          {mode === 'ai-generate' && (
+            <div className="space-y-3">
+              <div className="p-3 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/20 text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
+                <p className="font-semibold flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  AI tự tạo Timeline &amp; Lộ trình khớp đúng thói quen riêng của bạn
+                </p>
+                <p className="text-[11px] opacity-85 leading-relaxed">
+                  Hãy mô tả ngắn công việc/học tập, khung giờ rảnh, thói quen thể dục/đi chơi và mục tiêu bạn muốn đạt — AI sẽ tự sinh lịch tuần, lộ trình học từng bước và gắn sẵn link video/tài liệu gợi ý!
+                </p>
+              </div>
+              <textarea
+                rows={9}
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                placeholder="VD: Mình làm giờ hành chính 08:30–17:30 từ T2 đến T6, hay tập thể dục tối T2/T4/T6 và đi chơi cuối tuần. Mình muốn tạo lộ trình tự học Phân tích dữ liệu trong 8 tuần, mỗi tối học 60–90 phút theo kiểu dễ hiểu kèm link video & tài liệu thực hành..."
+                className="w-full px-3 py-2.5 rounded-lg text-xs leading-relaxed border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
             </div>
           )}
@@ -626,6 +691,47 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                   <span>{preview.summary}</span>
                 </div>
+
+                {/* Extracted Dated Timeline Blocks (.ics / .csv / dated text / AI gen) */}
+                {preview.timelineBlocks.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-500" />
+                      Khung giờ Timeline theo ngày ({preview.timelineBlocks.length} mục)
+                    </h3>
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                      {preview.timelineBlocks.slice(0, 40).map((tb) => (
+                        <div
+                          key={tb.id}
+                          className="px-3 py-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400 mr-2">
+                              {formatShortDateVi(tb.date)} · {formatMinutesToTime(tb.startMinute)}–
+                              {formatMinutesToTime(tb.startMinute + tb.durationMinutes)}
+                            </span>
+                            <span className="text-zinc-800 dark:text-zinc-100 font-medium">
+                              {tb.title}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePreviewBlock(tb.id)}
+                            className="p-1 text-zinc-400 hover:text-rose-500 shrink-0"
+                            title="Bỏ khung giờ này"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      {preview.timelineBlocks.length > 40 && (
+                        <p className="text-[11px] text-zinc-400 text-center">
+                          ... và còn {preview.timelineBlocks.length - 40} khung giờ nữa sẽ được đẩy vào Timeline.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Extracted Fixed Weekly Events */}
                 {preview.fixedEvents.length > 0 && (

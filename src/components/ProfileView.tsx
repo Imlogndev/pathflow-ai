@@ -14,14 +14,19 @@ import {
   Globe,
   ExternalLink,
   ShieldCheck,
+  Brain,
+  Heart,
 } from 'lucide-react';
 import {
   AccentColor,
+  Chronotype,
   FocusStyle,
   FixedWeeklyEvent,
   MonthlyRecurringEvent,
   SocialLinks,
+  TimelineBlock,
   UserAccount,
+  UserHabitProfile,
   UserLifestyleProfile,
   UserMode,
   WorkShiftTemplate,
@@ -34,10 +39,16 @@ import {
 } from '../utils/date';
 import { ACCENT_STYLES, FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
 import { SCHOOL_STANDARD_PRESETS } from '../utils/planLimits';
+import {
+  analyzeUserCompletionHabits,
+  CHRONOTYPE_META,
+  getEffectiveHabits,
+} from '../utils/habits';
 
 interface ProfileViewProps {
   account: UserAccount;
   profile: UserLifestyleProfile;
+  timelineBlocks?: TimelineBlock[];
   onUpdateAccount: (patch: Partial<UserAccount>) => void;
   onUpdateProfile: (next: UserLifestyleProfile) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
@@ -63,10 +74,31 @@ function normalizeExternalUrl(raw?: string): string {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   account,
   profile,
+  timelineBlocks = [],
   onUpdateAccount,
   onUpdateProfile,
   onAutoGenerateWeek,
 }) => {
+  const habits = getEffectiveHabits(profile);
+  const learnedHabits = analyzeUserCompletionHabits(timelineBlocks);
+
+  const updateHabits = (patch: Partial<UserHabitProfile>) => {
+    onUpdateProfile({
+      ...profile,
+      habits: {
+        ...habits,
+        ...patch,
+      },
+    });
+  };
+
+  const toggleHabitDay = (field: 'exerciseDays' | 'preferredSocialDays', dow: number) => {
+    const current = habits[field];
+    const next = current.includes(dow)
+      ? current.filter((d) => d !== dow)
+      : [...current, dow];
+    updateHabits({ [field]: next });
+  };
   // New fixed weekly class/event form
   const [newFixedDay, setNewFixedDay] = useState(1);
   const [newFixedTitle, setNewFixedTitle] = useState('');
@@ -495,6 +527,160 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               {preset.label}
             </button>
           ))}
+        </div>
+      </section>
+
+      {/* 0.75. Personal Habits, Chronotype & Auto-Learning Engine */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Brain className="w-4 h-4 text-indigo-500" />
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Thói quen cá nhân &amp; Nhịp sinh học riêng của bạn
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Mỗi tài khoản có nhịp sống khác nhau — hệ thống tự xếp học tập, thể dục &amp; đi chơi theo đúng thói quen bạn chọn.
+              </p>
+            </div>
+          </div>
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              checked={habits.autoAdaptFromHistory}
+              onChange={(e) =>
+                updateHabits({ autoAdaptFromHistory: e.target.checked })
+              }
+              className="rounded border-zinc-300 text-indigo-600"
+            />
+            <span>Tự học từ lịch sử hoàn thành</span>
+          </label>
+        </div>
+
+        {/* Chronotype selector */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {(['early-bird', 'day-balanced', 'night-owl'] as Chronotype[]).map((ct) => {
+            const meta = CHRONOTYPE_META[ct];
+            const active = habits.chronotype === ct;
+            return (
+              <button
+                key={ct}
+                type="button"
+                onClick={() => updateHabits({ chronotype: ct })}
+                className={`p-3 rounded-xl border text-left transition-colors ${
+                  active
+                    ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-500/15'
+                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:border-zinc-300'
+                }`}
+              >
+                <p
+                  className={`text-xs font-semibold ${
+                    active
+                      ? 'text-indigo-700 dark:text-indigo-300'
+                      : 'text-zinc-900 dark:text-zinc-100'
+                  }`}
+                >
+                  {meta.label}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 leading-snug">
+                  {meta.tagline}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Preferred study window, Exercise days, Social days */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-1">
+          <div>
+            <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Khung giờ học/tập trung ưa thích
+            </label>
+            <select
+              value={habits.preferredStudyPeriod}
+              onChange={(e) =>
+                updateHabits({
+                  preferredStudyPeriod: e.target.value as UserHabitProfile['preferredStudyPeriod'],
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            >
+              <option value="auto">Tự động theo nhịp sinh học &amp; lịch sử</option>
+              <option value="morning">Ưu tiên Buổi sáng (06:30–11:30)</option>
+              <option value="afternoon">Ưu tiên Buổi chiều (14:00–17:30)</option>
+              <option value="evening">Ưu tiên Buổi tối (19:30–22:30)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Ngày tập thể dục / sinh hoạt ({formatMinutesToTime(habits.exerciseTimeMinute)})
+            </label>
+            <div className="flex flex-wrap items-center gap-1">
+              {DAY_OPTIONS.map((d) => {
+                const on = habits.exerciseDays.includes(d.value);
+                return (
+                  <button
+                    key={d.value}
+                    type="button"
+                    onClick={() => toggleHabitDay('exerciseDays', d.value)}
+                    className={`px-2 py-1 rounded-md text-[11px] font-medium border ${
+                      on
+                        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-500'
+                    }`}
+                  >
+                    {d.label.replace('Thứ ', 'T').replace('Chủ nhật', 'CN')}
+                  </button>
+                );
+              })}
+              <input
+                type="time"
+                value={formatMinutesToTime(habits.exerciseTimeMinute)}
+                onChange={(e) =>
+                  updateHabits({ exerciseTimeMinute: parseTimeToMinutes(e.target.value) })
+                }
+                className="ml-1 px-1.5 py-0.5 rounded-md text-[11px] border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1 flex items-center gap-1">
+              <Heart className="w-3 h-3 text-pink-500" />
+              Ngày ưu tiên đi chơi / hẹn hò
+            </label>
+            <div className="flex flex-wrap items-center gap-1">
+              {DAY_OPTIONS.map((d) => {
+                const on = habits.preferredSocialDays.includes(d.value);
+                return (
+                  <button
+                    key={d.value}
+                    type="button"
+                    onClick={() => toggleHabitDay('preferredSocialDays', d.value)}
+                    className={`px-2 py-1 rounded-md text-[11px] font-medium border ${
+                      on
+                        ? 'border-pink-500 bg-pink-50 dark:bg-pink-500/20 text-pink-700 dark:text-pink-300'
+                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-500'
+                    }`}
+                  >
+                    {d.label.replace('Thứ ', 'T').replace('Chủ nhật', 'CN')}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Live Learned Habit Banner */}
+        <div className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800 text-[11px] text-zinc-600 dark:text-zinc-300 flex items-start gap-2">
+          <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+              Phân tích hành vi thực tế ({learnedHabits.bestPeriodLabel}):{' '}
+            </span>
+            {learnedHabits.summary}
+          </div>
         </div>
       </section>
 

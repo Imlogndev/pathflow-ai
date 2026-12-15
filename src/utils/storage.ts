@@ -40,6 +40,11 @@ export function validateImportedData(raw: unknown, currentData: AppData): AppDat
     aiMessages: Array.isArray(obj.aiMessages)
       ? (obj.aiMessages as AppData['aiMessages'])
       : currentData.aiMessages,
+    aiUsage: currentData.aiUsage,
+    rewards:
+      obj.rewards && typeof obj.rewards === 'object'
+        ? (obj.rewards as AppData['rewards'])
+        : currentData.rewards,
     theme: obj.theme === 'dark' ? 'dark' : 'light',
   };
 }
