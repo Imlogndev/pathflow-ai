@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Sparkles,
   Scale,
+  Brain,
 } from 'lucide-react';
 import {
   LessonItem,
@@ -27,6 +28,7 @@ import {
   getWeekDates,
 } from '../utils/date';
 import { calculatePillarBreakdown } from '../utils/scheduler';
+import { getDueFlashcards } from '../utils/srs';
 import { getRoadmapStats } from '../utils/storage';
 import {
   ACCENT_STYLES,
@@ -48,6 +50,7 @@ interface OverviewViewProps {
     milestoneId: string,
     lesson: LessonItem
   ) => void;
+  onOpenSrsReview: () => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -59,9 +62,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigateTab,
   onOpenRoadmap,
   onQuickScheduleLesson,
+  onOpenSrsReview,
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
+  const dueFlashcardsCount = useMemo(
+    () => getDueFlashcards(roadmaps, today).length,
+    [roadmaps, today]
+  );
 
   const breakdown = useMemo(
     () => calculatePillarBreakdown(timelineBlocks, weekDates, profile),
@@ -117,6 +125,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenSrsReview}
+            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-violet-200 dark:border-violet-500/30 bg-violet-50/70 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 transition-colors flex items-center gap-1.5"
+          >
+            <Brain className="w-3.5 h-3.5" />
+            <span>
+              Ôn tập SM-2{dueFlashcardsCount > 0 ? ` (${dueFlashcardsCount})` : ''}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => onNavigateTab('ai-coach')}

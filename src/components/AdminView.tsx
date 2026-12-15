@@ -16,6 +16,8 @@ import {
   Loader2,
   AlertTriangle,
   Sparkles,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import {
   AccountRole,
@@ -25,6 +27,7 @@ import {
   UserAccount,
 } from '../types';
 import { addDays, getTodayKey } from '../utils/date';
+import { loadDemoOrders } from './UpgradeModal';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import {
   adminDeleteCloudUserWorkspace,
@@ -115,6 +118,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
       );
     });
   }, [users, search, roleFilter]);
+
+  const demoOrders = useMemo(() => loadDemoOrders(), [users]);
+  const saasMetrics = useMemo(() => {
+    const proUsers = users.filter((u) => u.planTier === 'pro').length;
+    const conversionPct =
+      users.length > 0 ? Math.round((proUsers / users.length) * 100) : 0;
+    const demoRevenueVnd = demoOrders.reduce((s, o) => s + o.amountVnd, 0);
+    const estTermRevenueVnd = Math.max(demoRevenueVnd, proUsers * 89000);
+    return { proUsers, conversionPct, demoRevenueVnd, estTermRevenueVnd };
+  }, [users, demoOrders]);
 
   const stats = useMemo(() => {
     const totalUsers = users.length;
@@ -358,6 +371,73 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <p className="text-[11px] text-zinc-500 mt-1">Banner hiển thị cho toàn bộ user</p>
         </div>
       </div>
+
+      {/* SaaS Revenue & VietQR Orders Analytics (Demo / Live) */}
+      <section className="rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/15 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Tổng quan Kinh doanh SaaS &amp; Đơn hàng VietQR (Demo / Live)
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Theo dõi tỷ lệ chuyển đổi Free → Pro, ước tính doanh thu học kỳ và nhật ký kích hoạt Webhook <code>/api/payment</code>.
+              </p>
+            </div>
+          </div>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+            VietQR Sandbox Ready
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl bg-white/90 dark:bg-zinc-900/80 border border-zinc-200/70 dark:border-zinc-800">
+            <p className="text-[11px] text-zinc-500">Tài khoản Pro / Tỷ lệ chuyển đổi</p>
+            <p className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mt-1 tabular-nums">
+              {saasMetrics.proUsers}{' '}
+              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                ({saasMetrics.conversionPct}% tổng user)
+              </span>
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-white/90 dark:bg-zinc-900/80 border border-zinc-200/70 dark:border-zinc-800">
+            <p className="text-[11px] text-zinc-500 flex items-center gap-1">
+              <Wallet className="w-3 h-3 text-emerald-500" /> Doanh thu ước tính (Gói Học kỳ 89k)
+            </p>
+            <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+              {saasMetrics.estTermRevenueVnd.toLocaleString('vi-VN')}đ
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-white/90 dark:bg-zinc-900/80 border border-zinc-200/70 dark:border-zinc-800">
+            <p className="text-[11px] text-zinc-500">Đơn Sandbox Demo đã test</p>
+            <p className="text-xl font-bold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
+              {demoOrders.length} đơn ({saasMetrics.demoRevenueVnd.toLocaleString('vi-VN')}đ)
+            </p>
+          </div>
+        </div>
+
+        {demoOrders.length > 0 && (
+          <div className="rounded-lg bg-white/80 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
+            {demoOrders.slice(0, 5).map((ord) => (
+              <div key={ord.id} className="px-3.5 py-2 flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                    {ord.orderCode}
+                  </code>
+                  <span className="text-zinc-600 dark:text-zinc-300">@{ord.username}</span>
+                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    {ord.planCode === 'pro-semester' ? 'Pro Học kỳ' : 'Pro Tháng'}
+                  </span>
+                </div>
+                <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  +{ord.amountVnd.toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Global Announcement Control */}
       <form

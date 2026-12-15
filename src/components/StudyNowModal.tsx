@@ -39,6 +39,7 @@ import {
   exportFlashcardsDocument,
   exportPracticeExerciseDocument,
 } from '../utils/studyFileExport';
+import { extractTextFromPdfFile } from '../utils/pdfExtractor';
 import {
   RecommendedResource,
   recommendResourcesWithAi,
@@ -365,6 +366,22 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
     setUploadError('');
     const current = getAllResources(lesson).filter((r) => r.id !== 'legacy_url');
 
+    // Extract text directly from PDF slides/documents in browser so AI Flashcards & Exercises read the PDF!
+    let extractedPdfContent: string | undefined;
+    const isPdf =
+      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (isPdf) {
+      setUploadingFile(true);
+      try {
+        const extracted = await extractTextFromPdfFile(file);
+        if (extracted.text.trim()) {
+          extractedPdfContent = extracted.text;
+        }
+      } catch {
+        // Fallback smoothly if scanned/image-only PDF
+      }
+    }
+
     // In Cloud mode (Supabase Storage), upload PDFs / images / docs permanently!
     if (isSupabaseConfigured) {
       setUploadingFile(true);
@@ -373,9 +390,12 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
         if (uploaded) {
           const newRes: LessonResource = {
             id: createId('res'),
-            title: uploaded.fileName,
+            title: extractedPdfContent
+              ? `${uploaded.fileName} (AI đã đọc nội dung PDF)`
+              : uploaded.fileName,
             fileName: uploaded.fileName,
             url: uploaded.url,
+            content: extractedPdfContent,
             type: detectResourceType(uploaded.url, uploaded.fileName),
           };
           commitLessonUpdate({
@@ -391,6 +411,22 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
       } finally {
         setUploadingFile(false);
       }
+    }
+    setUploadingFile(false);
+
+    if (isPdf && extractedPdfContent) {
+      const objUrl = URL.createObjectURL(file);
+      const newRes: LessonResource = {
+        id: createId('res'),
+        title: `${file.name} (AI đã đọc nội dung PDF)`,
+        fileName: file.name,
+        url: objUrl,
+        content: extractedPdfContent,
+        type: 'doc',
+      };
+      commitLessonUpdate({ resources: [...current, newRes] });
+      setActiveResourceId(newRes.id);
+      return;
     }
 
     if (file.type.startsWith('text/') || /\.(md|txt|json|js|ts|java|sql|py|html|css)$/i.test(file.name)) {

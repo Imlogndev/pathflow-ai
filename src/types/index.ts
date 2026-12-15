@@ -93,11 +93,30 @@ export type AccountRole = 'user' | 'admin';
 
 export type PlanTier = 'free' | 'pro';
 
+export interface FlashcardSrsState {
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  nextReviewDate: string; // YYYY-MM-DD
+  lastReviewedAt?: string;
+}
+
 export interface ActiveRecallCard {
   id: string;
   question: string;
   answer: string;
   hint?: string;
+  srs?: FlashcardSrsState;
+}
+
+export interface DemoPaymentOrder {
+  id: string;
+  orderCode: string;
+  planCode: 'pro-monthly' | 'pro-semester';
+  amountVnd: number;
+  status: 'paid' | 'pending';
+  createdAt: string;
+  username: string;
 }
 
 export interface PracticeMcqItem {

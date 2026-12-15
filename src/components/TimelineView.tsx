@@ -19,6 +19,9 @@ import {
   CalendarCheck,
   Share2,
   Play,
+  Users,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import {
   BlockCategory,
@@ -125,6 +128,7 @@ interface TimelineViewProps {
   onOpenTermPlanner: () => void;
   onExportCalendarIcs: () => void;
   onOpenWeeklyWrapped: () => void;
+  onOpenFreeSlotMatcher: () => void;
   onOpenStudyLesson: (roadmapId: string, milestoneId: string, lessonId: string) => void;
   hasMonthlyEvents: boolean;
   onOpenHangoutModal: () => void;
@@ -147,12 +151,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onOpenTermPlanner,
   onExportCalendarIcs,
   onOpenWeeklyWrapped,
+  onOpenFreeSlotMatcher,
   onOpenStudyLesson,
   hasMonthlyEvents,
   onOpenHangoutModal,
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
+  const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
   const phaseInfo = useMemo(
     () => getTermPhaseForDate(selectedDate, profile),
     [selectedDate, profile]
@@ -380,6 +386,43 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <span>AI Xếp tuần</span>
           </button>
 
+          <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('day')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                viewMode === 'day'
+                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>Ngày</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('week')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                viewMode === 'week'
+                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>7 ngày</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenFreeSlotMatcher}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-sky-200 dark:border-sky-500/30 bg-sky-50/80 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 hover:bg-sky-100/80 transition-colors"
+            title="Ghép lịch ẩn danh với bạn bè/nhóm để tìm giờ rảnh chung"
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Giờ rảnh chung</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenHangoutModal}
@@ -568,7 +611,141 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         })}
       </div>
 
-      {/* Main grid: Hourly Timeline Canvas + Pending Lessons Backlog */}
+      {/* Main view: 7-Day Week Grid OR Hourly Day Canvas + Pending Backlog */}
+      {viewMode === 'week' ? (
+        <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+            <span>
+              Toàn cảnh tuần {formatShortDateVi(weekDates[0])} → {formatShortDateVi(weekDates[6])} · Bấm vào thẻ để sửa, hoặc bấm nút <strong>Học</strong> để vào phòng Học ngay
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <div className="grid grid-cols-7 min-w-[840px] divide-x divide-zinc-100 dark:divide-zinc-800">
+              {weekDates.map((dk) => {
+                const isToday = dk === today;
+                const isSel = dk === selectedDate;
+                const colBlocks = blocks
+                  .filter((b) => b.date === dk)
+                  .filter((b) => (categoryFilter === 'all' ? true : b.category === categoryFilter))
+                  .sort((a, b) => a.startMinute - b.startMinute);
+
+                return (
+                  <div key={dk} className="flex flex-col min-h-[480px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeDate(dk);
+                        setViewMode('day');
+                      }}
+                      className={`p-2.5 text-center border-b border-zinc-100 dark:border-zinc-800 transition-colors ${
+                        isSel
+                          ? 'bg-indigo-50/80 dark:bg-indigo-500/15'
+                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
+                      }`}
+                    >
+                      <p
+                        className={`text-[11px] font-semibold ${
+                          isToday
+                            ? 'text-indigo-600 dark:text-indigo-400'
+                            : 'text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {formatWeekdayShort(dk)}
+                      </p>
+                      <p className="text-sm font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+                        {parseDateKey(dk).getDate()}/{parseDateKey(dk).getMonth() + 1}
+                      </p>
+                    </button>
+
+                    <div className="p-1.5 space-y-1.5 flex-1">
+                      {colBlocks.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => onCreateBlockAt(dk, 9 * 60)}
+                          className="w-full py-6 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors"
+                        >
+                          + Trống
+                        </button>
+                      ) : (
+                        colBlocks.map((b) => {
+                          const cat = CATEGORY_STYLES[b.category] || CATEGORY_STYLES.work;
+                          return (
+                            <div
+                              key={b.id}
+                              onClick={() => onEditBlock(b)}
+                              className={`relative rounded-lg border p-2 cursor-pointer transition-shadow hover:shadow-sm ${cat.cardBg} ${cat.cardBorder} ${
+                                b.completed ? 'opacity-60' : ''
+                              }`}
+                            >
+                              <div
+                                className={`absolute left-0 top-0 bottom-0 w-1 rounded-l-lg ${cat.accentBar}`}
+                              />
+                              <div className="pl-1.5 space-y-0.5">
+                                <div className="flex items-start justify-between gap-1">
+                                  <p
+                                    className={`text-[11px] font-semibold leading-snug line-clamp-2 ${
+                                      b.completed
+                                        ? 'line-through text-zinc-500'
+                                        : 'text-zinc-900 dark:text-zinc-100'
+                                    }`}
+                                  >
+                                    {b.title}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onToggleBlockComplete(b.id);
+                                    }}
+                                    className="shrink-0 text-zinc-400 hover:text-emerald-500"
+                                  >
+                                    {b.completed ? (
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                                    ) : (
+                                      <Circle className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                </div>
+                                <p className="text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                  {formatMinutesToTime(b.startMinute)}–
+                                  {formatMinutesToTime(b.startMinute + b.durationMinutes)}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                  {b.scienceTag && (
+                                    <span className="px-1 py-0.2 rounded bg-white/80 dark:bg-zinc-900/80 text-[9px] font-medium text-violet-700 dark:text-violet-300">
+                                      {b.scienceTag}
+                                    </span>
+                                  )}
+                                  {b.linkedRoadmapId && b.linkedMilestoneId && b.linkedLessonId && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onOpenStudyLesson(
+                                          b.linkedRoadmapId!,
+                                          b.linkedMilestoneId!,
+                                          b.linkedLessonId!
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-semibold hover:bg-indigo-700"
+                                    >
+                                      <Play className="w-2.5 h-2.5" /> Học
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Hourly Canvas */}
         <div className="lg:col-span-8 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
@@ -860,6 +1037,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           </div>
         </aside>
       </div>
+      )}
     </div>
   );
 };

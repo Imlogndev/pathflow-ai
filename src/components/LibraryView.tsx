@@ -16,6 +16,8 @@ import {
   FolderOpen,
   CheckCircle2,
   Circle,
+  Compass,
+  CopyPlus,
 } from 'lucide-react';
 import {
   ActiveRecallCard,
@@ -26,6 +28,11 @@ import {
 import { createId } from '../utils/date';
 import { ACCENT_STYLES } from '../utils/styles';
 import { detectResourceType } from '../services/importService';
+import { getDueFlashcards } from '../utils/srs';
+import {
+  COMMUNITY_ROADMAP_TEMPLATES,
+  instantiateCommunityTemplate,
+} from '../data/communityTemplates';
 import {
   exportFlashcardsCsv,
   exportFlashcardsDocument,
@@ -43,6 +50,8 @@ interface LibraryViewProps {
     lessonId: string,
     resource: LessonResource
   ) => void;
+  onCloneTemplateRoadmap: (roadmap: Roadmap) => void;
+  onOpenSrsReview: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -67,11 +76,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onScheduleLesson,
   onOpenRoadmap,
   onAddResourceToLesson,
+  onCloneTemplateRoadmap,
+  onOpenSrsReview,
   onNotify,
 }) => {
+  const [sectionTab, setSectionTab] = useState<'my-library' | 'community'>('my-library');
+  const [templateCategory, setTemplateCategory] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [roadmapFilter, setRoadmapFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<LibraryFilter>('all');
+  const dueCount = useMemo(() => getDueFlashcards(roadmaps).length, [roadmaps]);
 
   // Quick-add resource form
   const [addingOpen, setAddingOpen] = useState(false);
@@ -326,6 +340,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={onOpenSrsReview}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-violet-200 dark:border-violet-500/30 bg-violet-50/80 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100/80"
+          >
+            <Brain className="w-3.5 h-3.5" />
+            <span>Ôn tập SM-2{dueCount > 0 ? ` (${dueCount})` : ''}</span>
+          </button>
           {filteredFlashcards.length > 0 && (
             <>
               <button
@@ -370,6 +392,117 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       </div>
 
+      {/* Top Mode Switcher: My Synced Library vs Community Roadmap Templates */}
+      <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-900 p-1 gap-1">
+        <button
+          type="button"
+          onClick={() => setSectionTab('my-library')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            sectionTab === 'my-library'
+              ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+              : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+          }`}
+        >
+          <Library className="w-3.5 h-3.5" />
+          <span>Kho dữ liệu của tôi ({items.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSectionTab('community')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            sectionTab === 'community'
+              ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+              : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+          }`}
+        >
+          <Compass className="w-3.5 h-3.5 text-indigo-500" />
+          <span>Khám phá Mẫu Cộng đồng ({COMMUNITY_ROADMAP_TEMPLATES.length})</span>
+        </button>
+      </div>
+
+      {sectionTab === 'community' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['all', ...Array.from(new Set(COMMUNITY_ROADMAP_TEMPLATES.map((t) => t.category)))].map(
+              (cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setTemplateCategory(cat)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    templateCategory === cat
+                      ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                      : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400'
+                  }`}
+                >
+                  {cat === 'all' ? 'Tất cả lĩnh vực' : cat}
+                </button>
+              )
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {COMMUNITY_ROADMAP_TEMPLATES.filter((t) =>
+              templateCategory === 'all' ? true : t.category === templateCategory
+            ).map((tpl) => {
+              const acc = ACCENT_STYLES[tpl.color] || ACCENT_STYLES.indigo;
+              const lessonsCount = tpl.milestones.reduce((s, m) => s + m.lessons.length, 0);
+              return (
+                <div
+                  key={tpl.id}
+                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 flex flex-col justify-between gap-4 hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-colors"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${acc.bgSoft} ${acc.text} ${acc.border}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${acc.dot}`} />
+                        {tpl.category}
+                      </span>
+                      <span className="text-[11px] text-zinc-400">{tpl.durationLabel}</span>
+                    </div>
+                    <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
+                      {tpl.title}
+                    </h3>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                      {tpl.description}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {tpl.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px] font-medium text-zinc-600 dark:text-zinc-300"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-zinc-500">
+                      {tpl.milestones.length} giai đoạn · {lessonsCount} bài học chuẩn
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cloned = instantiateCommunityTemplate(tpl);
+                        onCloneTemplateRoadmap(cloned);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+                    >
+                      <CopyPlus className="w-3.5 h-3.5" />
+                      <span>Nhân bản vào Lộ trình</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70">
@@ -654,6 +787,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );
