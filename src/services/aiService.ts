@@ -139,18 +139,18 @@ function generateOfflineAdvice(
     return lines.join('\n\n');
   }
 
-  if (q.includes('garena') || q.includes('liên quân') || q.includes('giữa tháng') || q.includes('chủ nhật')) {
+  if (/(sự kiện|đặc biệt|cả ngày|giữa tháng|cuối tuần bận)/i.test(q)) {
     lines.push(
-      '### Chiến lược cho tuần có giải Liên Quân (Garena — Chủ nhật giữa tháng 12:00–22:00)'
+      '### Chiến lược cho tuần có sự kiện lớn / lịch bận cả ngày'
     );
     lines.push(
-      '1. **Tuyệt đối không nhận ca làm vào Chủ nhật giữa tháng** và tránh ca tối Thứ 7 quá muộn để sáng Chủ nhật ngủ đủ giấc (đến ~08:30) trước 10 tiếng chạy giải liên tục.'
+      '1. **Không xếp thêm ca làm hoặc việc nặng vào ngày có sự kiện lớn** và tránh thức khuya tối hôm trước để giữ đủ năng lượng.'
     );
     lines.push(
-      '2. **Dịch chuyển ca làm tuần đó**: Chuyển sang **Tối Thứ 6 (17:00–22:30)** và **Chiều Thứ 7 (12:00–17:00)** (đủ 2 ca gọn gàng, cộng thêm thu nhập/kinh nghiệm từ giải Garena là cực kỳ cân bằng!).'
+      '2. **Dịch chuyển công việc sang các ngày thoáng hơn trong tuần**: Tận dụng các buổi trống trong tuần (ví dụ tối Thứ 6 hoặc sáng Thứ 7) để hoàn thành trước các đầu việc quan trọng.'
     );
     lines.push(
-      '3. **Học bù nhẹ nhàng**: Hoàn thành xong phần chuẩn bị bài cho Thứ 2 (`PRJ301` & `CSD201`) vào **sáng Thứ 7 (08:30–11:00)** để tối Chủ nhật sau 22:00 chỉ việc nghỉ ngơi hồi sức.'
+      '3. **Chừa thời gian hồi sức sau sự kiện**: Sau một ngày dài tham gia sự kiện, hãy ưu tiên ăn uống, nghỉ ngơi sớm thay vì ép bản thân học bù ngay trong đêm.'
     );
     return lines.join('\n\n');
   }
@@ -181,7 +181,7 @@ function generateOfflineAdvice(
       `• Với phong cách **${FOCUS_STYLE_META[profile.focusStyle].label}** (mục tiêu **${profile.targetShiftsPerWeek} ca/tuần**), nguyên tắc vàng là **không để ca làm sát giờ tan học dưới ${profile.commuteMinutes} phút** (VD: tan học 11:45 thì không nên nhận ca chiều 12:00).`
     );
     lines.push(
-      '• **3 khung ca "vàng" ít ảnh hưởng học tập nhất**: (1) Tối Thứ 6 `17:00–22:30` vì sáng T7 nghỉ học; (2) Chiều Thứ 7 `12:00–17:00`; (3) Sáng hoặc Chiều Chủ nhật (ở những tuần không tổ chức giải Garena).'
+      '• **3 khung ca "vàng" ít ảnh hưởng học tập nhất**: (1) Tối Thứ 6 `17:00–22:30` nếu cuối tuần nghỉ học; (2) Chiều Thứ 7 `12:00–17:00`; (3) Sáng hoặc Chiều Chủ nhật (ở những tuần không có sự kiện lớn).'
     );
     lines.push(
       '• Nếu một tuần có bài tập lớn hoặc thi PE, hãy mạnh dạn giảm xuống 1–2 ca cuối tuần để giữ GPA ổn định.'
@@ -189,7 +189,7 @@ function generateOfflineAdvice(
     return lines.join('\n\n');
   }
 
-  if (q.includes('môn') || q.includes('lộ trình') || q.includes('prj') || q.includes('csd') || q.includes('học')) {
+  if (q.includes('môn') || q.includes('lộ trình') || q.includes('học')) {
     const nextLessons = roadmaps
       .flatMap((rm) =>
         rm.milestones.flatMap((ms) =>
@@ -202,7 +202,7 @@ function generateOfflineAdvice(
 
     lines.push(`### Kế hoạch học trọng tâm cho ${account.displayName}`);
     lines.push(
-      '• **Nguyên tắc chia năng lượng**: Dành khung **14:00–16:00** (sau khi ngủ trưa 25 phút) cho các môn nặng tư duy/code như **PRJ301** và **CSD201**; dùng khung tối nhẹ hoặc sáng Thứ 6 cho **JPD123**, **SWR302** và chuẩn bị mạch **IOT102**.'
+      '• **Nguyên tắc chia năng lượng**: Dành khung **buổi sáng hoặc 14:00–16:00** (sau nghỉ trưa ngắn) cho các đầu việc/môn nặng tư duy nhất; dùng khung nhẹ nhàng hơn để ôn tập, đọc tài liệu hoặc xử lý việc ngắn.'
     );
     if (nextLessons.length > 0) {
       lines.push('**Các bài học ưu tiên nên xếp lịch ngay tuần này:**\n' + nextLessons.join('\n'));

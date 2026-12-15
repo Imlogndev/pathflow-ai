@@ -436,7 +436,7 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
                   type="text"
                   value={resTitle}
                   onChange={(e) => setResTitle(e.target.value)}
-                  placeholder="Tên tài liệu (VD: Video bài giảng Servlet)"
+                  placeholder="Tên tài liệu (VD: Slide bài giảng, Video hướng dẫn...)"
                   className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
                 />
 

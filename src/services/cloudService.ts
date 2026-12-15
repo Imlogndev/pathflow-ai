@@ -8,17 +8,10 @@ import {
   UserAccount,
   UserMode,
 } from '../types';
-import {
-  createCustomUserWorkspaceData,
-  createSE21A01WorkspaceData,
-} from '../data/seedData';
+import { createCustomUserWorkspaceData } from '../data/seedData';
 import { supabase } from './supabaseClient';
 
 const SYNTHETIC_DOMAIN = 'users.pathflower.app';
-const OWNER_ADMIN_EMAILS = new Set([
-  'manh0984709045@gmail.com',
-  `admin@${SYNTHETIC_DOMAIN}`,
-]);
 
 export function identifierToAuthEmail(identifier: string): {
   authEmail: string;
@@ -53,7 +46,6 @@ export interface CloudRegisterPayload {
   workEndMinute?: number;
   workingDays?: number[];
   initialGoalTitle: string;
-  useSE21Template?: boolean;
 }
 
 interface WorkspaceRow {
@@ -93,10 +85,7 @@ function mapCloudAccount(
   const isSynthetic = authEmail.toLowerCase().endsWith(`@${SYNTHETIC_DOMAIN}`);
   const fallbackUsername = authEmail.split('@')[0] || 'user';
   const username = row?.username?.trim() || meta?.username || fallbackUsername;
-  const resolvedRole: AccountRole =
-    row?.role === 'admin' || OWNER_ADMIN_EMAILS.has(authEmail.toLowerCase())
-      ? 'admin'
-      : 'user';
+  const resolvedRole: AccountRole = row?.role === 'admin' ? 'admin' : 'user';
 
   return {
     id: userId,
@@ -188,20 +177,17 @@ export async function fetchActiveCloudSession(): Promise<{
     };
   }
 
-  const starterData =
-    meta.use_se21_template === 'true'
-      ? createSE21A01WorkspaceData()
-      : createCustomUserWorkspaceData({
-          displayName: account.displayName,
-          roleTitle: account.roleTitle,
-          userMode: (meta.user_mode as UserMode) || 'professional',
-          focusStyle: (meta.focus_style as FocusStyle) || 'balanced',
-          targetShiftsPerWeek: Number(meta.target_shifts) || 4,
-          workStartMinute: Number(meta.work_start) || 8 * 60 + 30,
-          workEndMinute: Number(meta.work_end) || 17 * 60 + 30,
-          initialGoalTitle: meta.initial_goal || 'Kế hoạch Công việc & Phát triển cá nhân',
-          initialGoalCategory: meta.user_mode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
-        });
+  const starterData = createCustomUserWorkspaceData({
+    displayName: account.displayName,
+    roleTitle: account.roleTitle,
+    userMode: (meta.user_mode as UserMode) || 'professional',
+    focusStyle: (meta.focus_style as FocusStyle) || 'balanced',
+    targetShiftsPerWeek: Number(meta.target_shifts) || 4,
+    workStartMinute: Number(meta.work_start) || 8 * 60 + 30,
+    workEndMinute: Number(meta.work_end) || 17 * 60 + 30,
+    initialGoalTitle: meta.initial_goal || 'Kế hoạch Công việc & Phát triển cá nhân',
+    initialGoalCategory: meta.user_mode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
+  });
 
   starterData.profile.contact = {
     email: account.email || '',
@@ -296,7 +282,6 @@ export async function signUpCloudAccount(
         work_start: String(payload.workStartMinute ?? 8 * 60 + 30),
         work_end: String(payload.workEndMinute ?? 17 * 60 + 30),
         initial_goal: payload.initialGoalTitle.trim() || 'Kế hoạch Công việc & Phát triển cá nhân',
-        use_se21_template: payload.useSE21Template ? 'true' : 'false',
       },
     },
   });
@@ -327,22 +312,20 @@ export async function signUpCloudAccount(
     avatar_color: avatarColor,
   });
 
-  const starterData = payload.useSE21Template
-    ? createSE21A01WorkspaceData()
-    : createCustomUserWorkspaceData({
-        displayName: account.displayName,
-        roleTitle: account.roleTitle,
-        userMode: payload.userMode,
-        focusStyle: payload.focusStyle,
-        targetShiftsPerWeek: payload.targetShiftsPerWeek,
-        workStartMinute: payload.workStartMinute,
-        workEndMinute: payload.workEndMinute,
-        workingDays: payload.workingDays,
-        initialGoalTitle:
-          payload.initialGoalTitle || 'Kế hoạch Công việc & Phát triển cá nhân',
-        initialGoalCategory:
-          payload.userMode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
-      });
+  const starterData = createCustomUserWorkspaceData({
+    displayName: account.displayName,
+    roleTitle: account.roleTitle,
+    userMode: payload.userMode,
+    focusStyle: payload.focusStyle,
+    targetShiftsPerWeek: payload.targetShiftsPerWeek,
+    workStartMinute: payload.workStartMinute,
+    workEndMinute: payload.workEndMinute,
+    workingDays: payload.workingDays,
+    initialGoalTitle:
+      payload.initialGoalTitle || 'Kế hoạch Công việc & Phát triển cá nhân',
+    initialGoalCategory:
+      payload.userMode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
+  });
 
   starterData.profile.contact = {
     email: isRealEmail ? authEmail : '',

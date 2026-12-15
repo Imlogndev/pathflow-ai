@@ -191,7 +191,7 @@ export function generateBalancedWeekSchedule(
     }
   }
 
-  // 2. Place Monthly Recurring Events (e.g., Garena Liên Quân on mid-month Sunday)
+  // 2. Place Monthly Recurring Events (e.g., mid-month Sunday special event)
   for (const dk of weekDates) {
     const dow = getDayOfWeek(dk);
     const wom = getWeekOfMonth(dk);
@@ -517,7 +517,7 @@ export function generateBalancedWeekSchedule(
 
   const candidates: ShiftCandidate[] = [];
   for (const dk of weekDates) {
-    if (dayHasBigEvent[dk]) continue; // Never overload a day that already has a big event like 10h Garena tournament
+    if (dayHasBigEvent[dk]) continue; // Never overload a day that already has a big monthly event
     const dow = getDayOfWeek(dk);
     const isWeekend = dow === 0 || dow === 6;
     const isFriday = dow === 5;
@@ -553,7 +553,7 @@ export function generateBalancedWeekSchedule(
         score -= profile.focusStyle === 'study-first' ? 30 : 12;
       }
 
-      // If next day is a big event (e.g., Saturday evening before Garena Sunday), avoid late shift
+      // If next day is a big event, avoid late shift
       const idx = weekDates.indexOf(dk);
       if (idx >= 0 && idx < weekDates.length - 1 && dayHasBigEvent[weekDates[idx + 1]]) {
         if (isEveningShift) score -= 25;
@@ -609,7 +609,7 @@ export function generateBalancedWeekSchedule(
     const dow = getDayOfWeek(dk);
     const hasBigEvent = dayHasBigEvent[dk];
 
-    // Special prep/rest for big event day (e.g., Garena Sunday 12:00-22:00)
+    // Special prep/rest for big event day
     if (hasBigEvent) {
       if (isFree(occ, 8 * 60 + 30, 10 * 60)) {
         generated.push({

@@ -398,7 +398,7 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
               required
               value={goalTopic}
               onChange={(e) => setGoalTopic(e.target.value)}
-              placeholder="VD: Ôn thi PE CSD201 đạt 9+, IELTS 6.5, ReactJS..."
+              placeholder="VD: IELTS 7.0, Phân tích dữ liệu Python, Hoàn thành KPI Quý..."
               className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             />
             <div className="flex gap-2">

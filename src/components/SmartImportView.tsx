@@ -51,7 +51,7 @@ interface SmartImportViewProps {
 type ImportMode = 'image' | 'text' | 'external-ai';
 
 const SAMPLE_TEXT_INPUT = `# Lộ trình Tự học Fullstack TypeScript & Lịch học thêm
-Thứ 2 18:30-20:30 Học nhóm dự án PRJ301 (Phòng thư viện)
+Thứ 2 18:30-20:30 Họp nhóm dự án (Online / Thư viện)
 Thứ 4 19:00-21:00 Workshop Thực chiến Backend Node.js
 
 ## Giai đoạn 1: Nền tảng TypeScript & REST API
@@ -441,7 +441,7 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
                 rows={10}
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
-                placeholder={`Ví dụ:\nThứ 2 07:00-09:15 PRJ301 (Gamma 302)\n## Giai đoạn 1: Nền tảng\n- Học Servlet & JSP (60 phút) https://youtube.com/...\n- Đọc tài liệu JDBC (45 phút) https://docs.google.com/...`}
+                placeholder={`Ví dụ:\nThứ 2 08:30-10:30 Họp dự án / Lịch học cố định\n## Giai đoạn 1: Nền tảng\n- Học kiến thức cốt lõi phần 1 (60 phút) https://youtube.com/...\n- Đọc tài liệu hướng dẫn (45 phút) https://docs.google.com/...`}
                 className="w-full px-3 py-2.5 rounded-lg text-xs font-mono leading-relaxed border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
             </div>

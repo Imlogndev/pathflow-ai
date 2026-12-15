@@ -10,7 +10,7 @@ import {
 } from '../types';
 import {
   createCustomUserWorkspaceData,
-  createSE21A01WorkspaceData,
+  createDemoWorkspaceData,
 } from '../data/seedData';
 import { createId } from './date';
 
@@ -50,7 +50,7 @@ export function ensureDefaultAccounts(): UserAccount[] {
     // fallback below
   }
 
-  // Create default SE21A01 + Admin local accounts ready for immediate login
+  // Create default Demo + Admin local accounts ready for immediate login
   const adminAccount: UserAccount = {
     id: 'acc_admin',
     username: 'admin',
@@ -62,19 +62,18 @@ export function ensureDefaultAccounts(): UserAccount[] {
     createdAt: new Date().toISOString(),
   };
 
-  const se21Account: UserAccount = {
-    id: 'acc_se21a01',
-    username: 'se21a01',
-    displayName: 'Sinh viên SE21A01',
-    roleTitle: 'CNTT · Lớp SE21A01',
+  const demoAccount: UserAccount = {
+    id: 'acc_demo',
+    username: 'demo',
+    displayName: 'Tài khoản Demo',
+    roleTitle: 'Thành viên trải nghiệm',
     passwordHash: simpleHash('123456'),
     avatarColor: 'indigo',
-    role: 'admin',
+    role: 'user',
     createdAt: new Date().toISOString(),
-    isTemplateSE21: true,
   };
 
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([adminAccount, se21Account]));
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([adminAccount, demoAccount]));
   saveAccountWorkspace(
     adminAccount.id,
     createCustomUserWorkspaceData({
@@ -87,9 +86,8 @@ export function ensureDefaultAccounts(): UserAccount[] {
       initialGoalCategory: 'Công việc & Sự nghiệp',
     })
   );
-  const ws = createSE21A01WorkspaceData();
-  saveAccountWorkspace(se21Account.id, ws);
-  return [adminAccount, se21Account];
+  saveAccountWorkspace(demoAccount.id, createDemoWorkspaceData());
+  return [adminAccount, demoAccount];
 }
 
 export function getAccounts(): UserAccount[] {
@@ -221,16 +219,14 @@ export function loadAccountWorkspace(account: UserAccount): AppData {
     // fallback below
   }
 
-  const fresh = account.isTemplateSE21
-    ? createSE21A01WorkspaceData()
-    : createCustomUserWorkspaceData({
-        displayName: account.displayName,
-        roleTitle: account.roleTitle,
-        focusStyle: 'balanced',
-        targetShiftsPerWeek: 4,
-        initialGoalTitle: 'Lộ trình học tập cá nhân',
-        initialGoalCategory: 'Học tập',
-      });
+  const fresh = createCustomUserWorkspaceData({
+    displayName: account.displayName,
+    roleTitle: account.roleTitle,
+    focusStyle: 'balanced',
+    targetShiftsPerWeek: 4,
+    initialGoalTitle: 'Lộ trình học tập cá nhân',
+    initialGoalCategory: 'Học tập',
+  });
   saveAccountWorkspace(account.id, fresh);
   return fresh;
 }
@@ -260,7 +256,7 @@ export function fetchLocalUsersForAdmin(): AdminUserSummary[] {
       displayName: acc.displayName,
       roleTitle: acc.roleTitle,
       avatarColor: acc.avatarColor,
-      role: acc.role === 'admin' || acc.username === 'admin' || acc.isTemplateSE21 ? 'admin' : 'user',
+      role: acc.role === 'admin' || acc.username === 'admin' ? 'admin' : 'user',
       isBanned: Boolean(acc.isBanned),
       email: ws.profile.contact?.email || acc.email || '',
       phone: ws.profile.contact?.phone || '',

@@ -204,7 +204,6 @@ export interface UserAccount {
   isBanned?: boolean;
   email?: string;
   createdAt: string;
-  isTemplateSE21?: boolean;
 }
 
 export interface ParsedImportBundle {

@@ -76,8 +76,6 @@ const PROFESSION_GROUPS: {
   },
 ];
 
-const OWNER_EMAIL = 'manh0984709045@gmail.com';
-
 interface AuthScreenProps {
   accounts: UserAccount[];
   onAuthenticated: (account: UserAccount, cloudData?: AppData) => void;
@@ -94,7 +92,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [submitting, setSubmitting] = useState(false);
 
   // Login fields
-  const [loginIdentifier, setLoginIdentifier] = useState(isCloud ? '' : 'se21a01');
+  const [loginIdentifier, setLoginIdentifier] = useState(isCloud ? '' : 'demo');
   const [loginPass, setLoginPass] = useState(isCloud ? '' : '123456');
 
   // Register fields
@@ -112,10 +110,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [regWorkEnd, setRegWorkEnd] = useState(17 * 60 + 30);
   const [regWorkingDays, setRegWorkingDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [regGoalTitle, setRegGoalTitle] = useState('');
-  const [useSE21Template, setUseSE21Template] = useState(false);
 
-  const isOwnerPrivateEmail =
-    regIdentifier.trim().toLowerCase() === OWNER_EMAIL;
   const resolvedRoleTitle =
     regProfessionSelect === '__other__'
       ? regCustomProfession.trim() || 'Thành viên PathFlow'
@@ -184,7 +179,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             (regUserMode === 'student'
               ? 'Lộ trình học tập cá nhân'
               : 'Kế hoạch Công việc & Phát triển sự nghiệp'),
-          useSE21Template: isOwnerPrivateEmail && useSE21Template,
         });
         if (!res.ok) {
           setError(res.error);
@@ -352,7 +346,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
               <p className="text-[11px] text-zinc-400 dark:text-zinc-500 flex items-center gap-1">
                 <Shield className="w-3 h-3" />
-                Tài khoản mẫu SE21A01: <code>se21a01</code> / <code>123456</code>
+                Tài khoản dùng thử cục bộ: <code>demo</code> / <code>123456</code> (hoặc <code>admin</code> / <code>admin123</code>)
               </p>
             </div>
           )}
@@ -427,7 +421,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   required
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
-                  placeholder="vd: longdev hoặc ban@gmail.com"
+                  placeholder="vd: ten_dang_nhap hoặc email@example.com"
                   className="w-full px-3.5 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 />
               </div>
@@ -476,7 +470,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     required
                     value={regDisplayName}
                     onChange={(e) => setRegDisplayName(e.target.value)}
-                    placeholder="VD: Minh Anh"
+                    placeholder="VD: Nguyễn Văn A"
                     className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                 </div>
@@ -529,7 +523,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     required
                     value={regIdentifier}
                     onChange={(e) => setRegIdentifier(e.target.value)}
-                    placeholder="vd: longdev hoặc ban@gmail.com"
+                    placeholder="vd: ten_dang_nhap hoặc email@example.com"
                     className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                 </div>
@@ -701,20 +695,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   </div>
                 )}
               </div>
-
-              {isCloud && isOwnerPrivateEmail && (
-                <label className="flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/25 px-3 py-2 rounded-lg cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useSE21Template}
-                    onChange={(e) => setUseSE21Template(e.target.checked)}
-                    className="rounded border-zinc-300"
-                  />
-                  <span>
-                    [Riêng tư] Nạp sẵn bộ lịch cá nhân SE21A01 + 3 ca làm + sự kiện định kỳ tháng
-                  </span>
-                </label>
-              )}
 
               <button
                 type="submit"
