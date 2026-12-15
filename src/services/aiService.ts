@@ -175,7 +175,7 @@ function generateOfflineAdvice(
   }
 
   if (
-    /(bắt đầu|khai giảng|hết kỳ|từ đây|trước kỳ|chạy đà|4\/1|04\/01|cả kỳ|học kỳ)/i.test(q)
+    /(bắt đầu|khai giảng|hết kỳ|từ đây|trước kỳ|chạy đà|cả kỳ|học kỳ)/i.test(q)
   ) {
     lines.push('### Chiến lược lập Timeline từ Hôm nay → Ngày khai giảng → Hết kỳ (3 Giai đoạn)');
     lines.push(
@@ -251,10 +251,10 @@ function generateOfflineAdvice(
       `• Với phong cách **${FOCUS_STYLE_META[profile.focusStyle].label}** (mục tiêu **${profile.targetShiftsPerWeek} ca/tuần**), nguyên tắc vàng là **không để ca làm sát giờ tan học dưới ${profile.commuteMinutes} phút** (VD: tan học 11:45 thì không nên nhận ca chiều 12:00).`
     );
     lines.push(
-      '• **3 khung ca "vàng" ít ảnh hưởng học tập nhất**: (1) Tối Thứ 6 `17:00–22:30` nếu cuối tuần nghỉ học; (2) Chiều Thứ 7 `12:00–17:00`; (3) Sáng hoặc Chiều Chủ nhật (ở những tuần không có sự kiện lớn).'
+      '• **3 khung ca "vàng" ít ảnh hưởng học tập nhất**: (1) Ca tối cuối tuần Thứ 6 nếu Thứ 7 không có lịch sáng sớm; (2) Ca chiều Thứ 7 để buổi sáng ngủ đủ giấc và tự học sâu; (3) Ca sáng hoặc chiều Chủ nhật (tránh thức quá khuya nếu sáng Thứ 2 có lịch sớm).'
     );
     lines.push(
-      '• Nếu một tuần có bài tập lớn hoặc thi PE, hãy mạnh dạn giảm xuống 1–2 ca cuối tuần để giữ GPA ổn định.'
+      '• Nếu một tuần có bài tập lớn hoặc kỳ thi quan trọng, hãy mạnh dạn giảm xuống 1–2 ca cuối tuần để giữ kết quả học tập ổn định.'
     );
     return lines.join('\n\n');
   }

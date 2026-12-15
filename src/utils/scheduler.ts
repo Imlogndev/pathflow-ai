@@ -227,7 +227,7 @@ export function calculatePillarBreakdown(
   if (incomeHours > 35) {
     score -= 15;
     insights.push(
-      `Tổng giờ làm việc & sự kiện đang khá cao (${incomeHours}g/tuần), dễ gây quá tải khi kết hợp học 5 môn.`
+      `Tổng giờ làm việc & sự kiện đang khá cao (${incomeHours}g/tuần), dễ gây quá tải khi kết hợp học tập và nghỉ ngơi.`
     );
   } else if (shiftsScheduled >= Math.max(1, profile.targetShiftsPerWeek - 1)) {
     score += 10;
@@ -789,7 +789,7 @@ export function generateBalancedWeekSchedule(
           id: createId('tb'),
           date: dk,
           title: 'Ngủ đủ giấc & chuẩn bị hậu cần sự kiện',
-          description: 'Kiểm tra thiết bị, lịch trình và ăn sáng đầy đủ trước giờ tổ chức giải.',
+          description: 'Kiểm tra thiết bị, lịch trình và ăn sáng đầy đủ trước khi bắt đầu sự kiện.',
           startMinute: 8 * 60 + 30,
           durationMinutes: 90,
           category: 'personal',

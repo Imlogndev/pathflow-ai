@@ -68,19 +68,19 @@ export const PRICING_TIERS: PricingTierInfo[] = [
 
 export const SCHOOL_STANDARD_PRESETS = [
   {
-    label: 'Chuẩn thực hành PE + Trắc nghiệm FE (Hệ tín chỉ/Công nghệ)',
-    value: 'Thi thực hành PE bấm giờ + Trắc nghiệm lý thuyết FE + Assignment nhóm',
+    label: 'Hệ tín chỉ Đại học (Thực hành + Thi tổng kết)',
+    value: 'Bài tập thực hành + Kiểm tra giữa kỳ + Thi tổng kết cuối kỳ theo hệ tín chỉ',
   },
   {
-    label: 'Chuẩn Đại học công lập (Giữa kỳ + Tự luận/Đồ án Cuối kỳ)',
-    value: 'Kiểm tra giữa kỳ + Bài tập lớn/Đồ án + Thi tự luận/vấn đáp cuối kỳ',
+    label: 'Đồ án / Nghiên cứu / Tự luận & Vấn đáp',
+    value: 'Tiểu luận, bài tập lớn/đồ án nhóm và thi tự luận hoặc vấn đáp cuối kỳ',
   },
   {
-    label: 'Chuẩn Chứng chỉ Quốc tế (IELTS / TOEIC / AWS / JLPT)',
-    value: 'Luyện 4 kỹ năng & Mock Test chuẩn đề thi quốc tế bấm giờ',
+    label: 'Chứng chỉ Quốc tế (Ngoại ngữ / Chuyên môn)',
+    value: 'Luyện kỹ năng trọng tâm và làm bài thi thử bấm giờ theo chuẩn chứng chỉ',
   },
   {
-    label: 'Chuẩn Người đi làm (OKR / KPI Quý & Dự án thực tế)',
+    label: 'Người đi làm (OKR / KPI Quý & Dự án thực tế)',
     value: 'Hoàn thành KPI/OKR theo tuần, Deep Work dự án và nâng cấp kỹ năng chuyên môn',
   },
 ];

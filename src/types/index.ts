@@ -32,8 +32,8 @@ export type TermPhase =
 
 export interface TermScheduleConfig {
   termName?: string;
-  termStartDate?: string; // YYYY-MM-DD (VD: 2027-01-04)
-  termEndDate?: string; // YYYY-MM-DD (VD: 2027-04-30)
+  termStartDate?: string; // YYYY-MM-DD
+  termEndDate?: string; // YYYY-MM-DD
   examStartDate?: string; // YYYY-MM-DD (mặc định 14 ngày trước termEndDate)
 }
 
@@ -214,8 +214,8 @@ export interface UserLifestyleProfile {
   commuteMinutes: number;
   studyHoursPerDayGoal: number;
   lifeNote: string;
-  schoolName?: string; // VD: Đại học Bách Khoa, ĐH FPT, ĐH Kinh tế...
-  syllabusStandard?: string; // VD: PE thực hành + FE trắc nghiệm, Đồ án, Tự luận...
+  schoolName?: string; // Tên trường học, cơ sở đào tạo hoặc tổ chức (tuỳ chọn)
+  syllabusStandard?: string; // Chuẩn đánh giá / hình thức thi / KPI (tuỳ chọn)
   termConfig?: TermScheduleConfig;
   studyMethod?: StudyProtocolId;
   enableSpacedRepetition?: boolean;

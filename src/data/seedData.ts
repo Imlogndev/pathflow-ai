@@ -12,23 +12,23 @@ export function createDefaultWorkShifts() {
   return [
     {
       id: 'shift_morning',
-      name: 'Ca sáng (06:00–12:00)',
-      startMinute: 6 * 60,
-      endMinute: 12 * 60,
+      name: 'Ca sáng (07:30–11:30)',
+      startMinute: 7 * 60 + 30,
+      endMinute: 11 * 60 + 30,
       enabled: true,
     },
     {
       id: 'shift_afternoon',
-      name: 'Ca chiều (12:00–17:00)',
-      startMinute: 12 * 60,
-      endMinute: 17 * 60,
+      name: 'Ca chiều (13:30–17:30)',
+      startMinute: 13 * 60 + 30,
+      endMinute: 17 * 60 + 30,
       enabled: true,
     },
     {
       id: 'shift_evening',
-      name: 'Ca tối (17:00–22:30)',
-      startMinute: 17 * 60,
-      endMinute: 22 * 60 + 30,
+      name: 'Ca tối (18:00–21:30)',
+      startMinute: 18 * 60,
+      endMinute: 21 * 60 + 30,
       enabled: true,
     },
   ];

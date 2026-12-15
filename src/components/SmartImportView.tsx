@@ -434,7 +434,7 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
                   rows={2}
                   value={rawText}
                   onChange={(e) => setRawText(e.target.value)}
-                  placeholder="VD: Đây là lịch học kỳ Spring của mình, hãy tạo lộ trình ôn 5 môn này và giữ buổi tối để tự học..."
+                  placeholder="VD: Hãy trích xuất lịch cố định, tạo lộ trình ôn tập theo giai đoạn và giữ khoảng trống nghỉ ngơi cuối tuần..."
                   className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 />
               </div>
@@ -761,7 +761,7 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-300 mb-1">
-                      Ngày bắt đầu lịch cố định (VD: 04/01)
+                      Ngày bắt đầu lịch cố định
                     </label>
                     <input
                       type="date"

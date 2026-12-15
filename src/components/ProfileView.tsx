@@ -71,13 +71,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [newFixedDay, setNewFixedDay] = useState(1);
   const [newFixedTitle, setNewFixedTitle] = useState('');
   const [newFixedSub, setNewFixedSub] = useState('');
-  const [newFixedStart, setNewFixedStart] = useState('07:00');
-  const [newFixedEnd, setNewFixedEnd] = useState('09:15');
+  const [newFixedStart, setNewFixedStart] = useState('07:30');
+  const [newFixedEnd, setNewFixedEnd] = useState('09:30');
 
   // New work shift form
   const [newShiftName, setNewShiftName] = useState('');
-  const [newShiftStart, setNewShiftStart] = useState('17:00');
-  const [newShiftEnd, setNewShiftEnd] = useState('22:30');
+  const [newShiftStart, setNewShiftStart] = useState('18:00');
+  const [newShiftEnd, setNewShiftEnd] = useState('21:30');
 
   // New monthly event form
   const [newMonthlyTitle, setNewMonthlyTitle] = useState('');
@@ -457,7 +457,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               onChange={(e) =>
                 onUpdateProfile({ ...profile, schoolName: e.target.value })
               }
-              placeholder="VD: ĐH Bách Khoa, ĐH FPT, ĐH Kinh tế, Công ty..."
+              placeholder="VD: Tên trường đại học, trung tâm đào tạo hoặc công ty của bạn..."
               className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
             />
           </div>
@@ -471,7 +471,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               onChange={(e) =>
                 onUpdateProfile({ ...profile, syllabusStandard: e.target.value })
               }
-              placeholder="VD: Thi thực hành PE + Trắc nghiệm FE / Đồ án..."
+              placeholder="VD: Thi giữa kỳ + cuối kỳ, thực hành, đồ án hoặc KPI theo quý..."
               className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
             />
           </div>
@@ -877,7 +877,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="space-y-2">
             {profile.monthlyEvents.length === 0 ? (
               <p className="text-xs text-zinc-400">
-                Chưa có sự kiện định kỳ theo tháng (VD: giải đấu, họp CLB, job cuối tuần).
+                Chưa có sự kiện định kỳ theo tháng (VD: họp CLB, sự kiện chuyên môn, việc gia đình cuối tuần).
               </p>
             ) : (
               profile.monthlyEvents.map((ev) => (

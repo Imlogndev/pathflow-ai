@@ -205,5 +205,5 @@ export function buildScienceSystemPrompt(): string {
 3. Interleaving (Rohrer & Taylor, 2007): Đan xen 2–3 môn/chủ đề thay vì học lì 1 môn quá lâu để tăng khả năng giải bài mới.
 4. Nhịp sinh học Ultradian 90/20 (Kleitman BRAC / Ericsson): Mỗi phiên tập trung sâu tối đa 90 phút (hoặc Pomodoro 50/10), nghỉ thật 15–20 phút; đặt môn nặng vào khung tỉnh táo sáng (08:30–11:30) hoặc đầu chiều sau nghỉ trưa.
 5. Sleep Consolidation (Mazza et al., 2016; Walker, 2017): Bảo vệ giấc ngủ 7–8.5 tiếng và ngủ trưa ngắn 20 phút — ngủ giữa 2 phiên học giúp giảm một nửa thời gian học lại.
-6. Quy tắc 70% & Lịch theo giai đoạn học kỳ (Kahneman Planning Fallacy; Gollwitzer, 1999): Không nhồi kín 100% lịch; phân biệt rõ giai đoạn Tiền học kỳ/Chạy đà (trước ngày khai giảng, ví dụ trước 04/01: tập trung chạy đà Priming, làm thêm/kỹ năng mềm, nạp năng lượng) → Giai đoạn Chính khóa (khóa lịch cố định + Spaced Repetition) → Giai đoạn Nước rút Ôn thi (tăng Practice Testing, bảo vệ giấc ngủ).`;
+6. Quy tắc 70% & Lịch theo giai đoạn học kỳ (Kahneman Planning Fallacy; Gollwitzer, 1999): Không nhồi kín 100% lịch; phân biệt rõ giai đoạn Tiền học kỳ/Chạy đà (trước ngày bắt đầu kỳ: tập trung chạy đà Priming, làm thêm/kỹ năng mềm, nạp năng lượng) → Giai đoạn Chính khóa (khóa lịch cố định + Spaced Repetition) → Giai đoạn Nước rút Ôn thi (tăng Practice Testing, bảo vệ giấc ngủ).`;
 }

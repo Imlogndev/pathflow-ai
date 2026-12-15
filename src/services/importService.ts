@@ -60,8 +60,8 @@ export const EXTERNAL_AI_PROMPT_TEMPLATE = `Hãy đóng vai chuyên gia lập l�
 
 {
   "summary": "Tóm tắt ngắn 2-3 câu về kế hoạch",
-  "termStartDate": "YYYY-MM-DD hoặc null (ngày bắt đầu thời khóa biểu/học kỳ nếu có, VD: 2027-01-04)",
-  "termEndDate": "YYYY-MM-DD hoặc null (ngày kết thúc học kỳ nếu có, VD: 2027-04-30)",
+  "termStartDate": "YYYY-MM-DD hoặc null (ngày bắt đầu thời khóa biểu/kế hoạch nếu có)",
+  "termEndDate": "YYYY-MM-DD hoặc null (ngày kết thúc kỳ/kế hoạch nếu có)",
   "roadmap": {
     "title": "Tên lộ trình học",
     "description": "Mô tả mục tiêu tổng thể",
@@ -208,7 +208,7 @@ function detectTermDatesFromText(text: string): {
   let termStartDate: string | undefined;
   let termEndDate: string | undefined;
 
-  // Pattern 1: range like "04/01 - 30/04" or "04/01/2027 đến 30/04/2027"
+  // Pattern 1: range like "DD/MM - DD/MM" or "DD/MM/YYYY đến DD/MM/YYYY"
   const rangeMatch = text.match(
     /(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\s*(?:-|–|—|đến|tới|to)\s*(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)/i
   );
@@ -217,7 +217,7 @@ function detectTermDatesFromText(text: string): {
     termEndDate = normalizeDateString(rangeMatch[2]);
   }
 
-  // Pattern 2: explicit start date like "bắt đầu ngày 4/1" / "khai giảng 04/01" / "từ ngày 4/1"
+  // Pattern 2: explicit start date like "bắt đầu ngày DD/MM" / "khai giảng DD/MM" / "từ ngày DD/MM"
   if (!termStartDate) {
     const startMatch = text.match(
       /(?:bắt đầu|bat dau|khai giảng|khai giang|từ ngày|tu ngay|start(?:\s*date)?|from)\s*(?:ngày|ngay|vào|vao|:)?\s*(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{4}-\d{2}-\d{2})/i
@@ -520,7 +520,7 @@ export function parseRawTextOffline(
       id: createId('ls'),
       title: cleanText,
       estimatedMinutes: parseMinutesFromLine(line),
-      priority: /(quan trọng|ưu tiên|high|gấp|thi|pe)/i.test(line) ? 'high' : 'medium',
+      priority: /(quan trọng|ưu tiên|high|gấp|thi|deadline)/i.test(line) ? 'high' : 'medium',
       completed: false,
       resourceUrl: resources[0]?.url,
       resources,
@@ -622,7 +622,7 @@ export async function analyzeExternalInputWithAi(params: {
     const todayKey = getTodayKey();
     const promptText = `${intentGuide}
 ${customTitle ? `Tên mong muốn: ${customTitle}` : ''}
-Hôm nay là ngày ${todayKey}. Nếu ảnh/văn bản có ghi ngày bắt đầu kỳ học (VD: 04/01) hoặc ngày kết thúc kỳ, BẮT BUỘC trích xuất chính xác vào "termStartDate" và "termEndDate" định dạng YYYY-MM-DD (nếu chỉ có ngày/tháng mà đã qua trong năm nay thì tính sang năm kế tiếp).
+Hôm nay là ngày ${todayKey}. Nếu ảnh/văn bản có ghi ngày bắt đầu kỳ học hoặc ngày kết thúc kỳ/dự án, BẮT BUỘC trích xuất chính xác vào "termStartDate" và "termEndDate" định dạng YYYY-MM-DD (nếu chỉ có ngày/tháng mà đã qua trong năm nay thì tính sang năm kế tiếp).
 
 Trả về DUY NHẤT JSON hợp lệ (không bọc markdown) theo cấu trúc:
 {
