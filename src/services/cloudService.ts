@@ -4,6 +4,7 @@ import {
   AdminUserSummary,
   AppData,
   FocusStyle,
+  PlanTier,
   SystemAnnouncement,
   UserAccount,
   UserMode,
@@ -57,6 +58,8 @@ interface WorkspaceRow {
   role_title: string;
   avatar_color: string;
   role?: string;
+  plan_tier?: string;
+  plan_expires_at?: string | null;
   is_banned?: boolean;
   data: Partial<AppData>;
   created_at: string;
@@ -95,6 +98,8 @@ function mapCloudAccount(
     passwordHash: 'cloud_auth',
     avatarColor: normalizeAvatarColor(row?.avatar_color || meta?.avatar_color),
     role: resolvedRole,
+    planTier: row?.plan_tier === 'pro' || resolvedRole === 'admin' ? 'pro' : 'free',
+    planExpiresAt: row?.plan_expires_at ? String(row.plan_expires_at).slice(0, 10) : undefined,
     isBanned: Boolean(row?.is_banned),
     email: row?.email || (isSynthetic ? '' : authEmail),
     createdAt: row?.created_at ?? new Date().toISOString(),
@@ -443,6 +448,8 @@ export async function fetchAllCloudUsersForAdmin(): Promise<AdminUserSummary[]> 
       roleTitle: row.role_title || 'Thành viên PathFlow',
       avatarColor: normalizeAvatarColor(row.avatar_color),
       role: row.role === 'admin' ? 'admin' : 'user',
+      planTier: row.plan_tier === 'pro' || row.role === 'admin' ? 'pro' : 'free',
+      planExpiresAt: row.plan_expires_at ? String(row.plan_expires_at).slice(0, 10) : undefined,
       isBanned: Boolean(row.is_banned),
       email: row.email || ws.profile?.contact?.email || '',
       phone: row.phone || ws.profile?.contact?.phone || '',
@@ -460,12 +467,19 @@ export async function fetchAllCloudUsersForAdmin(): Promise<AdminUserSummary[]> 
 
 export async function adminUpdateCloudUser(
   userId: string,
-  patch: { role?: AccountRole; isBanned?: boolean }
+  patch: {
+    role?: AccountRole;
+    isBanned?: boolean;
+    planTier?: PlanTier;
+    planExpiresAt?: string | null;
+  }
 ): Promise<void> {
   if (!supabase) return;
   const updateBody: Record<string, unknown> = {};
   if (patch.role !== undefined) updateBody.role = patch.role;
   if (patch.isBanned !== undefined) updateBody.is_banned = patch.isBanned;
+  if (patch.planTier !== undefined) updateBody.plan_tier = patch.planTier;
+  if (patch.planExpiresAt !== undefined) updateBody.plan_expires_at = patch.planExpiresAt;
 
   const { error } = await supabase
     .from('user_workspaces')

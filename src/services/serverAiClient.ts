@@ -1,7 +1,7 @@
 import { getCloudAccessToken } from './supabaseClient';
 
 export interface ServerAiRequest {
-  action: 'coach' | 'generate-roadmap' | 'analyze-import';
+  action: 'coach' | 'generate-roadmap' | 'analyze-import' | 'generate-recall';
   model?: string;
   systemInstruction?: string;
   prompt: string;
@@ -41,7 +41,10 @@ export async function checkServerAiStatus(): Promise<{
 
 export async function callServerAi(
   payload: ServerAiRequest
-): Promise<{ ok: true; text: string } | { ok: false; error: string; unavailable?: boolean }> {
+): Promise<
+  | { ok: true; text: string }
+  | { ok: false; error: string; unavailable?: boolean; quotaExceeded?: boolean }
+> {
   try {
     const token = await getCloudAccessToken();
     const headers: Record<string, string> = {
@@ -62,12 +65,13 @@ export async function callServerAi(
       return { ok: false, error: 'Server AI chưa sẵn sàng ở môi trường cục bộ.', unavailable: true };
     }
 
-    const json = (await res.json()) as { text?: string; error?: string };
+    const json = (await res.json()) as { text?: string; error?: string; quotaExceeded?: boolean };
     if (!res.ok || !json.text) {
       return {
         ok: false,
         error: json.error || `HTTP ${res.status}`,
         unavailable: res.status === 404 || res.status === 503,
+        quotaExceeded: res.status === 429 || Boolean(json.quotaExceeded),
       };
     }
 

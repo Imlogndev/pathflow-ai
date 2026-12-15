@@ -3,7 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
 
 interface AiRequestBody {
-  action: 'coach' | 'generate-roadmap' | 'analyze-import';
+  action: 'coach' | 'generate-roadmap' | 'analyze-import' | 'generate-recall';
   model?: string;
   systemInstruction?: string;
   prompt: string;
@@ -11,29 +11,89 @@ interface AiRequestBody {
   imageMimeType?: string;
 }
 
+const FREE_DAILY_AI_LIMIT = 5;
+
 const ALLOWED_MODELS = new Set([
   'gemini-3.8-flash',
   'gemini-4-argon',
   'gemini-3.5-flash-lite',
 ]);
 
-async function verifySupabaseAuth(req: VercelRequest): Promise<boolean> {
+async function verifyAndCheckQuota(req: VercelRequest): Promise<{
+  authorized: boolean;
+  quotaExceeded?: boolean;
+  userId?: string;
+  isPro?: boolean;
+  recordUsage?: () => Promise<void>;
+}> {
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 
-  if (!url || !anonKey) return true;
+  if (!url || !anonKey) return { authorized: true, isPro: true };
 
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return false;
+    return { authorized: false };
   }
 
   const token = authHeader.slice(7).trim();
-  if (!token) return false;
+  if (!token) return { authorized: false };
 
-  const sb = createClient(url, anonKey);
+  const sb = createClient(url, anonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
   const { data, error } = await sb.auth.getUser(token);
-  return Boolean(!error && data.user);
+  if (error || !data.user) {
+    return { authorized: false };
+  }
+
+  const userId = data.user.id;
+  // Softly inspect plan_tier & daily usage if pro_plan_upgrade.sql has been applied
+  try {
+    const { data: row, error: rowErr } = await sb
+      .from('user_workspaces')
+      .select('role, plan_tier, plan_expires_at, ai_usage_date, ai_usage_count')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (rowErr || !row) {
+      return { authorized: true, userId, isPro: false };
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const isAdmin = row.role === 'admin';
+    const isPro =
+      isAdmin ||
+      (row.plan_tier === 'pro' &&
+        (!row.plan_expires_at || String(row.plan_expires_at).slice(0, 10) >= today));
+
+    const usedToday = row.ai_usage_date === today ? Number(row.ai_usage_count || 0) : 0;
+
+    if (!isPro && usedToday >= FREE_DAILY_AI_LIMIT) {
+      return { authorized: true, quotaExceeded: true, userId, isPro: false };
+    }
+
+    return {
+      authorized: true,
+      userId,
+      isPro,
+      recordUsage: async () => {
+        try {
+          await sb
+            .from('user_workspaces')
+            .update({
+              ai_usage_date: today,
+              ai_usage_count: usedToday + 1,
+            })
+            .eq('user_id', userId);
+        } catch {
+          // Ignore non-critical usage log error
+        }
+      },
+    };
+  } catch {
+    return { authorized: true, userId, isPro: false };
+  }
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -57,10 +117,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  const authorized = await verifySupabaseAuth(req);
-  if (!authorized) {
+  const authState = await verifyAndCheckQuota(req);
+  if (!authState.authorized) {
     return res.status(401).json({
       error: 'Vui lòng đăng nhập tài khoản để sử dụng Gemini AI Cloud.',
+    });
+  }
+  if (authState.quotaExceeded) {
+    return res.status(429).json({
+      error: `Bạn đã dùng hết ${FREE_DAILY_AI_LIMIT} lượt Gemini AI Cloud miễn phí hôm nay. Nâng cấp PathFlow Pro (chỉ từ 29k) hoặc gắn Gemini API Key cá nhân để dùng không giới hạn!`,
+      quotaExceeded: true,
     });
   }
 
@@ -132,6 +198,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const text = (interaction.output_text ?? '').trim();
       if (text) {
+        if (authState.recordUsage) {
+          await authState.recordUsage();
+        }
         return res.status(200).json({ text, model });
       }
       lastError = 'Gemini trả về nội dung trống.';

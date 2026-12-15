@@ -33,6 +33,7 @@ import {
   parseTimeToMinutes,
 } from '../utils/date';
 import { ACCENT_STYLES, FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
+import { SCHOOL_STANDARD_PRESETS } from '../utils/planLimits';
 
 interface ProfileViewProps {
   account: UserAccount;
@@ -428,6 +429,72 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               })}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* 0.5. University / Organization & Syllabus Standard (for tailored AI roadmaps & exam prep) */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-3.5">
+        <div className="flex items-center gap-2">
+          <GraduationCap className="w-4 h-4 text-violet-500" />
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Trường học / Tổ chức &amp; Chuẩn đánh giá (Tuỳ chọn)
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Giúp AI Cố vấn, tạo Lộ trình và bộ câu hỏi Active Recall bám sát chuẩn đào tạo, hình thức thi và tài liệu của nơi bạn đang học/làm việc.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Tên trường / Cơ sở đào tạo / Doanh nghiệp
+            </label>
+            <input
+              type="text"
+              value={profile.schoolName ?? ''}
+              onChange={(e) =>
+                onUpdateProfile({ ...profile, schoolName: e.target.value })
+              }
+              placeholder="VD: ĐH Bách Khoa, ĐH FPT, ĐH Kinh tế, Công ty..."
+              className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+              Chuẩn đánh giá &amp; hình thức thi / KPI
+            </label>
+            <input
+              type="text"
+              value={profile.syllabusStandard ?? ''}
+              onChange={(e) =>
+                onUpdateProfile({ ...profile, syllabusStandard: e.target.value })
+              }
+              placeholder="VD: Thi thực hành PE + Trắc nghiệm FE / Đồ án..."
+              className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-zinc-400">Chọn nhanh chuẩn:</span>
+          {SCHOOL_STANDARD_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() =>
+                onUpdateProfile({ ...profile, syllabusStandard: preset.value })
+              }
+              className={`px-2 py-1 rounded-md text-[11px] border transition-colors ${
+                profile.syllabusStandard === preset.value
+                  ? 'border-violet-500 bg-violet-50 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-medium'
+                  : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:border-violet-400'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
       </section>
 

@@ -21,16 +21,20 @@ import {
   Video,
   Link as LinkIcon,
   Upload,
+  Share2,
 } from 'lucide-react';
 import {
   AccentColor,
+  AppData,
   LessonItem,
   LessonResource,
   Milestone,
   Priority,
   Roadmap,
+  UserAccount,
 } from '../types';
 import { createId, formatDurationVi, formatShortDateVi } from '../utils/date';
+import { encodeRoadmapToShareUrl } from '../utils/roadmapShare';
 import { getRoadmapStats } from '../utils/storage';
 import { ACCENT_STYLES, PRIORITY_STYLES } from '../utils/styles';
 import { detectResourceType } from '../services/importService';
@@ -39,6 +43,8 @@ import { StudyNowModal } from './StudyNowModal';
 
 interface RoadmapViewProps {
   userId: string;
+  account: UserAccount;
+  appData: AppData;
   roadmaps: Roadmap[];
   selectedRoadmapId: string | null;
   onSelectRoadmap: (id: string) => void;
@@ -56,12 +62,17 @@ interface RoadmapViewProps {
     lesson: LessonItem
   ) => void;
   onGoToSmartImport: () => void;
+  onAiUsed: () => void;
+  onOpenUpgrade: () => void;
+  onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
 const ACCENT_KEYS: AccentColor[] = ['indigo', 'emerald', 'sky', 'violet', 'amber', 'rose'];
 
 export const RoadmapView: React.FC<RoadmapViewProps> = ({
   userId,
+  account,
+  appData,
   roadmaps,
   selectedRoadmapId,
   onSelectRoadmap,
@@ -71,6 +82,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onToggleLessonComplete,
   onScheduleLesson,
   onGoToSmartImport,
+  onAiUsed,
+  onOpenUpgrade,
+  onNotify,
 }) => {
   const activeRoadmap = useMemo(
     () => roadmaps.find((r) => r.id === selectedRoadmapId) ?? roadmaps[0] ?? null,
@@ -526,7 +540,36 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const { url, tooLarge } = encodeRoadmapToShareUrl(
+                      activeRoadmap,
+                      account.displayName
+                    );
+                    if (tooLarge) {
+                      onNotify(
+                        'Lộ trình khá dài — bạn có thể dùng nút Xuất JSON để chia sẻ trọn bộ.',
+                        'error'
+                      );
+                      return;
+                    }
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      onNotify(
+                        'Đã sao chép link chia sẻ lộ trình! Gửi cho bạn bè để họ nhân bản 1-click vào PathFlow.'
+                      );
+                    } catch {
+                      onNotify(`Link chia sẻ: ${url}`);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 transition-colors"
+                  title="Tạo đường dẫn công khai để bạn bè nhân bản lộ trình này về tài khoản PathFlow"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Chia sẻ link</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => openEditRoadmap(activeRoadmap)}
@@ -1270,12 +1313,16 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <StudyNowModal
             open={Boolean(studyTarget && targetRm && targetMs && targetLs)}
             userId={userId}
+            account={account}
+            appData={appData}
             roadmap={targetRm}
             milestoneId={targetMs?.id ?? null}
             lesson={targetLs}
             onClose={() => setStudyTarget(null)}
             onUpdateLesson={handleUpdateLessonFromStudy}
             onToggleComplete={onToggleLessonComplete}
+            onAiUsed={onAiUsed}
+            onOpenUpgrade={onOpenUpgrade}
           />
         );
       })()}

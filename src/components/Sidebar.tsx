@@ -14,13 +14,17 @@ import {
   FileUp,
   Cloud,
   ShieldCheck,
+  Crown,
+  Smartphone,
 } from 'lucide-react';
-import { NavTab, Roadmap, UserAccount } from '../types';
+import { AppData, NavTab, Roadmap, UserAccount } from '../types';
 import { ACCENT_STYLES } from '../utils/styles';
 import { getRoadmapStats } from '../utils/storage';
+import { getAiQuotaStatus } from '../utils/planLimits';
 
 interface SidebarProps {
   account: UserAccount;
+  appData: AppData;
   activeTab: NavTab;
   onChangeTab: (tab: NavTab) => void;
   roadmaps: Roadmap[];
@@ -31,6 +35,9 @@ interface SidebarProps {
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onLogout: () => void;
+  onOpenUpgrade: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   syncMode: 'cloud' | 'local';
@@ -53,6 +60,7 @@ const NAV_ITEMS: {
 
 export const Sidebar: React.FC<SidebarProps> = ({
   account,
+  appData,
   activeTab,
   onChangeTab,
   roadmaps,
@@ -63,6 +71,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onExportJson,
   onImportJson,
   onLogout,
+  onOpenUpgrade,
+  canInstallPwa,
+  onInstallPwa,
   mobileOpen,
   onCloseMobile,
   syncMode,
@@ -70,6 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const avatarStyle = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
+  const quota = getAiQuotaStatus(account, appData);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -257,6 +269,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer actions */}
       <div className="p-3 border-t border-zinc-200/70 dark:border-zinc-800/80 space-y-1.5">
+        {/* Free / Pro Plan & AI Quota Pill */}
+        <button
+          type="button"
+          onClick={onOpenUpgrade}
+          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition-colors ${
+            quota.isPro
+              ? 'border-amber-200/80 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 hover:bg-amber-100/70'
+              : 'border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100/70'
+          }`}
+        >
+          <span className="flex items-center gap-1.5 min-w-0">
+            <Crown className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+            <span className="truncate">
+              {quota.isPro ? 'PathFlow Pro' : 'Nâng cấp Pro'}
+            </span>
+          </span>
+          <span className="text-[10px] font-semibold shrink-0 opacity-90">
+            {quota.isPro
+              ? 'Không giới hạn'
+              : `${quota.remaining}/${quota.limit} AI`}
+          </span>
+        </button>
+
+        {canInstallPwa && onInstallPwa && (
+          <button
+            type="button"
+            onClick={onInstallPwa}
+            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/70 transition-colors"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span>Cài ứng dụng lên máy (PWA)</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onToggleTheme}

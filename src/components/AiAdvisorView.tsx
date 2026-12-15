@@ -36,6 +36,8 @@ interface AiAdvisorViewProps {
   onOpenTermPlanner: () => void;
   onUpdateStudyMethod: (method: StudyProtocolId) => void;
   onAddGeneratedRoadmap: (roadmap: Roadmap) => void;
+  onAiUsed: () => void;
+  onOpenUpgrade: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -116,6 +118,8 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
   onOpenTermPlanner,
   onUpdateStudyMethod,
   onAddGeneratedRoadmap,
+  onAiUsed,
+  onOpenUpgrade,
   onNotify,
 }) => {
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
@@ -169,6 +173,10 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
     try {
       const res = await askAiCoach(q, account, data, weekDates);
       onAppendMessages(q, res.text, res.engine);
+      if (res.engine === 'gemini') onAiUsed();
+      if (res.quotaExceeded) {
+        onOpenUpgrade();
+      }
       if (res.fallbackNotice) {
         onNotify(res.fallbackNotice, 'error');
       }
@@ -184,6 +192,7 @@ export const AiAdvisorView: React.FC<AiAdvisorViewProps> = ({
     try {
       const res = await generateRoadmapWithAi(goalTopic, goalCategory, account, data);
       onAddGeneratedRoadmap(res.roadmap);
+      if (res.engine === 'gemini') onAiUsed();
       setGoalTopic('');
       if (res.fallbackNotice) {
         onNotify(res.fallbackNotice, 'error');

@@ -50,6 +50,20 @@ export type NavTab =
 
 export type AccountRole = 'user' | 'admin';
 
+export type PlanTier = 'free' | 'pro';
+
+export interface ActiveRecallCard {
+  id: string;
+  question: string;
+  answer: string;
+  hint?: string;
+}
+
+export interface AiUsageTracker {
+  date: string; // YYYY-MM-DD
+  count: number;
+}
+
 export interface SocialLinks {
   facebook?: string;
   zalo?: string;
@@ -82,6 +96,8 @@ export interface AdminUserSummary {
   roleTitle: string;
   avatarColor: AccentColor;
   role: AccountRole;
+  planTier?: PlanTier;
+  planExpiresAt?: string;
   isBanned: boolean;
   email?: string;
   phone?: string;
@@ -110,6 +126,7 @@ export interface LessonItem {
   notes?: string;
   resourceUrl?: string;
   resources?: LessonResource[];
+  recallCards?: ActiveRecallCard[];
   estimatedMinutes: number;
   priority: Priority;
   completed: boolean;
@@ -197,6 +214,8 @@ export interface UserLifestyleProfile {
   commuteMinutes: number;
   studyHoursPerDayGoal: number;
   lifeNote: string;
+  schoolName?: string; // VD: Đại học Bách Khoa, ĐH FPT, ĐH Kinh tế...
+  syllabusStandard?: string; // VD: PE thực hành + FE trắc nghiệm, Đồ án, Tự luận...
   termConfig?: TermScheduleConfig;
   studyMethod?: StudyProtocolId;
   enableSpacedRepetition?: boolean;
@@ -227,6 +246,8 @@ export interface UserAccount {
   passwordHash: string;
   avatarColor: AccentColor;
   role?: AccountRole;
+  planTier?: PlanTier;
+  planExpiresAt?: string;
   isBanned?: boolean;
   email?: string;
   createdAt: string;
@@ -249,5 +270,6 @@ export interface AppData {
   timelineBlocks: TimelineBlock[];
   aiSettings: AiSettings;
   aiMessages: AiChatMessage[];
+  aiUsage?: AiUsageTracker;
   theme: 'light' | 'dark';
 }

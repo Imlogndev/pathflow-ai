@@ -45,6 +45,12 @@ import {
   insertHangoutAndReschedule,
 } from './utils/scheduler';
 import { addDays, createId, formatShortDateVi, getTodayKey, getWeekDates } from './utils/date';
+import { exportBlocksToIcs } from './utils/calendarExport';
+import { incrementLocalAiUsage } from './utils/planLimits';
+import {
+  clearSharedRoadmapFromUrl,
+  extractSharedRoadmapFromWindow,
+} from './utils/roadmapShare';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { OverviewView } from './components/OverviewView';
@@ -57,6 +63,13 @@ import { AdminView } from './components/AdminView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
 import { HangoutModal } from './components/HangoutModal';
 import { TermPlannerModal } from './components/TermPlannerModal';
+import { UpgradeModal } from './components/UpgradeModal';
+import { WeeklyWrappedModal } from './components/WeeklyWrappedModal';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 interface ToastMessage {
   id: number;
@@ -96,11 +109,29 @@ export function App() {
   const [blockDraft, setBlockDraft] = useState<BlockModalDraft | null>(null);
   const [hangoutModalOpen, setHangoutModalOpen] = useState(false);
   const [termPlannerOpen, setTermPlannerOpen] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
+  const [pendingSharedRoadmap, setPendingSharedRoadmap] = useState<{
+    roadmap: Roadmap;
+    sharedBy?: string;
+  } | null>(() => extractSharedRoadmapFromWindow());
+  const [pwaPromptEvent, setPwaPromptEvent] =
+    useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [announcement, setAnnouncement] = useState<SystemAnnouncement | null>(() =>
     isCloud ? null : loadLocalAnnouncement()
   );
   const [dismissedAnnAt, setDismissedAnnAt] = useState<string>('');
+
+  // Capture PWA install prompt when supported
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setPwaPromptEvent(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
 
   // Load global announcement
   useEffect(() => {
@@ -798,10 +829,59 @@ export function App() {
     }
   };
 
+  const handleInstallPwa = async () => {
+    if (!pwaPromptEvent) return;
+    await pwaPromptEvent.prompt();
+    const choice = await pwaPromptEvent.userChoice;
+    if (choice.outcome === 'accepted') {
+      showToast('Đã cài đặt ứng dụng PathFlow AI lên thiết bị của bạn!');
+      setPwaPromptEvent(null);
+    }
+  };
+
+  const handleAiUsed = () => {
+    setData((prev) => (prev ? incrementLocalAiUsage(prev) : prev));
+  };
+
+  const handleExportCalendarIcs = () => {
+    const todayKey = getTodayKey();
+    const upcomingOrWeek = data.timelineBlocks.filter((b) => b.date >= todayKey);
+    const toExport =
+      upcomingOrWeek.length > 0
+        ? upcomingOrWeek
+        : data.timelineBlocks.filter((b) =>
+            new Set(getWeekDates(selectedDate)).has(b.date)
+          );
+    if (toExport.length === 0) {
+      showToast('Chưa có khung giờ nào trên Timeline để xuất lịch .ics.', 'error');
+      return;
+    }
+    const count = exportBlocksToIcs(
+      toExport,
+      `PathFlow · ${activeAccount.displayName}`,
+      `pathflow-${activeAccount.username}-${todayKey}.ics`
+    );
+    showToast(
+      `Đã xuất ${count} khung giờ sang file .ics (kèm nhắc trước 15 phút). Mở file để nhập vào Google / Apple Calendar!`
+    );
+  };
+
+  const handleCloneSharedRoadmap = () => {
+    if (!pendingSharedRoadmap) return;
+    handleCreateRoadmap(pendingSharedRoadmap.roadmap);
+    setActiveTab('roadmaps');
+    setPendingSharedRoadmap(null);
+    clearSharedRoadmapFromUrl();
+    showToast(
+      `Đã nhân bản lộ trình "${pendingSharedRoadmap.roadmap.title}" vào tài khoản của bạn!`
+    );
+  };
+
   return (
     <div className="min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <Sidebar
         account={activeAccount}
+        appData={data}
         activeTab={activeTab}
         onChangeTab={setActiveTab}
         roadmaps={data.roadmaps}
@@ -812,6 +892,9 @@ export function App() {
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onLogout={handleLogout}
+        onOpenUpgrade={() => setUpgradeModalOpen(true)}
+        canInstallPwa={Boolean(pwaPromptEvent)}
+        onInstallPwa={handleInstallPwa}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         syncMode={isCloud ? 'cloud' : 'local'}
@@ -892,6 +975,50 @@ export function App() {
             </div>
           )}
 
+        {/* Shared Public Roadmap One-Click Clone Banner */}
+        {pendingSharedRoadmap && (
+          <div className="px-4 sm:px-6 py-3 bg-indigo-600 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-indigo-500">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 shrink-0 text-amber-300" />
+              <span className="truncate">
+                {pendingSharedRoadmap.sharedBy ? (
+                  <>
+                    <strong>{pendingSharedRoadmap.sharedBy}</strong> chia sẻ cho bạn lộ trình:{' '}
+                  </>
+                ) : (
+                  'Bạn đang mở lộ trình được chia sẻ: '
+                )}
+                <strong>{pendingSharedRoadmap.roadmap.title}</strong> (
+                {pendingSharedRoadmap.roadmap.milestones.reduce(
+                  (s, m) => s + m.lessons.length,
+                  0
+                )}{' '}
+                bài học)
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleCloneSharedRoadmap}
+                className="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 hover:bg-indigo-50 transition-colors"
+              >
+                Nhân bản vào tài khoản tôi
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingSharedRoadmap(null);
+                  clearSharedRoadmapFromUrl();
+                }}
+                className="p-1 rounded hover:bg-white/15"
+                aria-label="Đóng"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Main workspace content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           {activeTab === 'overview' && (
@@ -915,6 +1042,8 @@ export function App() {
           {activeTab === 'roadmaps' && (
             <RoadmapView
               userId={activeAccount.id}
+              account={activeAccount}
+              appData={data}
               roadmaps={data.roadmaps}
               selectedRoadmapId={selectedRoadmapId}
               onSelectRoadmap={setSelectedRoadmapId}
@@ -926,6 +1055,9 @@ export function App() {
                 handleScheduleLesson(rm, msId, ls, selectedDate)
               }
               onGoToSmartImport={() => setActiveTab('import')}
+              onAiUsed={handleAiUsed}
+              onOpenUpgrade={() => setUpgradeModalOpen(true)}
+              onNotify={showToast}
             />
           )}
 
@@ -964,6 +1096,8 @@ export function App() {
               onScheduleLessonToDate={handleScheduleLesson}
               onAutoGenerateWeek={handleAutoGenerateWeek}
               onOpenTermPlanner={() => setTermPlannerOpen(true)}
+              onExportCalendarIcs={handleExportCalendarIcs}
+              onOpenWeeklyWrapped={() => setWrappedModalOpen(true)}
               hasMonthlyEvents={data.profile.monthlyEvents.some((m) => m.enabled)}
               onOpenHangoutModal={() => setHangoutModalOpen(true)}
             />
@@ -987,6 +1121,8 @@ export function App() {
                 handleCreateRoadmap(rm);
                 setActiveTab('roadmaps');
               }}
+              onAiUsed={handleAiUsed}
+              onOpenUpgrade={() => setUpgradeModalOpen(true)}
               onNotify={showToast}
             />
           )}
@@ -1039,6 +1175,25 @@ export function App() {
         profile={data.profile}
         onClose={() => setTermPlannerOpen(false)}
         onConfirm={handleConfirmTermPlan}
+      />
+
+      {/* PathFlow Pro Upgrade & VietQR Modal */}
+      <UpgradeModal
+        open={upgradeModalOpen}
+        onClose={() => setUpgradeModalOpen(false)}
+        account={activeAccount}
+        onNotify={showToast}
+      />
+
+      {/* Weekly Wrapped Shareable Story Card Modal */}
+      <WeeklyWrappedModal
+        open={wrappedModalOpen}
+        onClose={() => setWrappedModalOpen(false)}
+        account={activeAccount}
+        profile={data.profile}
+        blocks={data.timelineBlocks}
+        selectedDate={selectedDate}
+        onNotify={showToast}
       />
 
       {/* Toast Notification */}

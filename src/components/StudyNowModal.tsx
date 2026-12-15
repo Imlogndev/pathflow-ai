@@ -15,14 +15,20 @@ import {
   BookOpen,
   Loader2,
   Brain,
+  Sparkles,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
+  AppData,
   LessonItem,
   LessonResource,
   LessonResourceType,
   Roadmap,
+  UserAccount,
 } from '../types';
 import { ACTIVE_RECALL_CHECKLIST } from '../data/scienceMethods';
+import { generateActiveRecallCardsWithAi } from '../services/aiService';
 import { createId, formatDurationVi } from '../utils/date';
 import {
   detectResourceType,
@@ -35,6 +41,8 @@ import { Modal } from './Modal';
 interface StudyNowModalProps {
   open: boolean;
   userId: string;
+  account?: UserAccount;
+  appData?: AppData;
   roadmap: Roadmap | null;
   milestoneId: string | null;
   lesson: LessonItem | null;
@@ -49,6 +57,8 @@ interface StudyNowModalProps {
     milestoneId: string,
     lessonId: string
   ) => void;
+  onAiUsed?: () => void;
+  onOpenUpgrade?: () => void;
 }
 
 function getAllResources(lesson: LessonItem): LessonResource[] {
@@ -67,12 +77,16 @@ function getAllResources(lesson: LessonItem): LessonResource[] {
 export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   open,
   userId,
+  account,
+  appData,
   roadmap,
   milestoneId,
   lesson,
   onClose,
   onUpdateLesson,
   onToggleComplete,
+  onAiUsed,
+  onOpenUpgrade,
 }) => {
   // Study timer state
   const [durationMins, setDurationMins] = useState(25);
@@ -82,9 +96,12 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   // Selected resource for inline preview (YouTube / note / file)
   const [activeResourceId, setActiveResourceId] = useState<string | null>(null);
 
-  // Notes editing & Active Recall science checklist
+  // Notes editing & Active Recall science checklist + AI Flashcards
   const [notesDraft, setNotesDraft] = useState('');
   const [recallChecked, setRecallChecked] = useState<Record<string, boolean>>({});
+  const [generatingCards, setGeneratingCards] = useState(false);
+  const [cardNotice, setCardNotice] = useState('');
+  const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
 
   // Quick add resource form
   const [addingRes, setAddingRes] = useState(false);
@@ -104,6 +121,8 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
     setRunning(false);
     setNotesDraft(lesson.notes ?? '');
     setRecallChecked({});
+    setRevealedCardIds({});
+    setCardNotice('');
     const all = getAllResources(lesson);
     setActiveResourceId(all[0]?.id ?? null);
     setAddingRes(false);
@@ -143,6 +162,30 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   const handleSaveNotes = () => {
     if (notesDraft.trim() !== (lesson.notes ?? '')) {
       commitLessonUpdate({ notes: notesDraft.trim() || undefined });
+    }
+  };
+
+  const handleGenerateRecallCards = async () => {
+    if (!account || !appData || generatingCards) return;
+    handleSaveNotes();
+    setGeneratingCards(true);
+    setCardNotice('');
+    try {
+      const res = await generateActiveRecallCardsWithAi({
+        lesson: { ...lesson, notes: notesDraft.trim() || lesson.notes },
+        roadmap,
+        account,
+        data: appData,
+      });
+      commitLessonUpdate({ recallCards: res.cards });
+      setRevealedCardIds({});
+      if (res.engine === 'gemini' && onAiUsed) onAiUsed();
+      if (res.fallbackNotice) setCardNotice(res.fallbackNotice);
+      if (res.quotaExceeded && onOpenUpgrade) {
+        setCardNotice(res.fallbackNotice || 'Hết lượt AI miễn phí hôm nay.');
+      }
+    } finally {
+      setGeneratingCards(false);
     }
   };
 
@@ -666,6 +709,103 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
                   </label>
                 ))}
               </div>
+
+              {/* AI Flashcards / Self-Test Active Recall Generator */}
+              {account && appData && (
+                <div className="pt-2.5 mt-2 border-t border-violet-200/70 dark:border-violet-500/25 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-violet-800 dark:text-violet-300">
+                      Bộ thẻ tự kiểm tra Active Recall ({lesson.recallCards?.length ?? 0} câu)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={generatingCards}
+                      onClick={handleGenerateRecallCards}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60 transition-colors"
+                    >
+                      {generatingCards ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                      <span>
+                        {lesson.recallCards?.length
+                          ? 'AI Tạo lại 5 câu hỏi'
+                          : 'AI Tạo 5 Flashcard từ bài này'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {cardNotice && (
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 rounded-lg border border-amber-200/70 dark:border-amber-500/30">
+                      <span>{cardNotice}</span>
+                      {onOpenUpgrade && (
+                        <button
+                          type="button"
+                          onClick={onOpenUpgrade}
+                          className="shrink-0 font-semibold underline"
+                        >
+                          Xem Pro
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {lesson.recallCards && lesson.recallCards.length > 0 && (
+                    <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                      {lesson.recallCards.map((card, idx) => {
+                        const revealed = Boolean(revealedCardIds[card.id]);
+                        return (
+                          <div
+                            key={card.id}
+                            className="p-2.5 rounded-lg bg-white/90 dark:bg-zinc-900/90 border border-violet-200/70 dark:border-zinc-700 space-y-1.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100 leading-snug">
+                                <span className="text-violet-600 dark:text-violet-400 font-semibold mr-1">
+                                  Q{idx + 1}:
+                                </span>
+                                {card.question}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRevealedCardIds((prev) => ({
+                                    ...prev,
+                                    [card.id]: !prev[card.id],
+                                  }))
+                                }
+                                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100"
+                              >
+                                {revealed ? (
+                                  <>
+                                    <EyeOff className="w-3 h-3" /> Ẩn
+                                  </>
+                                ) : (
+                                  <>
+                                    <Eye className="w-3 h-3" /> Xem đáp án
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                            {revealed ? (
+                              <p className="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-1.5 rounded-md leading-relaxed">
+                                <strong>Trả lời:</strong> {card.answer}
+                              </p>
+                            ) : (
+                              card.hint && (
+                                <p className="text-[10px] text-zinc-400 italic">
+                                  Gợi ý: {card.hint}
+                                </p>
+                              )
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

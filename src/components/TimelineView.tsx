@@ -16,6 +16,8 @@ import {
   CalendarRange,
   Brain,
   ArrowRight,
+  CalendarCheck,
+  Share2,
 } from 'lucide-react';
 import {
   BlockCategory,
@@ -120,6 +122,8 @@ interface TimelineViewProps {
   ) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
   onOpenTermPlanner: () => void;
+  onExportCalendarIcs: () => void;
+  onOpenWeeklyWrapped: () => void;
   hasMonthlyEvents: boolean;
   onOpenHangoutModal: () => void;
 }
@@ -139,6 +143,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onScheduleLessonToDate,
   onAutoGenerateWeek,
   onOpenTermPlanner,
+  onExportCalendarIcs,
+  onOpenWeeklyWrapped,
   hasMonthlyEvents,
   onOpenHangoutModal,
 }) => {
@@ -379,6 +385,26 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           >
             <Heart className="w-3.5 h-3.5" />
             <span>Có kèo đi chơi</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportCalendarIcs}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+            title="Xuất file .ics để đổ lịch trực tiếp sang Google Calendar / Apple Calendar kèm nhắc trước 15 phút"
+          >
+            <CalendarCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="hidden sm:inline">Đồng bộ Lịch (.ics)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenWeeklyWrapped}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+            title="Tạo thẻ ảnh Weekly Wrapped tổng kết tuần để lưu hoặc đăng Story"
+          >
+            <Share2 className="w-3.5 h-3.5 text-indigo-500" />
+            <span className="hidden sm:inline">Wrapped</span>
           </button>
 
           {hasMonthlyEvents && (

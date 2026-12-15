@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
-import { AppData, Roadmap, UserAccount } from '../types';
+import { ActiveRecallCard, AppData, LessonItem, Roadmap, UserAccount } from '../types';
 import { callServerAi, checkServerAiStatus } from './serverAiClient';
+import { getAiQuotaStatus } from '../utils/planLimits';
 import {
   addDays,
   createId,
@@ -101,7 +102,13 @@ function buildContextSummary(
 - Phương pháp học khoa học đang bật: ${protocol.name} (${protocol.citation}) · Spaced Repetition +24h: ${
     profile.enableSpacedRepetition !== false ? 'Đang bật' : 'Tắt'
   }
-- Giai đoạn học kỳ / kế hoạch: ${termSummary}
+- Giai đoạn học kỳ / kế hoạch: ${termSummary}${
+    profile.schoolName || profile.syllabusStandard
+      ? `\n- Trường / Tổ chức & Chuẩn đánh giá: ${profile.schoolName || 'Chưa ghi'} · ${
+          profile.syllabusStandard || 'Chuẩn học thuật tổng quát'
+        }`
+      : ''
+  }
 - Giờ làm việc / Mục tiêu công việc: ${workHoursText}
 - Giờ dậy / Giờ ngủ: ${formatMinutesToTime(profile.wakeTimeMinute)} / ${formatMinutesToTime(
     profile.sleepTimeMinute
@@ -301,18 +308,33 @@ export async function askAiCoach(
   account: UserAccount,
   data: AppData,
   weekDates: string[]
-): Promise<{ text: string; engine: 'gemini' | 'offline'; fallbackNotice?: string }> {
+): Promise<{
+  text: string;
+  engine: 'gemini' | 'offline';
+  fallbackNotice?: string;
+  quotaExceeded?: boolean;
+}> {
   const systemInstruction = `Bạn là chuyên gia Khoa học Học tập (Learning Scientist), tâm lý học hành vi và lập trình viên Gen Z có nhiều năm kinh nghiệm quản lý thời gian thực tế của ứng dụng PathFlow AI.
-Hãy trả lời bằng tiếng Việt rõ ràng, thực tế, dễ áp dụng ngay, chống "toxic productivity". Khi tư vấn luôn trích dẫn ngắn gọn cơ chế khoa học liên quan và bám sát ngày hôm nay + giai đoạn học kỳ của người dùng (trước khai giảng vs chính khóa vs ôn thi).
+Hãy trả lời bằng tiếng Việt rõ ràng, thực tế, dễ áp dụng ngay, chống "toxic productivity". Khi tư vấn luôn trích dẫn ngắn gọn cơ chế khoa học liên quan và bám sát ngày hôm nay + giai đoạn học kỳ của người dùng (trước khai giảng vs chính khóa vs ôn thi). Nếu người dùng có khai báo trường học/chuẩn đánh giá, hãy điều chỉnh lời khuyên ôn thi & tài liệu cho khớp chuẩn trường đó.
 
 ${buildScienceSystemPrompt()}`;
   const context = buildContextSummary(account, data, weekDates);
   const prompt = `${context}\n\nCÂU HỎI CỦA NGƯỜI DÙNG:\n${question}`;
   const model = data.aiSettings.model || 'gemini-3.8-flash';
+  const quota = getAiQuotaStatus(account, data);
 
   // 1. Prefer server-side Vercel /api/ai proxy (keeps GEMINI_API_KEY secret for all users)
   const serverStatus = await checkServerAiStatus();
   if (serverStatus.configured) {
+    if (!quota.canUseServerAi) {
+      return {
+        text: generateOfflineAdvice(question, account, data, weekDates),
+        engine: 'offline',
+        quotaExceeded: true,
+        fallbackNotice:
+          'Bạn đã dùng hết 5 lượt Gemini AI miễn phí hôm nay. Nâng cấp PathFlow Pro hoặc gắn API Key cá nhân để dùng không giới hạn!',
+      };
+    }
     const serverRes = await callServerAi({
       action: 'coach',
       model,
@@ -321,6 +343,14 @@ ${buildScienceSystemPrompt()}`;
     });
     if (serverRes.ok) {
       return { text: serverRes.text, engine: 'gemini' };
+    }
+    if (serverRes.quotaExceeded) {
+      return {
+        text: generateOfflineAdvice(question, account, data, weekDates),
+        engine: 'offline',
+        quotaExceeded: true,
+        fallbackNotice: serverRes.error,
+      };
     }
     if (!serverRes.unavailable) {
       return {
@@ -463,7 +493,13 @@ export async function generateRoadmapWithAi(
 
   const systemInstruction =
     'Bạn là chuyên gia Khoa học Học tập thiết kế lộ trình theo chuẩn Active Recall (Roediger & Karpicke, 2006), Spaced Repetition (Cepeda et al., 2006) và Interleaving (Rohrer & Taylor, 2007). CHỈ trả về JSON hợp lệ (không bọc markdown ```json), cấu trúc: {"title": string, "description": string, "milestones": [{"title": string, "description": string, "lessons": [{"title": string, "notes": string, "estimatedMinutes": number, "priority": "high"|"medium"|"low"}]}]}. Tạo 3 giai đoạn (Chạy đà nền tảng -> Thực hành xen kẽ -> Tổng ôn Practice Testing), mỗi giai đoạn 3 bài học 60–90 phút, trong trường "notes" luôn kèm 1 gợi ý Active Recall/tự kiểm tra cụ thể bằng tiếng Việt.';
-  const prompt = `Tạo lộ trình học cho mục tiêu: "${goalTopic}" (Chủ đề: ${category}). Người học có phong cách: ${FOCUS_STYLE_META[data.profile.focusStyle].label}, quỹ tự học khoảng ${data.profile.studyHoursPerDayGoal} giờ/ngày.`;
+  const schoolContext =
+    data.profile.schoolName || data.profile.syllabusStandard
+      ? ` Chuẩn đào tạo/đánh giá của người học: ${data.profile.schoolName || ''} — ${
+          data.profile.syllabusStandard || ''
+        }. Hãy bám sát chuẩn thi cử & cấu trúc môn của môi trường này.`
+      : '';
+  const prompt = `Tạo lộ trình học cho mục tiêu: "${goalTopic}" (Chủ đề: ${category}). Người học có phong cách: ${FOCUS_STYLE_META[data.profile.focusStyle].label}, quỹ tự học khoảng ${data.profile.studyHoursPerDayGoal} giờ/ngày.${schoolContext}`;
   const model = data.aiSettings.model || 'gemini-3.8-flash';
 
   let rawText = '';
@@ -553,6 +589,146 @@ export async function generateRoadmapWithAi(
       roadmap: buildFallbackRoadmap(),
       engine: 'offline',
       fallbackNotice: `Gemini API chưa trả về kết quả (${errMsg}). Đã tạo lộ trình bằng bộ AI nội bộ.`,
+    };
+  }
+}
+
+export async function generateActiveRecallCardsWithAi(params: {
+  lesson: LessonItem;
+  roadmap: Roadmap;
+  account: UserAccount;
+  data: AppData;
+}): Promise<{
+  cards: ActiveRecallCard[];
+  engine: 'gemini' | 'offline';
+  fallbackNotice?: string;
+  quotaExceeded?: boolean;
+}> {
+  const { lesson, roadmap, account, data } = params;
+  const attachedText = (lesson.resources ?? [])
+    .map((r) => r.content?.trim())
+    .filter(Boolean)
+    .join('\n---\n')
+    .slice(0, 6000);
+
+  const buildOfflineCards = (): ActiveRecallCard[] => [
+    {
+      id: createId('arc'),
+      question: `3 khái niệm cốt lõi nhất của bài "${lesson.title}" là gì? Hãy tự giải thích không nhìn tài liệu.`,
+      answer:
+        lesson.notes?.trim() ||
+        `Tóm tắt định nghĩa, cơ chế hoạt động và 1 ví dụ thực tế gắn với lộ trình "${roadmap.title}".`,
+      hint: 'Kỹ thuật Blurting (Roediger & Karpicke, 2006)',
+    },
+    {
+      id: createId('arc'),
+      question: `Nếu phải giải thích "${lesson.title}" cho người mới trong 60 giây (Feynman), bạn sẽ dùng ví dụ đời thường nào?`,
+      answer:
+        'Dùng ngôn ngữ đơn giản nhất tránh thuật ngữ rườm rà; chỗ nào giải thích bị vấp chính là lỗ hổng cần đọc lại.',
+      hint: 'Kỹ thuật Feynman',
+    },
+    {
+      id: createId('arc'),
+      question: `Lỗi sai phổ biến nhất khi áp dụng hoặc làm bài thi về "${lesson.title}" là gì và cách phòng tránh?`,
+      answer:
+        'Liệt kê 2–3 bẫy thường gặp (điều kiện biên, nhầm khái niệm gần giống, sai cấu trúc) và tự kiểm tra lại sau +24h.',
+      hint: 'Error Analysis + Spaced Repetition',
+    },
+  ];
+
+  const schoolCtx =
+    data.profile.schoolName || data.profile.syllabusStandard
+      ? `Chuẩn trường/đánh giá: ${data.profile.schoolName || ''} (${
+          data.profile.syllabusStandard || ''
+        }).`
+      : '';
+
+  const systemInstruction =
+    'Bạn là chuyên gia thiết kế câu hỏi Gợi nhớ chủ động (Active Recall / Testing Effect — Roediger & Karpicke, 2006). CHỈ trả về JSON hợp lệ (không bọc markdown ```json): {"cards": [{"question": string, "answer": string, "hint": string}]}. Tạo đúng 5 thẻ câu hỏi tự kiểm tra ngắn gọn, sắc bén, chống học vẹt bằng tiếng Việt.';
+
+  const prompt = `Tạo 5 Flashcard Active Recall cho bài học "${lesson.title}" thuộc lộ trình "${roadmap.title}".
+${schoolCtx}
+Ghi chú bài học: ${lesson.notes || '(Chưa có ghi chú)'}
+Nội dung slide/tài liệu đính kèm:
+${attachedText || '(Dựa vào kiến thức chuẩn của chủ đề này)'}`;
+
+  const model = data.aiSettings.model || 'gemini-3.8-flash';
+  const apiKey = data.aiSettings.geminiApiKey.trim();
+  const quota = getAiQuotaStatus(account, data);
+  const serverStatus = await checkServerAiStatus();
+  let rawText = '';
+
+  if (serverStatus.configured) {
+    if (!quota.canUseServerAi) {
+      return {
+        cards: buildOfflineCards(),
+        engine: 'offline',
+        quotaExceeded: true,
+        fallbackNotice:
+          'Đã hết 5 lượt AI miễn phí hôm nay — đã tạo 3 câu hỏi Active Recall mẫu nội bộ. Nâng cấp Pro để tạo không giới hạn!',
+      };
+    }
+    const serverRes = await callServerAi({
+      action: 'generate-recall',
+      model,
+      systemInstruction,
+      prompt,
+    });
+    if (serverRes.ok) {
+      rawText = serverRes.text;
+    } else if (serverRes.quotaExceeded) {
+      return {
+        cards: buildOfflineCards(),
+        engine: 'offline',
+        quotaExceeded: true,
+        fallbackNotice: serverRes.error,
+      };
+    }
+  }
+
+  if (!rawText && !apiKey) {
+    return { cards: buildOfflineCards(), engine: 'offline' };
+  }
+
+  try {
+    if (!rawText) {
+      const client = new GoogleGenAI({ apiKey });
+      const interaction = await client.interactions.create({
+        model,
+        system_instruction: systemInstruction,
+        input: prompt,
+        store: false,
+      });
+      rawText = (interaction.output_text ?? '').trim();
+    }
+
+    const cleaned = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const parsed = JSON.parse(cleaned) as {
+      cards?: { question?: string; answer?: string; hint?: string }[];
+    };
+
+    const cards: ActiveRecallCard[] = (parsed.cards ?? [])
+      .filter((c) => c && c.question && c.answer)
+      .slice(0, 8)
+      .map((c) => ({
+        id: createId('arc'),
+        question: c.question!.trim(),
+        answer: c.answer!.trim(),
+        hint: c.hint?.trim() || undefined,
+      }));
+
+    if (cards.length === 0) throw new Error('Không trích xuất được flashcard');
+    return { cards, engine: 'gemini' };
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : 'Lỗi tạo Flashcard AI';
+    return {
+      cards: buildOfflineCards(),
+      engine: 'offline',
+      fallbackNotice: `Không gọi được Gemini (${errMsg}). Đã dùng bộ câu hỏi Active Recall mẫu.`,
     };
   }
 }

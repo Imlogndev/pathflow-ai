@@ -15,13 +15,16 @@ import {
   Phone,
   Loader2,
   AlertTriangle,
+  Sparkles,
 } from 'lucide-react';
 import {
   AccountRole,
   AdminUserSummary,
+  PlanTier,
   SystemAnnouncement,
   UserAccount,
 } from '../types';
+import { addDays, getTodayKey } from '../utils/date';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import {
   adminDeleteCloudUserWorkspace,
@@ -152,6 +155,43 @@ export const AdminView: React.FC<AdminViewProps> = ({
       );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Lỗi cập nhật quyền.', 'error');
+    }
+  };
+
+  const handleTogglePlan = async (target: AdminUserSummary) => {
+    const nextPlan: PlanTier = target.planTier === 'pro' ? 'free' : 'pro';
+    const nextExpiry = nextPlan === 'pro' ? addDays(getTodayKey(), 120) : null;
+    try {
+      if (isCloud) {
+        await adminUpdateCloudUser(target.userId, {
+          planTier: nextPlan,
+          planExpiresAt: nextExpiry,
+        });
+      } else {
+        adminUpdateLocalUser(target.userId, {
+          planTier: nextPlan,
+          planExpiresAt: nextExpiry,
+        });
+      }
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.userId === target.userId
+            ? { ...u, planTier: nextPlan, planExpiresAt: nextExpiry ?? undefined }
+            : u
+        )
+      );
+      onNotify(
+        nextPlan === 'pro'
+          ? `Đã kích hoạt gói PathFlow Pro (4 tháng, đến ${nextExpiry}) cho ${target.displayName}!`
+          : `Đã chuyển ${target.displayName} về gói Free.`
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? `${err.message} (Hãy chạy supabase/pro_plan_upgrade.sql trong SQL Editor nếu chưa chạy)`
+          : 'Lỗi cập nhật gói Pro.',
+        'error'
+      );
     }
   };
 
@@ -464,6 +504,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             Admin
                           </span>
                         )}
+                        {u.planTier === 'pro' && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                            PRO{u.planExpiresAt ? ` · ${u.planExpiresAt}` : ''}
+                          </span>
+                        )}
                         {u.isBanned && (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300">
                             Đã khoá
@@ -503,6 +548,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   {/* Admin controls */}
                   {!isSelf && (
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePlan(u)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border ${
+                          u.planTier === 'pro'
+                            ? 'border-amber-300 bg-amber-50/70 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
+                            : 'border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15'
+                        }`}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>{u.planTier === 'pro' ? 'Hạ Free' : 'Kích hoạt Pro'}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleToggleRole(u)}

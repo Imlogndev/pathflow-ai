@@ -4,6 +4,7 @@ import {
   AdminUserSummary,
   AppData,
   FocusStyle,
+  PlanTier,
   SystemAnnouncement,
   UserAccount,
   UserMode,
@@ -257,6 +258,11 @@ export function fetchLocalUsersForAdmin(): AdminUserSummary[] {
       roleTitle: acc.roleTitle,
       avatarColor: acc.avatarColor,
       role: acc.role === 'admin' || acc.username === 'admin' ? 'admin' : 'user',
+      planTier:
+        acc.planTier === 'pro' || acc.role === 'admin' || acc.username === 'admin'
+          ? 'pro'
+          : 'free',
+      planExpiresAt: acc.planExpiresAt,
       isBanned: Boolean(acc.isBanned),
       email: ws.profile.contact?.email || acc.email || '',
       phone: ws.profile.contact?.phone || '',
@@ -272,7 +278,12 @@ export function fetchLocalUsersForAdmin(): AdminUserSummary[] {
 
 export function adminUpdateLocalUser(
   userId: string,
-  patch: { role?: AccountRole; isBanned?: boolean }
+  patch: {
+    role?: AccountRole;
+    isBanned?: boolean;
+    planTier?: PlanTier;
+    planExpiresAt?: string | null;
+  }
 ): void {
   const accounts = ensureDefaultAccounts().map((a) =>
     a.id === userId
@@ -280,6 +291,11 @@ export function adminUpdateLocalUser(
           ...a,
           role: patch.role ?? a.role,
           isBanned: patch.isBanned ?? a.isBanned,
+          planTier: patch.planTier ?? a.planTier,
+          planExpiresAt:
+            patch.planExpiresAt === null
+              ? undefined
+              : patch.planExpiresAt ?? a.planExpiresAt,
         }
       : a
   );
