@@ -13,18 +13,30 @@ import {
   Trash2,
   Sparkles,
   Heart,
+  CalendarRange,
+  Brain,
+  ArrowRight,
 } from 'lucide-react';
-import { BlockCategory, LessonItem, Roadmap, TimelineBlock } from '../types';
+import {
+  BlockCategory,
+  LessonItem,
+  Roadmap,
+  TimelineBlock,
+  UserLifestyleProfile,
+} from '../types';
 import {
   addDays,
   formatDurationVi,
   formatFullDateVi,
   formatMinutesToTime,
+  formatShortDateVi,
   formatWeekdayShort,
   getTodayKey,
   getWeekDates,
   parseDateKey,
 } from '../utils/date';
+import { getTermPhaseForDate } from '../utils/scheduler';
+import { getStudyProtocolMeta } from '../data/scienceMethods';
 import { ACCENT_STYLES, CATEGORY_STYLES } from '../utils/styles';
 
 const START_HOUR = 5; // 05:00
@@ -91,6 +103,7 @@ function computeOverlapLayout(blocks: TimelineBlock[]): PositionedBlock[] {
 interface TimelineViewProps {
   selectedDate: string;
   onChangeDate: (date: string) => void;
+  profile: UserLifestyleProfile;
   blocks: TimelineBlock[];
   roadmaps: Roadmap[];
   onCreateBlockAt: (date: string, startMinute: number) => void;
@@ -106,6 +119,7 @@ interface TimelineViewProps {
     date: string
   ) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
+  onOpenTermPlanner: () => void;
   hasMonthlyEvents: boolean;
   onOpenHangoutModal: () => void;
 }
@@ -113,6 +127,7 @@ interface TimelineViewProps {
 export const TimelineView: React.FC<TimelineViewProps> = ({
   selectedDate,
   onChangeDate,
+  profile,
   blocks,
   roadmaps,
   onCreateBlockAt,
@@ -123,11 +138,20 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onDeleteBlock,
   onScheduleLessonToDate,
   onAutoGenerateWeek,
+  onOpenTermPlanner,
   hasMonthlyEvents,
   onOpenHangoutModal,
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
+  const phaseInfo = useMemo(
+    () => getTermPhaseForDate(selectedDate, profile),
+    [selectedDate, profile]
+  );
+  const protocolMeta = useMemo(
+    () => getStudyProtocolMeta(profile.studyMethod),
+    [profile.studyMethod]
+  );
   const [categoryFilter, setCategoryFilter] = useState<BlockCategory | 'all'>('all');
   const [nowMinutes, setNowMinutes] = useState(() => {
     const now = new Date();
@@ -288,6 +312,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5">
             <button
               type="button"
+              onClick={() => onChangeDate(addDays(selectedDate, -7))}
+              className="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              title="Lùi 1 tuần"
+            >
+              -1T
+            </button>
+            <button
+              type="button"
               onClick={() => onChangeDate(addDays(selectedDate, -1))}
               className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               aria-label="Ngày trước"
@@ -309,7 +341,25 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             >
               <ChevronRight className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => onChangeDate(addDays(selectedDate, 7))}
+              className="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              title="Tiến 1 tuần"
+            >
+              +1T
+            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenTermPlanner}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-violet-200 dark:border-violet-500/30 bg-violet-50/80 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100/80 dark:hover:bg-violet-500/25 transition-colors"
+            title="Cài đặt ngày khai giảng, ngày kết thúc kỳ & phương pháp khoa học để xếp lịch từ hôm nay tới hết kỳ"
+          >
+            <CalendarRange className="w-3.5 h-3.5" />
+            <span>Xếp cả kỳ</span>
+          </button>
 
           <button
             type="button"
@@ -350,6 +400,59 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <Plus className="w-4 h-4" />
             <span>Thêm khung giờ</span>
           </button>
+        </div>
+      </div>
+
+      {/* Term Phase & Science Protocol Banner */}
+      <div
+        className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
+          phaseInfo.phase === 'pre-term'
+            ? 'border-amber-200/80 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200'
+            : phaseInfo.phase === 'exam-sprint'
+            ? 'border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-950/20 text-rose-900 dark:text-rose-200'
+            : 'border-indigo-200/70 dark:border-indigo-500/25 bg-indigo-50/40 dark:bg-indigo-950/15 text-indigo-900 dark:text-indigo-200'
+        }`}
+      >
+        <div className="flex items-start gap-2.5 min-w-0">
+          <Brain className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold">{phaseInfo.label}</span>
+              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-white/80 dark:bg-zinc-900/70 border border-black/5 dark:border-white/10">
+                {protocolMeta.shortLabel}
+              </span>
+              {profile.enableSpacedRepetition !== false && (
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100/80 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                  Spaced Repetition +24h
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] opacity-85 mt-0.5 leading-snug">{phaseInfo.detail}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {profile.termConfig?.termStartDate &&
+            selectedDate !== profile.termConfig.termStartDate && (
+              <button
+                type="button"
+                onClick={() => onChangeDate(profile.termConfig!.termStartDate!)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white/90 dark:bg-zinc-900 border border-black/10 dark:border-white/10 hover:bg-white dark:hover:bg-zinc-800 transition-colors"
+              >
+                <span>Tuần khai giảng ({formatShortDateVi(profile.termConfig.termStartDate)})</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            )}
+          {!profile.termConfig?.termStartDate && (
+            <button
+              type="button"
+              onClick={onOpenTermPlanner}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+            >
+              <span>Đặt ngày bắt đầu kỳ</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -566,6 +669,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                   {block.linkedRoadmapId && (
                                     <span className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400">
                                       <BookOpen className="w-3 h-3" />
+                                    </span>
+                                  )}
+                                  {block.scienceTag && (
+                                    <span className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded bg-white/75 dark:bg-zinc-900/75 border border-black/5 dark:border-white/10 text-[10px] font-medium text-violet-700 dark:text-violet-300 truncate max-w-[130px]">
+                                      {block.scienceTag}
                                     </span>
                                   )}
                                 </p>

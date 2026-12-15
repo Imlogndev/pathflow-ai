@@ -32,17 +32,29 @@ import {
 } from '../services/importService';
 import { checkServerAiStatus } from '../services/serverAiClient';
 import {
+  addDays,
   DAY_OPTIONS,
+  daysBetween,
   formatDurationVi,
   formatMinutesToTime,
+  formatShortDateVi,
+  getTodayKey,
 } from '../utils/date';
+
+export type ImportScheduleScope = 'save-only' | 'week' | 'full-term';
 
 interface SmartImportViewProps {
   account: UserAccount;
   data: AppData;
   onApplyImport: (
-    bundle: { roadmap?: Roadmap; fixedEvents: FixedWeeklyEvent[] },
-    autoScheduleWeek: boolean
+    bundle: {
+      roadmap?: Roadmap;
+      fixedEvents: FixedWeeklyEvent[];
+      termStartDate?: string;
+      termEndDate?: string;
+      termName?: string;
+    },
+    scope: ImportScheduleScope
   ) => void;
   onGoToAiSettings: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
@@ -88,6 +100,12 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
   // Analysis & editable preview state
   const [analyzing, setAnalyzing] = useState(false);
   const [preview, setPreview] = useState<ParsedImportBundle | null>(null);
+  const [termStartDate, setTermStartDate] = useState<string>(
+    data.profile.termConfig?.termStartDate ?? ''
+  );
+  const [termEndDate, setTermEndDate] = useState<string>(
+    data.profile.termConfig?.termEndDate ?? ''
+  );
   const [serverAiReady, setServerAiReady] = useState(false);
 
   useEffect(() => {
@@ -177,6 +195,17 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
         data,
       });
       setPreview(res.bundle);
+      const todayKey = getTodayKey();
+      const nextStart =
+        res.bundle.detectedTermStartDate ||
+        data.profile.termConfig?.termStartDate ||
+        todayKey;
+      const nextEnd =
+        res.bundle.detectedTermEndDate ||
+        data.profile.termConfig?.termEndDate ||
+        addDays(nextStart, 112); // ~16 weeks default semester
+      setTermStartDate(nextStart);
+      setTermEndDate(nextEnd);
       if (res.fallbackNotice) {
         onNotify(res.fallbackNotice, 'error');
       } else {
@@ -215,18 +244,29 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
     });
   };
 
-  const handleCommit = (autoScheduleWeek: boolean) => {
+  const handleCommit = (scope: ImportScheduleScope) => {
     if (!preview) return;
     if (!preview.roadmap && preview.fixedEvents.length === 0) {
       onNotify('Không có lộ trình hoặc lịch cố định nào trong bản xem trước để lưu.', 'error');
       return;
     }
+    const cleanStart = termStartDate.trim() || undefined;
+    const cleanEnd = termEndDate.trim() || undefined;
+    const taggedFixed = preview.fixedEvents.map((ev) => ({
+      ...ev,
+      effectiveFrom: cleanStart || ev.effectiveFrom,
+      effectiveUntil: cleanEnd || ev.effectiveUntil,
+    }));
+
     onApplyImport(
       {
         roadmap: preview.roadmap,
-        fixedEvents: preview.fixedEvents,
+        fixedEvents: taggedFixed,
+        termStartDate: cleanStart,
+        termEndDate: cleanEnd,
+        termName: customTitle.trim() || preview.roadmap?.title || 'Học kỳ mới',
       },
-      autoScheduleWeek
+      scope
     );
     setPreview(null);
     setRawText('');
@@ -704,23 +744,83 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
                 )}
               </div>
 
+              {/* Term date-range picker before pushing to Timeline */}
+              <div className="p-3 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    Thời điểm áp dụng Thời khóa biểu &amp; Lộ trình
+                  </p>
+                  {termStartDate && termStartDate > getTodayKey() && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                      Còn {daysBetween(getTodayKey(), termStartDate)} ngày đến khai giảng
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-300 mb-1">
+                      Ngày bắt đầu lịch cố định (VD: 04/01)
+                    </label>
+                    <input
+                      type="date"
+                      value={termStartDate}
+                      onChange={(e) => setTermStartDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-300 mb-1">
+                      Ngày kết thúc kỳ / mục tiêu
+                    </label>
+                    <input
+                      type="date"
+                      value={termEndDate}
+                      onChange={(e) => setTermEndDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
+                </div>
+
+                {termStartDate && termStartDate > getTodayKey() && (
+                  <p className="text-[11px] text-indigo-700 dark:text-indigo-300 leading-relaxed">
+                    <strong>Tự động chia giai đoạn:</strong> Từ hôm nay đến trước{' '}
+                    <strong>{formatShortDateVi(termStartDate)}</strong> sẽ chạy lịch{' '}
+                    <em>Chạy đà (Pre-Term Priming)</em> không chèn sớm tiết học trên lớp; đúng từ{' '}
+                    <strong>{formatShortDateVi(termStartDate)}</strong> mới khóa lịch cố định &amp; chạy đều tới{' '}
+                    <strong>{formatShortDateVi(termEndDate || addDays(termStartDate, 112))}</strong>.
+                  </p>
+                )}
+              </div>
+
               {/* Action buttons to push into App */}
-              <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
                 <button
                   type="button"
-                  onClick={() => handleCommit(false)}
-                  className="px-3.5 py-2.5 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                  onClick={() => handleCommit('full-term')}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
                 >
-                  Đẩy vào Lộ trình &amp; Hồ sơ
+                  <Sparkles className="w-4 h-4" />
+                  <span>Đẩy vào App &amp; Xếp toàn bộ từ Hôm nay → Hết kỳ (Khoa học)</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleCommit(true)}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
-                >
-                  <CalendarPlus className="w-4 h-4" />
-                  <span>Đẩy vào App &amp; Lập lịch tuần ngay</span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCommit('week')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 transition-colors"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    <span>Chỉ xếp tuần khai giảng</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCommit('save-only')}
+                    className="px-3 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    Chỉ lưu Lộ trình &amp; Hồ sơ
+                  </button>
+                </div>
               </div>
             </div>
           )}

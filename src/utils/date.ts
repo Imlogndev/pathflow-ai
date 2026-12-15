@@ -20,6 +20,13 @@ export function addDays(dateKey: string, delta: number): string {
   return toDateKey(dt);
 }
 
+export function daysBetween(fromKey: string, toKey: string): number {
+  const a = parseDateKey(fromKey);
+  const b = parseDateKey(toKey);
+  const msPerDay = 24 * 60 * 60 * 1000;
+  return Math.round((b.getTime() - a.getTime()) / msPerDay);
+}
+
 export function getWeekDates(centerDateKey: string): string[] {
   const dt = parseDateKey(centerDateKey);
   const day = dt.getDay(); // 0 = Sun, 1 = Mon ...

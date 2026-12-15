@@ -14,6 +14,7 @@ import {
   Upload,
   BookOpen,
   Loader2,
+  Brain,
 } from 'lucide-react';
 import {
   LessonItem,
@@ -21,6 +22,7 @@ import {
   LessonResourceType,
   Roadmap,
 } from '../types';
+import { ACTIVE_RECALL_CHECKLIST } from '../data/scienceMethods';
 import { createId, formatDurationVi } from '../utils/date';
 import {
   detectResourceType,
@@ -80,8 +82,9 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
   // Selected resource for inline preview (YouTube / note / file)
   const [activeResourceId, setActiveResourceId] = useState<string | null>(null);
 
-  // Notes editing
+  // Notes editing & Active Recall science checklist
   const [notesDraft, setNotesDraft] = useState('');
+  const [recallChecked, setRecallChecked] = useState<Record<string, boolean>>({});
 
   // Quick add resource form
   const [addingRes, setAddingRes] = useState(false);
@@ -100,6 +103,7 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
     setSecondsLeft(defaultMin * 60);
     setRunning(false);
     setNotesDraft(lesson.notes ?? '');
+    setRecallChecked({});
     const all = getAllResources(lesson);
     setActiveResourceId(all[0]?.id ?? null);
     setAddingRes(false);
@@ -316,22 +320,26 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {[25, 45, 60].map((m) => (
+            {[
+              { m: 25, label: '25p Pomodoro' },
+              { m: 50, label: '50p Deep' },
+              { m: 90, label: '90p Ultradian' },
+            ].map((preset) => (
               <button
-                key={m}
+                key={preset.m}
                 type="button"
                 onClick={() => {
-                  setDurationMins(m);
-                  setSecondsLeft(m * 60);
+                  setDurationMins(preset.m);
+                  setSecondsLeft(preset.m * 60);
                   setRunning(false);
                 }}
                 className={`px-2 py-1 rounded-md text-[11px] font-medium border ${
-                  durationMins === m
+                  durationMins === preset.m
                     ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
                     : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
-                {m}p
+                {preset.label}
               </button>
             ))}
 
@@ -619,9 +627,45 @@ export const StudyNowModal: React.FC<StudyNowModalProps> = ({
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
                 onBlur={handleSaveNotes}
-                placeholder="Ghi lại ý chính, đoạn code cần nhớ hoặc câu hỏi cho giảng viên..."
+                placeholder="Ghi lại ý chính bằng lời của bạn (Feynman), hoặc viết 2 câu hỏi tự kiểm tra để ôn lại sau +24h..."
                 className="w-full px-3 py-2 rounded-xl text-xs leading-relaxed border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
+            </div>
+
+            {/* Active Recall 3-Step Scientific Checklist (Roediger & Karpicke, 2006) */}
+            <div className="p-3 rounded-xl border border-violet-200/80 dark:border-violet-500/30 bg-violet-50/40 dark:bg-violet-950/15 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-violet-900 dark:text-violet-200 flex items-center gap-1.5">
+                  <Brain className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                  Checklist Gợi nhớ chủ động (Active Recall · Roediger &amp; Karpicke, 2006)
+                </p>
+                <span className="text-[10px] font-medium text-violet-600 dark:text-violet-300">
+                  {Object.values(recallChecked).filter(Boolean).length}/{ACTIVE_RECALL_CHECKLIST.length} bước
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {ACTIVE_RECALL_CHECKLIST.map((step) => (
+                  <label
+                    key={step.id}
+                    className="flex items-start gap-2 text-[11px] text-zinc-700 dark:text-zinc-300 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(recallChecked[step.id])}
+                      onChange={(e) =>
+                        setRecallChecked((prev) => ({
+                          ...prev,
+                          [step.id]: e.target.checked,
+                        }))
+                      }
+                      className="mt-0.5 rounded border-violet-300 text-violet-600 focus:ring-violet-500"
+                    />
+                    <span className={recallChecked[step.id] ? 'line-through opacity-65' : ''}>
+                      {step.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
         </div>

@@ -60,6 +60,8 @@ export const EXTERNAL_AI_PROMPT_TEMPLATE = `Hãy đóng vai chuyên gia lập l�
 
 {
   "summary": "Tóm tắt ngắn 2-3 câu về kế hoạch",
+  "termStartDate": "YYYY-MM-DD hoặc null (ngày bắt đầu thời khóa biểu/học kỳ nếu có, VD: 2027-01-04)",
+  "termEndDate": "YYYY-MM-DD hoặc null (ngày kết thúc học kỳ nếu có, VD: 2027-04-30)",
   "roadmap": {
     "title": "Tên lộ trình học",
     "description": "Mô tả mục tiêu tổng thể",
@@ -139,6 +141,8 @@ function extractUrls(text: string): string[] {
 
 interface RawAiPayload {
   summary?: string;
+  termStartDate?: string | null;
+  termEndDate?: string | null;
   roadmap?: {
     title?: string;
     description?: string;
@@ -173,11 +177,82 @@ interface RawAiPayload {
   }[];
 }
 
+function normalizeDateString(raw?: string | null): string | undefined {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const dmy = trimmed.match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/);
+  if (!dmy) return undefined;
+  const day = Number(dmy[1]);
+  const month = Number(dmy[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
+  const now = new Date();
+  let year = dmy[3]
+    ? dmy[3].length === 2
+      ? 2000 + Number(dmy[3])
+      : Number(dmy[3])
+    : now.getFullYear();
+  // If user only wrote dd/mm (e.g. "4/1") and that date is >45 days in the past this year, roll to next year
+  if (!dmy[3]) {
+    const candidate = new Date(year, month - 1, day);
+    const diffDays = (candidate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
+    if (diffDays < -45) year += 1;
+  }
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function detectTermDatesFromText(text: string): {
+  termStartDate?: string;
+  termEndDate?: string;
+} {
+  let termStartDate: string | undefined;
+  let termEndDate: string | undefined;
+
+  // Pattern 1: range like "04/01 - 30/04" or "04/01/2027 đến 30/04/2027"
+  const rangeMatch = text.match(
+    /(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\s*(?:-|–|—|đến|tới|to)\s*(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)/i
+  );
+  if (rangeMatch) {
+    termStartDate = normalizeDateString(rangeMatch[1]);
+    termEndDate = normalizeDateString(rangeMatch[2]);
+  }
+
+  // Pattern 2: explicit start date like "bắt đầu ngày 4/1" / "khai giảng 04/01" / "từ ngày 4/1"
+  if (!termStartDate) {
+    const startMatch = text.match(
+      /(?:bắt đầu|bat dau|khai giảng|khai giang|từ ngày|tu ngay|start(?:\s*date)?|from)\s*(?:ngày|ngay|vào|vao|:)?\s*(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{4}-\d{2}-\d{2})/i
+    );
+    if (startMatch) {
+      termStartDate = normalizeDateString(startMatch[1]);
+    }
+  }
+
+  // Pattern 3: explicit end date like "hết kỳ 30/4" / "kết thúc 25/04/2027"
+  if (!termEndDate) {
+    const endMatch = text.match(
+      /(?:kết thúc|ket thuc|hết kỳ|het ky|đến ngày|den ngay|end(?:\s*date)?|until)\s*(?:ngày|ngay|:)?\s*(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{4}-\d{2}-\d{2})/i
+    );
+    if (endMatch) {
+      termEndDate = normalizeDateString(endMatch[1]);
+    }
+  }
+
+  if (termStartDate && termEndDate && termEndDate < termStartDate) {
+    // If end date wrapped into next year (e.g. Nov -> Mar)
+    const [ey, em, ed] = termEndDate.split('-').map(Number);
+    termEndDate = `${ey + 1}-${String(em).padStart(2, '0')}-${String(ed).padStart(2, '0')}`;
+  }
+
+  return { termStartDate, termEndDate };
+}
+
 function normalizeAiPayload(
   raw: RawAiPayload,
   engine: 'gemini' | 'offline' | 'json'
 ): ParsedImportBundle {
   const today = getTodayKey();
+  const detectedTermStartDate = normalizeDateString(raw.termStartDate);
+  const detectedTermEndDate = normalizeDateString(raw.termEndDate);
   const fixedEvents: FixedWeeklyEvent[] = [];
 
   if (Array.isArray(raw.fixedEvents)) {
@@ -211,6 +286,8 @@ function normalizeAiPayload(
         startMinute,
         durationMinutes: Math.max(30, Math.min(600, durationMinutes)),
         category: ev.category === 'work' ? 'work' : 'school',
+        effectiveFrom: detectedTermStartDate,
+        effectiveUntil: detectedTermEndDate,
       });
     }
   }
@@ -294,6 +371,8 @@ function normalizeAiPayload(
     roadmap,
     fixedEvents,
     timelineBlocks: [],
+    detectedTermStartDate,
+    detectedTermEndDate,
     engine,
   };
 }
@@ -469,14 +548,22 @@ export function parseRawTextOffline(
     (s, m) => s + m.lessons.reduce((ls, l) => ls + (l.resources?.length ?? 0), 0),
     0
   );
+  const detectedDates = detectTermDatesFromText(rawText);
+  const taggedEvents = fixedEvents.map((ev) => ({
+    ...ev,
+    effectiveFrom: ev.effectiveFrom ?? detectedDates.termStartDate,
+    effectiveUntil: ev.effectiveUntil ?? detectedDates.termEndDate,
+  }));
 
   return {
     summary: `Đã phân tích và tổng hợp thành ${
       roadmap ? `1 lộ trình (${validMilestones.length} giai đoạn, ${totalLessons} bài học, ${totalLinks} tài liệu/link)` : '0 lộ trình'
-    } và ${fixedEvents.length} khung lịch cố định trong tuần.`,
+    } và ${taggedEvents.length} khung lịch cố định trong tuần.`,
     roadmap,
-    fixedEvents,
+    fixedEvents: taggedEvents,
     timelineBlocks: [],
+    detectedTermStartDate: detectedDates.termStartDate,
+    detectedTermEndDate: detectedDates.termEndDate,
     engine: 'offline',
   };
 }
@@ -532,12 +619,16 @@ export async function analyzeExternalInputWithAi(params: {
         ? 'CHỈ tóm gọn và tạo lộ trình học chi tiết vào "roadmap" (kèm mọi đường dẫn/tài liệu tìm thấy), để "fixedEvents": [].'
         : 'Trích xuất CẢ lịch cố định hằng tuần vào "fixedEvents" (nếu có thời khóa biểu/giờ giấc) VÀ tạo lộ trình học chi tiết theo các môn/chủ đề vào "roadmap" kèm đường dẫn/tài liệu.';
 
+    const todayKey = getTodayKey();
     const promptText = `${intentGuide}
 ${customTitle ? `Tên mong muốn: ${customTitle}` : ''}
+Hôm nay là ngày ${todayKey}. Nếu ảnh/văn bản có ghi ngày bắt đầu kỳ học (VD: 04/01) hoặc ngày kết thúc kỳ, BẮT BUỘC trích xuất chính xác vào "termStartDate" và "termEndDate" định dạng YYYY-MM-DD (nếu chỉ có ngày/tháng mà đã qua trong năm nay thì tính sang năm kế tiếp).
 
 Trả về DUY NHẤT JSON hợp lệ (không bọc markdown) theo cấu trúc:
 {
   "summary": "Tóm tắt ngắn gọn 2-3 câu bằng tiếng Việt",
+  "termStartDate": "YYYY-MM-DD hoặc null",
+  "termEndDate": "YYYY-MM-DD hoặc null",
   "roadmap": {
     "title": "Tên lộ trình",
     "description": "Mô tả ngắn",

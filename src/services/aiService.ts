@@ -7,9 +7,11 @@ import {
   DAY_OPTIONS,
   formatDurationVi,
   formatMinutesToTime,
+  formatShortDateVi,
   getTodayKey,
 } from '../utils/date';
-import { calculatePillarBreakdown } from '../utils/scheduler';
+import { calculatePillarBreakdown, getTermPhaseForDate } from '../utils/scheduler';
+import { buildScienceSystemPrompt, getStudyProtocolMeta } from '../data/scienceMethods';
 import { getRoadmapStats } from '../utils/storage';
 import { FOCUS_STYLE_META, USER_MODE_META } from '../utils/styles';
 
@@ -81,10 +83,25 @@ function buildContextSummary(
         )} (${(profile.workingDays ?? [1, 2, 3, 4, 5]).map(dayName).join(', ')})`
       : `${profile.targetShiftsPerWeek} ca làm thêm/tuần`;
 
-  return `THÔNG TIN NGƯỜI DÙNG:
+  const today = getTodayKey();
+  const phaseToday = getTermPhaseForDate(today, profile);
+  const protocol = getStudyProtocolMeta(profile.studyMethod);
+  const termSummary = profile.termConfig?.termStartDate
+    ? `${profile.termConfig.termName || 'Học kỳ'}: ${formatShortDateVi(
+        profile.termConfig.termStartDate
+      )} → ${formatShortDateVi(profile.termConfig.termEndDate || '') || 'Chưa chốt'} (${
+        phaseToday.label
+      })`
+    : 'Chưa thiết lập ngày bắt đầu/kết thúc học kỳ';
+
+  return `THÔNG TIN NGƯỜI DÙNG (Hôm nay: ${formatShortDateVi(today)}):
 - Tên: ${account.displayName} (${account.roleTitle})
 - Nhóm người dùng: ${USER_MODE_META[userMode].label}
 - Phong cách ưu tiên: ${FOCUS_STYLE_META[profile.focusStyle].label}
+- Phương pháp học khoa học đang bật: ${protocol.name} (${protocol.citation}) · Spaced Repetition +24h: ${
+    profile.enableSpacedRepetition !== false ? 'Đang bật' : 'Tắt'
+  }
+- Giai đoạn học kỳ / kế hoạch: ${termSummary}
 - Giờ làm việc / Mục tiêu công việc: ${workHoursText}
 - Giờ dậy / Giờ ngủ: ${formatMinutesToTime(profile.wakeTimeMinute)} / ${formatMinutesToTime(
     profile.sleepTimeMinute
@@ -122,6 +139,52 @@ function generateOfflineAdvice(
   const q = question.toLowerCase();
 
   const lines: string[] = [];
+
+  if (
+    /(khoa học|nghiên cứu|phương pháp|nhớ lâu|active recall|spaced|interleaving|ultradian|pomodoro|hiệu quả|cách học)/i.test(
+      q
+    )
+  ) {
+    lines.push('### 5 Phương pháp học tập hiệu quả nhất theo nghiên cứu khoa học');
+    lines.push(
+      '1. **Active Recall / Testing Effect** (*Roediger & Karpicke, 2006; Dunlosky et al., 2013*): Tự gấp tài liệu lại và tự kiểm tra/viết ra ý chính giúp nhớ lâu hơn **50–61%** sau 1 tuần so với chỉ ~40% khi đọc đi đọc lại (tránh bẫy tô highlight & đọc thụ động).'
+    );
+    lines.push(
+      '2. **Spaced Repetition / Học ngắt quãng** (*Cepeda et al., 2006 — 317 thí nghiệm*): Ôn ngắn 20–30 phút theo nhịp vàng **+24h → +3 ngày → +7 ngày → +14 ngày** thay vì học nhồi sát kỳ thi.'
+    );
+    lines.push(
+      '3. **Interleaving (Đan xen chủ đề)** (*Rohrer & Taylor, 2007*): Luân phiên 2–3 môn/dạng bài trong tuần (hoặc chia 3×30 phút) để não rèn khả năng phân biệt chiến lược giải bài mới.'
+    );
+    lines.push(
+      '4. **Nhịp sinh học Ultradian 90/20** (*Kleitman BRAC; Ericsson*): Tập trung sâu tối đa **90 phút** vào khung tỉnh táo (`08:30–11:30` hoặc `14:15–16:30`), sau đó nghỉ thật **15–20 phút** không nhìn màn hình.'
+    );
+    lines.push(
+      '5. **Sleep Consolidation** (*Mazza et al., 2016; Walker, 2017*): Ngủ đủ **7–8.5 tiếng/đêm** + chợp mắt trưa **20 phút** giữa các phiên học giúp giảm một nửa thời gian cần để học lại!'
+    );
+    lines.push(
+      '👉 *Mẹo áp dụng ngay:* Bấm nút **`Xếp cả kỳ (Khoa học)`** bên trái để chọn giao thức (Ultradian 90/20, Interleaving, Pomodoro 50/10) và tự động chèn các phiên `Spaced +24h` vào Timeline của bạn.'
+    );
+    return lines.join('\n\n');
+  }
+
+  if (
+    /(bắt đầu|khai giảng|hết kỳ|từ đây|trước kỳ|chạy đà|4\/1|04\/01|cả kỳ|học kỳ)/i.test(q)
+  ) {
+    lines.push('### Chiến lược lập Timeline từ Hôm nay → Ngày khai giảng → Hết kỳ (3 Giai đoạn)');
+    lines.push(
+      '1. **Giai đoạn 1 — Chạy đà trước khai giảng (Pre-Term Priming):** Trước ngày thời khóa biểu bắt đầu, PathFlow **không chèn sớm các tiết học cố định**. Hãy dùng khoảng này để: (a) đọc lướt khung kiến thức nền nhẹ nhàng 60–90p/ngày; (b) làm thêm tăng thu nhập tích lũy hoặc hoàn thiện kỹ năng cá nhân; (c) đi chơi, gặp gỡ bạn bè/gia đình nạp đầy năng lượng.'
+    );
+    lines.push(
+      '2. **Giai đoạn 2 — Chính khóa (Từ ngày khai giảng):** Đúng ngày bắt đầu kỳ, các tiết học cố định tự động khóa trên Timeline. Hệ thống tự xếp các block **Ultradian 90/20 đan xen môn học**, chèn **Ôn ngắt quãng (+24h)** ngay hôm sau mỗi buổi học và vẫn giữ **Quy tắc 70%** chừa trống cho cuộc sống thật.'
+    );
+    lines.push(
+      '3. **Giai đoạn 3 — Nước rút Ôn thi (2 tuần cuối kỳ):** Tự động chuyển trọng tâm sang **Practice Testing (giải đề không nhìn sách)**, giảm nhẹ tải ca làm nếu có và khóa chặt giấc ngủ 7–8.5h để tối đa hóa khả năng ghi nhớ.'
+    );
+    lines.push(
+      '👉 Bấm nút **`Xếp cả kỳ (Từ hôm nay → Hết kỳ)`** để chọn đúng ngày khai giảng & ngày kết thúc kỳ — hệ thống sẽ dựng toàn bộ các tuần trong 1 giây!'
+    );
+    return lines.join('\n\n');
+  }
 
   if (
     /(đi chơi|bạn bè|người yêu|người thân|đột xuất|kèo|gò bó|áp lực|quá kín)/i.test(q)
@@ -239,8 +302,10 @@ export async function askAiCoach(
   data: AppData,
   weekDates: string[]
 ): Promise<{ text: string; engine: 'gemini' | 'offline'; fallbackNotice?: string }> {
-  const systemInstruction =
-    'Bạn là lập trình viên Gen Z có nhiều năm kinh nghiệm về tâm lý học hành vi và quản lý thời gian thực tế (AI Life & Study Coach) của ứng dụng PathFlow. Hãy trả lời bằng tiếng Việt gần gũi, thấu hiểu, thực tế và chống "toxic productivity" (không nhồi nhét lịch kín mít gò bó). Luôn áp dụng Quy tắc 70% để chừa khoảng thở cho những buổi đi chơi cùng bạn bè, người yêu, gia đình ghé thăm hoặc việc đột xuất; khuyến khích người dùng dùng nút "Có kèo đi chơi" trên Timeline để tự động dời việc linh hoạt mà không cảm thấy tội lỗi.';
+  const systemInstruction = `Bạn là chuyên gia Khoa học Học tập (Learning Scientist), tâm lý học hành vi và lập trình viên Gen Z có nhiều năm kinh nghiệm quản lý thời gian thực tế của ứng dụng PathFlow AI.
+Hãy trả lời bằng tiếng Việt rõ ràng, thực tế, dễ áp dụng ngay, chống "toxic productivity". Khi tư vấn luôn trích dẫn ngắn gọn cơ chế khoa học liên quan và bám sát ngày hôm nay + giai đoạn học kỳ của người dùng (trước khai giảng vs chính khóa vs ôn thi).
+
+${buildScienceSystemPrompt()}`;
   const context = buildContextSummary(account, data, weekDates);
   const prompt = `${context}\n\nCÂU HỎI CỦA NGƯỜI DÙNG:\n${question}`;
   const model = data.aiSettings.model || 'gemini-3.8-flash';
@@ -397,7 +462,7 @@ export async function generateRoadmapWithAi(
   });
 
   const systemInstruction =
-    'Bạn là chuyên gia thiết kế lộ trình học tập. CHỈ trả về JSON hợp lệ (không bọc markdown ```json), cấu trúc: {"title": string, "description": string, "milestones": [{"title": string, "description": string, "lessons": [{"title": string, "notes": string, "estimatedMinutes": number, "priority": "high"|"medium"|"low"}]}]}. Tạo 3 giai đoạn, mỗi giai đoạn 3 bài học thực tế bằng tiếng Việt.';
+    'Bạn là chuyên gia Khoa học Học tập thiết kế lộ trình theo chuẩn Active Recall (Roediger & Karpicke, 2006), Spaced Repetition (Cepeda et al., 2006) và Interleaving (Rohrer & Taylor, 2007). CHỈ trả về JSON hợp lệ (không bọc markdown ```json), cấu trúc: {"title": string, "description": string, "milestones": [{"title": string, "description": string, "lessons": [{"title": string, "notes": string, "estimatedMinutes": number, "priority": "high"|"medium"|"low"}]}]}. Tạo 3 giai đoạn (Chạy đà nền tảng -> Thực hành xen kẽ -> Tổng ôn Practice Testing), mỗi giai đoạn 3 bài học 60–90 phút, trong trường "notes" luôn kèm 1 gợi ý Active Recall/tự kiểm tra cụ thể bằng tiếng Việt.';
   const prompt = `Tạo lộ trình học cho mục tiêu: "${goalTopic}" (Chủ đề: ${category}). Người học có phong cách: ${FOCUS_STYLE_META[data.profile.focusStyle].label}, quỹ tự học khoảng ${data.profile.studyHoursPerDayGoal} giờ/ngày.`;
   const model = data.aiSettings.model || 'gemini-3.8-flash';
 

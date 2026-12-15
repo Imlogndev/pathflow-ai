@@ -1,7 +1,9 @@
 import {
+  FixedWeeklyEvent,
   LessonItem,
   LifePillar,
   Roadmap,
+  TermPhase,
   TimelineBlock,
   UserLifestyleProfile,
   WorkShiftTemplate,
@@ -9,11 +11,151 @@ import {
 import {
   addDays,
   createId,
+  daysBetween,
+  formatShortDateVi,
   getDayOfWeek,
   getWeekDates,
   getWeekOfMonth,
 } from './date';
+import { getStudyProtocolMeta } from '../data/scienceMethods';
 import { CATEGORY_STYLES } from './styles';
+
+export interface TermPhaseInfo {
+  phase: TermPhase;
+  label: string;
+  shortLabel: string;
+  detail: string;
+  weekNumber?: number;
+  daysUntilStart?: number;
+  daysUntilEnd?: number;
+}
+
+export function getTermPhaseForDate(
+  dateKey: string,
+  profile: UserLifestyleProfile
+): TermPhaseInfo {
+  const cfg = profile.termConfig;
+  if (!cfg?.termStartDate) {
+    return {
+      phase: 'standard',
+      label: 'Nhịp sinh học & học tập tiêu chuẩn',
+      shortLabel: 'Tiêu chuẩn',
+      detail: 'Chưa đặt ngày khai giảng/kết thúc kỳ — áp dụng lịch đều hằng tuần.',
+    };
+  }
+
+  const start = cfg.termStartDate;
+  const end = cfg.termEndDate;
+  const termName = cfg.termName?.trim() || 'học kỳ';
+
+  if (dateKey < start) {
+    const days = daysBetween(dateKey, start);
+    return {
+      phase: 'pre-term',
+      label: `Giai đoạn Chạy đà (Trước ${termName})`,
+      shortLabel: `Chạy đà · -${days} ngày`,
+      detail: `Còn ${days} ngày đến ngày bắt đầu ${formatShortDateVi(
+        start
+      )}. Chưa kích hoạt tiết học cố định — ưu tiên chạy đà nền tảng (Priming), làm thêm linh hoạt & nạp năng lượng.`,
+      daysUntilStart: days,
+    };
+  }
+
+  if (end && dateKey > end) {
+    return {
+      phase: 'post-term',
+      label: `Sau kỳ (${termName} đã kết thúc)`,
+      shortLabel: 'Sau kỳ học',
+      detail: `Đã qua ngày kết thúc ${formatShortDateVi(
+        end
+      )}. Thời điểm tổng kết, dự án cá nhân và nghỉ phục hồi.`,
+    };
+  }
+
+  const weekNum = Math.floor(daysBetween(start, dateKey) / 7) + 1;
+  const computedExamStart =
+    cfg.examStartDate ||
+    (end && daysBetween(start, end) >= 28 ? addDays(end, -14) : undefined);
+
+  if (computedExamStart && dateKey >= computedExamStart) {
+    const daysLeft = end ? Math.max(0, daysBetween(dateKey, end)) : undefined;
+    return {
+      phase: 'exam-sprint',
+      label: `Nước rút Ôn thi · Tuần ${weekNum}`,
+      shortLabel: `Ôn thi · Tuần ${weekNum}`,
+      detail:
+        'Ưu tiên Practice Testing (tự giải đề), Spaced Repetition & bảo vệ giấc ngủ 7–8.5h để củng cố trí nhớ dài hạn (Mazza et al., 2016).',
+      weekNumber: weekNum,
+      daysUntilEnd: daysLeft,
+    };
+  }
+
+  const daysLeft = end ? Math.max(0, daysBetween(dateKey, end)) : undefined;
+  return {
+    phase: 'active-term',
+    label: `Chính khóa (${termName}) · Tuần ${weekNum}`,
+    shortLabel: `Tuần ${weekNum} chính khóa`,
+    detail: `Đang trong ${termName} (${formatShortDateVi(start)}${
+      end ? ` → ${formatShortDateVi(end)}` : ''
+    }). Áp dụng lịch cố định + học đan xen & ôn ngắt quãng +24h.`,
+    weekNumber: weekNum,
+    daysUntilEnd: daysLeft,
+  };
+}
+
+export function isFixedEventActiveOnDate(
+  ev: FixedWeeklyEvent,
+  dateKey: string,
+  profile: UserLifestyleProfile
+): boolean {
+  const from =
+    ev.effectiveFrom ||
+    (ev.category === 'school' ? profile.termConfig?.termStartDate : undefined);
+  const until =
+    ev.effectiveUntil ||
+    (ev.category === 'school' ? profile.termConfig?.termEndDate : undefined);
+  if (from && dateKey < from) return false;
+  if (until && dateKey > until) return false;
+  return true;
+}
+
+interface QueuedLesson {
+  roadmap: Roadmap;
+  milestoneId: string;
+  lesson: LessonItem;
+}
+
+/**
+ * Interleaving Queue (Rohrer & Taylor, 2007):
+ * Round-robins across distinct roadmaps/subjects so learners interleave topics
+ * instead of massing one subject endlessly.
+ */
+function buildInterleavedLessonQueue(roadmaps: Roadmap[]): QueuedLesson[] {
+  const perRoadmap: QueuedLesson[][] = [];
+  for (const rm of roadmaps) {
+    const list: QueuedLesson[] = [];
+    for (const ms of rm.milestones) {
+      for (const ls of ms.lessons) {
+        if (!ls.completed) {
+          list.push({ roadmap: rm, milestoneId: ms.id, lesson: ls });
+        }
+      }
+    }
+    if (list.length > 0) perRoadmap.push(list);
+  }
+
+  const interleaved: QueuedLesson[] = [];
+  let maxLen = 0;
+  for (const arr of perRoadmap) {
+    if (arr.length > maxLen) maxLen = arr.length;
+  }
+  for (let i = 0; i < maxLen; i++) {
+    for (const arr of perRoadmap) {
+      if (i < arr.length) interleaved.push(arr[i]);
+    }
+  }
+  return interleaved;
+}
 
 export interface PillarBreakdown {
   minutes: Record<LifePillar, number>;
@@ -130,11 +272,14 @@ function isFree(intervals: Interval[], start: number, end: number, buffer = 0): 
 
 export interface GenerateWeekResult {
   blocks: TimelineBlock[];
+  nextLessonCursor: number;
   summary: {
     shiftsCount: number;
     classesCount: number;
     studyBlocksCount: number;
+    spacedReviewCount: number;
     monthlyEventsTriggered: string[];
+    phase: TermPhase;
   };
 }
 
@@ -142,34 +287,51 @@ export function generateBalancedWeekSchedule(
   profile: UserLifestyleProfile,
   roadmaps: Roadmap[],
   centerDateKey: string,
-  options?: { forceIncludeMonthlyEvent?: boolean }
+  options?: {
+    forceIncludeMonthlyEvent?: boolean;
+    initialLessonCursor?: number;
+    existingFixedIntervalsByDate?: Record<string, Interval[]>;
+  }
 ): GenerateWeekResult {
   const weekDates = getWeekDates(centerDateKey);
   const generated: TimelineBlock[] = [];
   const dayOccupied: Record<string, Interval[]> = {};
   const dayHasBigEvent: Record<string, boolean> = {};
   const dayHasEarlyClassNextDay: Record<string, boolean> = {};
+  const dayPrimaryTopic: Record<string, string | null> = {};
+
+  const protocol = getStudyProtocolMeta(profile.studyMethod);
+  const spacedEnabled = profile.enableSpacedRepetition !== false;
+  const weekMidPhase = getTermPhaseForDate(weekDates[3], profile).phase;
 
   for (const dk of weekDates) {
-    dayOccupied[dk] = [];
+    dayOccupied[dk] = [...(options?.existingFixedIntervalsByDate?.[dk] ?? [])];
     dayHasBigEvent[dk] = false;
+    dayPrimaryTopic[dk] = null;
   }
 
-  // Pre-compute whether next day has an early morning class (< 08:30)
+  // Pre-compute whether next day has an active early morning class (< 08:30)
   for (let i = 0; i < weekDates.length; i++) {
-    const nextDow = (getDayOfWeek(weekDates[i]) + 1) % 7;
+    const nextDate = addDays(weekDates[i], 1);
+    const nextDow = getDayOfWeek(nextDate);
     dayHasEarlyClassNextDay[weekDates[i]] = profile.fixedWeeklyEvents.some(
-      (ev) => ev.dayOfWeek === nextDow && ev.startMinute < 8 * 60 + 30
+      (ev) =>
+        ev.dayOfWeek === nextDow &&
+        ev.startMinute < 8 * 60 + 30 &&
+        isFixedEventActiveOnDate(ev, nextDate, profile)
     );
   }
 
   let classesCount = 0;
+  let spacedReviewCount = 0;
   const monthlyEventsTriggered: string[] = [];
 
-  // 1. Place Fixed Weekly Events (e.g., School classes)
+  // 1. Place Date-Aware Fixed Weekly Events (ONLY when active on that exact date!)
   for (const dk of weekDates) {
     const dow = getDayOfWeek(dk);
-    const fixedToday = profile.fixedWeeklyEvents.filter((ev) => ev.dayOfWeek === dow);
+    const fixedToday = profile.fixedWeeklyEvents.filter(
+      (ev) => ev.dayOfWeek === dow && isFixedEventActiveOnDate(ev, dk, profile)
+    );
     for (const ev of fixedToday) {
       generated.push({
         id: createId('tb'),
@@ -187,6 +349,7 @@ export function generateBalancedWeekSchedule(
         start: ev.startMinute,
         end: ev.startMinute + ev.durationMinutes,
       });
+      if (!dayPrimaryTopic[dk]) dayPrimaryTopic[dk] = ev.title;
       classesCount += 1;
     }
   }
@@ -229,22 +392,9 @@ export function generateBalancedWeekSchedule(
   const userMode = profile.userMode ?? 'student';
   let shiftsCount = 0;
 
-  // Prepare uncompleted roadmap tasks / lessons queue (works for both study & work KPIs/projects!)
-  const lessonQueue: {
-    roadmap: Roadmap;
-    milestoneId: string;
-    lesson: LessonItem;
-  }[] = [];
-  for (const rm of roadmaps) {
-    for (const ms of rm.milestones) {
-      for (const ls of ms.lessons) {
-        if (!ls.completed) {
-          lessonQueue.push({ roadmap: rm, milestoneId: ms.id, lesson: ls });
-        }
-      }
-    }
-  }
-  let lessonCursor = 0;
+  // Prepare interleaved uncompleted roadmap tasks / lessons queue (Rohrer & Taylor, 2007)
+  const lessonQueue = buildInterleavedLessonQueue(roadmaps);
+  let lessonCursor = options?.initialLessonCursor ?? 0;
   let studyBlocksCount = 0;
 
   const pickNextLesson = () => {
@@ -252,6 +402,21 @@ export function generateBalancedWeekSchedule(
     const item = lessonQueue[lessonCursor % lessonQueue.length];
     lessonCursor += 1;
     return item;
+  };
+
+  // Helper: scientific study block duration based on user's chosen protocol
+  const primaryStudyDuration =
+    protocol.id === 'pomodoro-50'
+      ? 60
+      : protocol.id === 'pomodoro-25'
+      ? 60
+      : 90;
+  const primaryBreakBuffer = protocol.breakMinutes;
+
+  const studyTagForPhase = (phase: TermPhase): string => {
+    if (phase === 'pre-term') return 'Pre-Term Priming';
+    if (phase === 'exam-sprint') return 'Active Recall · Luyện đề';
+    return protocol.shortLabel;
   };
 
   if (userMode === 'professional' || userMode === 'freelancer') {
@@ -498,11 +663,14 @@ export function generateBalancedWeekSchedule(
       blocks: generated.sort(
         (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
       ),
+      nextLessonCursor: lessonCursor,
       summary: {
         shiftsCount,
         classesCount,
         studyBlocksCount,
+        spacedReviewCount,
         monthlyEventsTriggered,
+        phase: weekMidPhase,
       },
     };
   }
@@ -566,7 +734,12 @@ export function generateBalancedWeekSchedule(
   candidates.sort((a, b) => b.score - a.score);
 
   const selectedShiftDays = new Set<string>();
-  const targetShifts = Math.max(0, profile.targetShiftsPerWeek);
+  // In exam-sprint, cap shifts gently (-1) so student doesn't burn out before finals
+  const baseTargetShifts = Math.max(0, profile.targetShiftsPerWeek);
+  const targetShifts =
+    weekMidPhase === 'exam-sprint' && baseTargetShifts > 2
+      ? baseTargetShifts - 1
+      : baseTargetShifts;
 
   for (const cand of candidates) {
     if (shiftsCount >= targetShifts) break;
@@ -657,60 +830,136 @@ export function generateBalancedWeekSchedule(
       continue;
     }
 
-    // Lunch & midday recovery rest (12:00 - 13:15)
+    // Lunch & midday recovery rest (12:00 - 13:15) — Sleep Consolidation Power Nap (20m)
     if (isFree(occ, 12 * 60, 13 * 60 + 15)) {
       generated.push({
         id: createId('tb'),
         date: dk,
-        title: 'Ăn trưa & ngủ trưa phục hồi',
-        description: 'Nghỉ ngắn 20–30 phút giúp não nạp lại năng lượng cho buổi chiều.',
+        title: 'Ăn trưa & ngủ trưa Power Nap 20 phút',
+        description:
+          'Chợp mắt 20–25 phút giúp xả adenosine và cải thiện khả năng ghi nhớ cho phiên chiều (Khoa học giấc ngủ).',
         startMinute: 12 * 60,
         durationMinutes: 75,
         category: 'break',
         priority: 'medium',
         completed: false,
         isAutoGenerated: true,
+        scienceTag: 'Power Nap 20p',
       });
       occ.push({ start: 12 * 60, end: 13 * 60 + 15 });
     }
 
-    // Realistic 70% Rule: 1 solid 90m focused block/day (only allow a 2nd short 60m review on Tue/Thu if study-first)
-    const studyTargetForDay =
-      profile.focusStyle === 'study-first' && (dow === 2 || dow === 4) ? 2 : 1;
+    const dayPhase = getTermPhaseForDate(dk, profile).phase;
 
+    // Realistic 70% Rule + Phase-Aware Study Capacity:
+    // - Pre-term: 1 gentle priming session/day (leave plenty of space for work/rest/hobbies)
+    // - Active term: 1 solid scientific focus block (2 on Tue/Thu if study-first)
+    // - Exam sprint: 2 focused Active Recall / Practice Testing sessions on non-work days
+    const hasShiftToday = selectedShiftDays.has(dk);
+    const studyTargetForDay =
+      dayPhase === 'exam-sprint'
+        ? hasShiftToday
+          ? 1
+          : 2
+        : dayPhase === 'pre-term'
+        ? 1
+        : profile.focusStyle === 'study-first' && (dow === 2 || dow === 4)
+        ? 2
+        : 1;
+
+    // Peak cognitive windows (Chronobiology: 08:30-11:30 & 14:15-16:30 first, then evening)
     const studyWindows: { start: number; duration: number; cat: 'deep-focus' | 'study' | 'review' }[] = [
-      { start: 14 * 60, duration: 90, cat: 'deep-focus' },
-      { start: 9 * 60, duration: 90, cat: 'deep-focus' },
-      { start: 19 * 60 + 30, duration: 75, cat: 'study' },
-      { start: 7 * 60 + 30, duration: 75, cat: 'review' },
+      { start: 9 * 60, duration: primaryStudyDuration, cat: 'deep-focus' },
+      { start: 14 * 60 + 15, duration: primaryStudyDuration, cat: 'deep-focus' },
+      { start: 19 * 60 + 30, duration: Math.min(75, primaryStudyDuration), cat: 'study' },
+      { start: 7 * 60 + 30, duration: Math.min(75, primaryStudyDuration), cat: 'review' },
       { start: 16 * 60 + 15, duration: 60, cat: 'review' },
     ];
 
     let placedStudyToday = 0;
     for (const win of studyWindows) {
       if (placedStudyToday >= studyTargetForDay) break;
-      if (isFree(occ, win.start, win.start + win.duration, 10)) {
+      if (isFree(occ, win.start, win.start + win.duration, Math.max(10, primaryBreakBuffer))) {
         const picked = pickNextLesson();
+        const phasePrefix =
+          dayPhase === 'pre-term'
+            ? 'Chạy đà trước kỳ'
+            : dayPhase === 'exam-sprint'
+            ? 'Luyện đề & Tự kiểm tra'
+            : 'Tự học sâu';
+        const title = picked
+          ? `${phasePrefix}: ${picked.lesson.title}`
+          : dayPhase === 'pre-term'
+          ? 'Chạy đà trước kỳ: Đọc trước khung kiến thức & kỹ năng nền'
+          : dayPhase === 'exam-sprint'
+          ? 'Practice Testing: Giải đề tổng hợp không nhìn tài liệu'
+          : 'Tự học & Gợi nhớ chủ động (Active Recall)';
+
+        const scienceNote =
+          dayPhase === 'pre-term'
+            ? 'Priming trước khai giảng: đọc lướt khái niệm cốt lõi nhẹ nhàng, không áp lực.'
+            : dayPhase === 'exam-sprint'
+            ? 'Testing Effect (Roediger & Karpicke, 2006): Tự làm đề & gấp sách kiểm tra lỗ hổng kiến thức.'
+            : `${protocol.name}: Dành 15 phút cuối gấp tài liệu tự nhắc lại (Active Recall) rồi nghỉ thật ${protocol.breakMinutes} phút.`;
+
         generated.push({
           id: createId('tb'),
           date: dk,
-          title: picked ? `Tự học: ${picked.lesson.title}` : 'Tự học & làm bài tập trọng tâm',
+          title,
           description: picked
-            ? `Gắn từ lộ trình "${picked.roadmap.title}".`
-            : 'Ôn lại kiến thức đã học trên lớp và chuẩn bị bài cho ngày mai.',
+            ? `Lộ trình "${picked.roadmap.title}". ${scienceNote}`
+            : scienceNote,
           startMinute: win.start,
           durationMinutes: win.duration,
-          category: win.cat,
+          category: dayPhase === 'exam-sprint' ? 'review' : win.cat,
           priority: picked?.lesson.priority ?? 'high',
           completed: false,
           isAutoGenerated: true,
+          scienceTag: studyTagForPhase(dayPhase),
           linkedRoadmapId: picked?.roadmap.id,
           linkedMilestoneId: picked?.milestoneId,
           linkedLessonId: picked?.lesson.id,
         });
         occ.push({ start: win.start, end: win.start + win.duration });
+        if (!dayPrimaryTopic[dk]) {
+          dayPrimaryTopic[dk] = picked?.lesson.title ?? title;
+        }
         placedStudyToday += 1;
         studyBlocksCount += 1;
+      }
+    }
+
+    // Spaced Repetition (+24h Active Recall after overnight Sleep Consolidation — Cepeda 2006 & Mazza 2016)
+    const dayIdx = weekDates.indexOf(dk);
+    const prevDateKey = dayIdx > 0 ? weekDates[dayIdx - 1] : null;
+    const prevTopic = prevDateKey ? dayPrimaryTopic[prevDateKey] : null;
+    if (
+      spacedEnabled &&
+      prevTopic &&
+      dow !== 0 &&
+      dayPhase !== 'post-term'
+    ) {
+      const reviewSlots = [8 * 60, 13 * 60 + 30, 16 * 60 + 30, 21 * 60];
+      for (const rs of reviewSlots) {
+        if (isFree(occ, rs, rs + 30, 10)) {
+          generated.push({
+            id: createId('tb'),
+            date: dk,
+            title: `Ôn ngắt quãng (+24h): ${prevTopic.slice(0, 48)}`,
+            description:
+              'Spaced Repetition (Cepeda et al., 2006): Ôn lại sau 1 đêm ngủ giúp nhân đôi độ bền trí nhớ. Gấp tài liệu & tự nhắc lại 3 ý chính trong 30 phút.',
+            startMinute: rs,
+            durationMinutes: 30,
+            category: 'review',
+            priority: 'medium',
+            completed: false,
+            isAutoGenerated: true,
+            scienceTag: 'Spaced +24h',
+          });
+          occ.push({ start: rs, end: rs + 30 });
+          spacedReviewCount += 1;
+          break;
+        }
       }
     }
 
@@ -767,11 +1016,131 @@ export function generateBalancedWeekSchedule(
     blocks: generated.sort(
       (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
     ),
+    nextLessonCursor: lessonCursor,
     summary: {
       shiftsCount,
       classesCount,
       studyBlocksCount,
+      spacedReviewCount,
       monthlyEventsTriggered,
+      phase: weekMidPhase,
+    },
+  };
+}
+
+export interface TermGenerationResult {
+  nextBlocks: TimelineBlock[];
+  summary: {
+    totalWeeks: number;
+    preTermWeeks: number;
+    activeTermWeeks: number;
+    examSprintWeeks: number;
+    generatedBlocksCount: number;
+    spacedReviewCount: number;
+    preservedManualCount: number;
+    fromDate: string;
+    toDate: string;
+  };
+}
+
+/**
+ * Generates a full science-optimized schedule week-by-week from `fromDateKey`
+ * (e.g., today) through `toDateKey` (e.g., end of semester/term).
+ * - Automatically handles Pre-Term Prep (before termStartDate) -> Active Term -> Exam Sprint.
+ * - Preserves all user-created manual blocks (custom hangouts, personal appointments).
+ * - Caps safely at 26 weeks (6 months) so storage & sync stay fast.
+ */
+export function generateTermScheduleRange(
+  profile: UserLifestyleProfile,
+  roadmaps: Roadmap[],
+  existingBlocks: TimelineBlock[],
+  fromDateKey: string,
+  toDateKey: string
+): TermGenerationResult {
+  const safeEnd = toDateKey >= fromDateKey ? toDateKey : addDays(fromDateKey, 28);
+  const maxWeeks = 26;
+
+  // Collect unique Monday-anchored weeks covering [fromDateKey .. safeEnd]
+  const weekAnchors: string[] = [];
+  const seenMonday = new Set<string>();
+  let cursorDate = fromDateKey;
+
+  while (cursorDate <= safeEnd && weekAnchors.length < maxWeeks) {
+    const wk = getWeekDates(cursorDate);
+    const mon = wk[0];
+    if (!seenMonday.has(mon)) {
+      seenMonday.add(mon);
+      weekAnchors.push(mon);
+    }
+    cursorDate = addDays(mon, 7);
+  }
+
+  const coveredDates = new Set<string>();
+  for (const mon of weekAnchors) {
+    for (const dk of getWeekDates(mon)) {
+      coveredDates.add(dk);
+    }
+  }
+
+  // Preserve ALL manual (non-auto-generated) blocks + all blocks outside the covered range
+  const keptBlocks: TimelineBlock[] = [];
+  const manualIntervalsByDate: Record<string, Interval[]> = {};
+  let preservedManualCount = 0;
+
+  for (const b of existingBlocks) {
+    if (!coveredDates.has(b.date)) {
+      keptBlocks.push(b);
+    } else if (!b.isAutoGenerated) {
+      keptBlocks.push(b);
+      preservedManualCount += 1;
+      if (!manualIntervalsByDate[b.date]) manualIntervalsByDate[b.date] = [];
+      manualIntervalsByDate[b.date].push({
+        start: b.startMinute,
+        end: b.startMinute + b.durationMinutes,
+      });
+    }
+  }
+
+  const allGenerated: TimelineBlock[] = [];
+  let lessonCursor = 0;
+  let preTermWeeks = 0;
+  let activeTermWeeks = 0;
+  let examSprintWeeks = 0;
+  let spacedReviewCount = 0;
+
+  for (const mon of weekAnchors) {
+    const res = generateBalancedWeekSchedule(profile, roadmaps, mon, {
+      initialLessonCursor: lessonCursor,
+      existingFixedIntervalsByDate: manualIntervalsByDate,
+    });
+    lessonCursor = res.nextLessonCursor;
+    spacedReviewCount += res.summary.spacedReviewCount;
+    if (res.summary.phase === 'pre-term') preTermWeeks += 1;
+    else if (res.summary.phase === 'exam-sprint') examSprintWeeks += 1;
+    else activeTermWeeks += 1;
+
+    // Only keep blocks within [fromDateKey .. safeEnd] or the current week
+    for (const blk of res.blocks) {
+      if (blk.date <= safeEnd) {
+        allGenerated.push(blk);
+      }
+    }
+  }
+
+  return {
+    nextBlocks: [...keptBlocks, ...allGenerated].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
+    ),
+    summary: {
+      totalWeeks: weekAnchors.length,
+      preTermWeeks,
+      activeTermWeeks,
+      examSprintWeeks,
+      generatedBlocksCount: allGenerated.length,
+      spacedReviewCount,
+      preservedManualCount,
+      fromDate: fromDateKey,
+      toDate: safeEnd,
     },
   };
 }
