@@ -79,7 +79,9 @@ function buildContextSummary(
         .slice(0, 4)
         .map((l) => l.title)
         .join('; ');
-      return `- ${rm.title} (${s.percent}%, ${s.completedLessons}/${s.totalLessons} bài). Bài sắp tới: ${
+      return `- ${rm.title} [Độ khó: ${rm.difficulty ?? 'medium'} · Ưu tiên: ${
+        rm.priority ?? 'medium'
+      }] (${s.percent}%, ${s.completedLessons}/${s.totalLessons} bài). Bài sắp tới: ${
         nextLessons || 'Đã xong'
       }`;
     })
@@ -501,7 +503,7 @@ export async function generateRoadmapWithAi(
   });
 
   const systemInstruction =
-    'Bạn là chuyên gia Khoa học Học tập thiết kế lộ trình theo chuẩn Active Recall (Roediger & Karpicke, 2006), Spaced Repetition (Cepeda et al., 2006) và Interleaving (Rohrer & Taylor, 2007). CHỈ trả về JSON hợp lệ (không bọc markdown ```json), cấu trúc: {"title": string, "description": string, "milestones": [{"title": string, "description": string, "lessons": [{"title": string, "notes": string, "estimatedMinutes": number, "priority": "high"|"medium"|"low"}]}]}. Tạo 3 giai đoạn (Chạy đà nền tảng -> Thực hành xen kẽ -> Tổng ôn Practice Testing), mỗi giai đoạn 3 bài học 60–90 phút, trong trường "notes" luôn kèm 1 gợi ý Active Recall/tự kiểm tra cụ thể bằng tiếng Việt.';
+    'Bạn là chuyên gia Khoa học Học tập thiết kế lộ trình theo chuẩn Active Recall (Roediger & Karpicke, 2006), Spaced Repetition (Cepeda et al., 2006) và Interleaving (Rohrer & Taylor, 2007). CHỈ trả về JSON hợp lệ (không bọc markdown ```json), cấu trúc: {"title": string, "description": string, "difficulty": "easy"|"medium"|"hard", "priority": "low"|"medium"|"high", "milestones": [{"title": string, "description": string, "lessons": [{"title": string, "notes": string, "estimatedMinutes": number, "priority": "high"|"medium"|"low"}]}]}. Tạo 3 giai đoạn (Chạy đà nền tảng -> Thực hành xen kẽ -> Tổng ôn Practice Testing), mỗi giai đoạn 3 bài học 45–90 phút, trong trường "notes" luôn kèm 1 gợi ý Active Recall/tự kiểm tra cụ thể bằng tiếng Việt.';
   const schoolContext =
     data.profile.schoolName || data.profile.syllabusStandard
       ? ` Chuẩn đào tạo/đánh giá của người học: ${data.profile.schoolName || ''} — ${
@@ -550,6 +552,8 @@ export async function generateRoadmapWithAi(
     const parsed = JSON.parse(cleaned) as {
       title?: string;
       description?: string;
+      difficulty?: 'easy' | 'medium' | 'hard';
+      priority?: 'low' | 'medium' | 'high';
       milestones?: {
         title: string;
         description?: string;
@@ -572,6 +576,14 @@ export async function generateRoadmapWithAi(
       description: parsed.description || '',
       category: category.trim() || 'Học tập',
       color: 'violet',
+      difficulty:
+        parsed.difficulty === 'hard' || parsed.difficulty === 'easy'
+          ? parsed.difficulty
+          : 'medium',
+      priority:
+        parsed.priority === 'high' || parsed.priority === 'low'
+          ? parsed.priority
+          : 'medium',
       targetDate: addDays(today, 60),
       createdAt: new Date().toISOString(),
       milestones: parsed.milestones.map((ms, idx) => ({

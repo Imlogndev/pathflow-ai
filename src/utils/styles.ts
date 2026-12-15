@@ -1,6 +1,7 @@
 import {
   AccentColor,
   BlockCategory,
+  DifficultyLevel,
   FocusStyle,
   LifePillar,
   Priority,
@@ -274,5 +275,45 @@ export const PRIORITY_STYLES: Record<
     label: 'Thấp',
     className:
       'bg-zinc-100 text-zinc-600 border-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700',
+  },
+};
+
+export const DIFFICULTY_META: Record<
+  DifficultyLevel,
+  {
+    label: string;
+    shortLabel: string;
+    recommendedMinutes: number;
+    energyHint: string;
+    weight: number;
+    className: string;
+  }
+> = {
+  hard: {
+    label: 'Khó / Nặng tư duy',
+    shortLabel: 'Môn khó',
+    recommendedMinutes: 90,
+    energyHint: 'Ưu tiên Đỉnh năng lượng · 90p Deep Focus · Tỷ trọng cao (~2x)',
+    weight: 3,
+    className:
+      'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
+  },
+  medium: {
+    label: 'Trung bình',
+    shortLabel: 'Trung bình',
+    recommendedMinutes: 75,
+    energyHint: 'Khung năng lượng ổn định · 60–75p · Tỷ trọng cân bằng',
+    weight: 2,
+    className:
+      'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  },
+  easy: {
+    label: 'Dễ / Nhẹ nhàng',
+    shortLabel: 'Môn nhẹ',
+    recommendedMinutes: 45,
+    energyHint: 'Khung nhẹ / chuyển tiếp · 45–60p · Nhường giờ vàng cho môn khó',
+    weight: 1,
+    className:
+      'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
   },
 };

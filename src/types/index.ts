@@ -2,6 +2,8 @@ export type AccentColor = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'vio
 
 export type Priority = 'low' | 'medium' | 'high';
 
+export type DifficultyLevel = 'easy' | 'medium' | 'hard';
+
 export type BlockCategory =
   | 'school'
   | 'study'
@@ -232,6 +234,8 @@ export interface Roadmap {
   description: string;
   category: string;
   color: AccentColor;
+  difficulty?: DifficultyLevel; // Độ khó môn học / dự án -> tự chọn khung năng lượng & thời lượng
+  priority?: Priority; // Độ ưu tiên lộ trình -> tự đẩy lên trước khi xếp lịch
   targetDate?: string;
   createdAt: string;
   milestones: Milestone[];

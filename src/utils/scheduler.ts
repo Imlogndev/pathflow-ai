@@ -1,4 +1,5 @@
 import {
+  DifficultyLevel,
   FixedWeeklyEvent,
   LessonItem,
   LifePillar,
@@ -18,8 +19,11 @@ import {
   getWeekOfMonth,
 } from './date';
 import { getStudyProtocolMeta } from '../data/scienceMethods';
-import { getEffectiveHabits, getHabitOrderedStudyWindows } from './habits';
-import { CATEGORY_STYLES } from './styles';
+import {
+  getEffectiveHabits,
+  getEnergyMatchedWindowsForDifficulty,
+} from './habits';
+import { CATEGORY_STYLES, DIFFICULTY_META } from './styles';
 
 export interface TermPhaseInfo {
   phase: TermPhase;
@@ -124,38 +128,172 @@ interface QueuedLesson {
   roadmap: Roadmap;
   milestoneId: string;
   lesson: LessonItem;
+  difficulty: DifficultyLevel;
+  urgencyScore: number;
+}
+
+export function resolveLessonDifficulty(
+  roadmap: Roadmap,
+  lesson: LessonItem
+): DifficultyLevel {
+  if (roadmap.difficulty) {
+    // Allow an explicit high-priority long lesson inside a medium roadmap to elevate to hard
+    if (
+      roadmap.difficulty === 'medium' &&
+      lesson.priority === 'high' &&
+      lesson.estimatedMinutes >= 90
+    ) {
+      return 'hard';
+    }
+    return roadmap.difficulty;
+  }
+  if (lesson.priority === 'high' && lesson.estimatedMinutes >= 75) return 'hard';
+  if (lesson.priority === 'low' && lesson.estimatedMinutes <= 60) return 'easy';
+  return 'medium';
+}
+
+function computeUrgencyScore(
+  roadmap: Roadmap,
+  milestoneDueDate: string | undefined,
+  milestoneIdx: number,
+  lesson: LessonItem,
+  referenceDateKey: string
+): number {
+  let score = 0;
+  // Lesson priority
+  if (lesson.priority === 'high') score += 40;
+  else if (lesson.priority === 'medium') score += 20;
+  else score += 5;
+
+  // Roadmap priority
+  if (roadmap.priority === 'high') score += 25;
+  else if (roadmap.priority === 'medium') score += 12;
+
+  // Difficulty weight (harder subjects need earlier start so there's no last-minute panic)
+  const diff = resolveLessonDifficulty(roadmap, lesson);
+  if (diff === 'hard') score += 22;
+  else if (diff === 'medium') score += 10;
+
+  // Deadline proximity
+  const due = milestoneDueDate || roadmap.targetDate;
+  if (due) {
+    const daysLeft = daysBetween(referenceDateKey, due);
+    if (daysLeft <= 7) score += 45;
+    else if (daysLeft <= 14) score += 30;
+    else if (daysLeft <= 30) score += 15;
+  }
+
+  // Respect prerequisite milestone order inside the same roadmap
+  score -= milestoneIdx * 8;
+  return score;
 }
 
 /**
- * Interleaving Queue (Rohrer & Taylor, 2007):
- * Round-robins across distinct roadmaps/subjects so learners interleave topics
- * instead of massing one subject endlessly.
+ * Priority + Deadline + Difficulty-Weighted Interleaving Queue:
+ * 1. Sorts lessons inside each roadmap respecting milestone order & high priority/deadline first.
+ * 2. Weights hard/high-priority roadmaps higher (~2:1 ratio vs easy subjects) so total weekly
+ *    study time matches cognitive difficulty.
+ * 3. Interleaves across subjects (Rohrer & Taylor, 2007) avoiding consecutive identical subjects.
  */
-function buildInterleavedLessonQueue(roadmaps: Roadmap[]): QueuedLesson[] {
-  const perRoadmap: QueuedLesson[][] = [];
-  for (const rm of roadmaps) {
-    const list: QueuedLesson[] = [];
-    for (const ms of rm.milestones) {
-      for (const ls of ms.lessons) {
-        if (!ls.completed) {
-          list.push({ roadmap: rm, milestoneId: ms.id, lesson: ls });
-        }
-      }
-    }
-    if (list.length > 0) perRoadmap.push(list);
+function buildInterleavedLessonQueue(
+  roadmaps: Roadmap[],
+  referenceDateKey: string
+): QueuedLesson[] {
+  interface RoadmapBucket {
+    roadmapId: string;
+    weight: number;
+    topUrgency: number;
+    items: QueuedLesson[];
+    cursor: number;
   }
 
-  const interleaved: QueuedLesson[] = [];
-  let maxLen = 0;
-  for (const arr of perRoadmap) {
-    if (arr.length > maxLen) maxLen = arr.length;
-  }
-  for (let i = 0; i < maxLen; i++) {
-    for (const arr of perRoadmap) {
-      if (i < arr.length) interleaved.push(arr[i]);
+  const buckets: RoadmapBucket[] = [];
+
+  for (const rm of roadmaps) {
+    const items: QueuedLesson[] = [];
+    rm.milestones.forEach((ms, msIdx) => {
+      const sortedLessons = [...ms.lessons]
+        .filter((ls) => !ls.completed)
+        .sort((a, b) => {
+          const prioRank = (p: string) => (p === 'high' ? 3 : p === 'medium' ? 2 : 1);
+          return prioRank(b.priority) - prioRank(a.priority);
+        });
+
+      for (const ls of sortedLessons) {
+        const diff = resolveLessonDifficulty(rm, ls);
+        const urgency = computeUrgencyScore(rm, ms.dueDate, msIdx, ls, referenceDateKey);
+        items.push({
+          roadmap: rm,
+          milestoneId: ms.id,
+          lesson: ls,
+          difficulty: diff,
+          urgencyScore: urgency,
+        });
+      }
+    });
+
+    if (items.length > 0) {
+      const rmDiff: DifficultyLevel = rm.difficulty ?? items[0].difficulty;
+      const baseWeight = DIFFICULTY_META[rmDiff].weight;
+      const prioBonus = rm.priority === 'high' ? 1 : 0;
+      buckets.push({
+        roadmapId: rm.id,
+        weight: Math.min(4, baseWeight + prioBonus),
+        topUrgency: Math.max(...items.map((it) => it.urgencyScore)),
+        items,
+        cursor: 0,
+      });
     }
   }
-  return interleaved;
+
+  // Order roadmap buckets by highest urgency / priority first
+  buckets.sort((a, b) => b.topUrgency - a.topUrgency || b.weight - a.weight);
+
+  // Weighted interleaved schedule cycle (e.g. Hard=3, Medium=2, Easy=1) without consecutive repeats
+  const weightedQueue: QueuedLesson[] = [];
+  const totalSlotsNeeded = Math.max(
+    buckets.reduce((s, b) => s + b.items.length, 0),
+    buckets.reduce((s, b) => s + b.weight, 0) * 3
+  );
+  const credits = buckets.map((b) => b.weight);
+  let lastRoadmapId = '';
+
+  for (let step = 0; step < Math.min(totalSlotsNeeded, 120); step++) {
+    if (buckets.length === 0) break;
+    // Reset round credits when all exhausted
+    if (credits.every((c) => c <= 0)) {
+      buckets.forEach((b, idx) => {
+        credits[idx] = b.weight;
+      });
+    }
+
+    // Pick bucket with highest remaining credit & urgency, avoiding consecutive duplicate if possible
+    let bestIdx = -1;
+    for (let i = 0; i < buckets.length; i++) {
+      if (credits[i] <= 0) continue;
+      if (buckets.length > 1 && buckets[i].roadmapId === lastRoadmapId) continue;
+      if (
+        bestIdx === -1 ||
+        credits[i] > credits[bestIdx] ||
+        (credits[i] === credits[bestIdx] && buckets[i].topUrgency > buckets[bestIdx].topUrgency)
+      ) {
+        bestIdx = i;
+      }
+    }
+    if (bestIdx === -1) {
+      bestIdx = credits.findIndex((c) => c > 0);
+    }
+    if (bestIdx === -1) break;
+
+    const bucket = buckets[bestIdx];
+    const nextItem = bucket.items[bucket.cursor % bucket.items.length];
+    bucket.cursor += 1;
+    credits[bestIdx] -= 1;
+    lastRoadmapId = bucket.roadmapId;
+    weightedQueue.push(nextItem);
+  }
+
+  return weightedQueue;
 }
 
 export interface PillarBreakdown {
@@ -405,8 +543,8 @@ export function generateBalancedWeekSchedule(
   const userMode = profile.userMode ?? 'student';
   let shiftsCount = 0;
 
-  // Prepare interleaved uncompleted roadmap tasks / lessons queue (Rohrer & Taylor, 2007)
-  const lessonQueue = buildInterleavedLessonQueue(roadmaps);
+  // Prepare priority + deadline + difficulty-weighted interleaved queue
+  const lessonQueue = buildInterleavedLessonQueue(roadmaps, weekDates[0]);
   let lessonCursor = options?.initialLessonCursor ?? 0;
   let studyBlocksCount = 0;
 
@@ -880,69 +1018,96 @@ export function generateBalancedWeekSchedule(
         ? 2
         : 1;
 
-    // Personalized habit-ordered study windows (chronotype + learned completion history)
-    const studyWindows = getHabitOrderedStudyWindows(
-      profile,
-      primaryStudyDuration,
-      options?.historyBlocks
-    );
-
+    // Cognitive-Energy-Matched Placement:
+    // - Pick next prioritized/weighted lesson first, then place Hard -> Peak (90p),
+    //   Medium -> Steady/Peak (60-75p), Easy -> Low/Transition (45-60p)!
     let placedStudyToday = 0;
-    for (const win of studyWindows) {
-      if (placedStudyToday >= studyTargetForDay) break;
-      if (isFree(occ, win.start, win.start + win.duration, Math.max(10, primaryBreakBuffer))) {
-        const picked = pickNextLesson();
-        const phasePrefix =
-          dayPhase === 'pre-term'
-            ? 'Chạy đà trước kỳ'
-            : dayPhase === 'exam-sprint'
-            ? 'Luyện đề & Tự kiểm tra'
-            : 'Tự học sâu';
-        const title = picked
-          ? `${phasePrefix}: ${picked.lesson.title}`
-          : dayPhase === 'pre-term'
-          ? 'Chạy đà trước kỳ: Đọc trước khung kiến thức & kỹ năng nền'
+    for (let slotAttempt = 0; slotAttempt < studyTargetForDay; slotAttempt++) {
+      const picked = pickNextLesson();
+      const effectiveDiff: DifficultyLevel =
+        picked?.difficulty ?? (slotAttempt === 0 ? 'hard' : 'easy');
+
+      const matchedWindows = getEnergyMatchedWindowsForDifficulty(
+        profile,
+        effectiveDiff,
+        primaryStudyDuration,
+        options?.historyBlocks
+      );
+
+      const chosenWin = matchedWindows.find((w) =>
+        isFree(occ, w.start, w.start + w.duration, Math.max(10, primaryBreakBuffer))
+      );
+
+      if (!chosenWin) continue;
+
+      const diffMeta = DIFFICULTY_META[effectiveDiff];
+      const phasePrefix =
+        dayPhase === 'pre-term'
+          ? 'Chạy đà trước kỳ'
           : dayPhase === 'exam-sprint'
-          ? 'Practice Testing: Giải đề tổng hợp không nhìn tài liệu'
-          : 'Tự học & Gợi nhớ chủ động (Active Recall)';
+          ? 'Luyện đề & Tự kiểm tra'
+          : effectiveDiff === 'hard'
+          ? 'Học sâu (Môn khó)'
+          : effectiveDiff === 'easy'
+          ? 'Học nhẹ'
+          : 'Tự học';
 
-        const scienceNote =
-          dayPhase === 'pre-term'
-            ? 'Priming trước khai giảng: đọc lướt khái niệm cốt lõi nhẹ nhàng, không áp lực.'
-            : dayPhase === 'exam-sprint'
-            ? 'Testing Effect (Roediger & Karpicke, 2006): Tự làm đề & gấp sách kiểm tra lỗ hổng kiến thức.'
-            : `${protocol.name}: Dành 15 phút cuối gấp tài liệu tự nhắc lại (Active Recall) rồi nghỉ thật ${protocol.breakMinutes} phút.`;
+      const title = picked
+        ? `${phasePrefix}: ${picked.lesson.title}`
+        : dayPhase === 'pre-term'
+        ? 'Chạy đà trước kỳ: Đọc trước khung kiến thức & kỹ năng nền'
+        : dayPhase === 'exam-sprint'
+        ? 'Practice Testing: Giải đề tổng hợp không nhìn tài liệu'
+        : 'Tự học & Gợi nhớ chủ động (Active Recall)';
 
-        generated.push({
-          id: createId('tb'),
-          date: dk,
-          title,
-          description: picked
-            ? `Lộ trình "${picked.roadmap.title}". ${scienceNote}`
-            : scienceNote,
-          startMinute: win.start,
-          durationMinutes: win.duration,
-          category: dayPhase === 'exam-sprint' ? 'review' : win.cat,
-          priority: picked?.lesson.priority ?? 'high',
-          completed: false,
-          isAutoGenerated: true,
-          scienceTag: studyTagForPhase(dayPhase),
-          linkedRoadmapId: picked?.roadmap.id,
-          linkedMilestoneId: picked?.milestoneId,
-          linkedLessonId: picked?.lesson.id,
-        });
-        occ.push({ start: win.start, end: win.start + win.duration });
-        if (!dayPrimaryTopic[dk]) {
-          dayPrimaryTopic[dk] = {
-            title: picked?.lesson.title ?? title,
-            roadmapId: picked?.roadmap.id,
-            milestoneId: picked?.milestoneId,
-            lessonId: picked?.lesson.id,
-          };
-        }
-        placedStudyToday += 1;
-        studyBlocksCount += 1;
+      const energyExplanation = `Khớp năng lượng: ${diffMeta.shortLabel} → ${chosenWin.label} (${chosenWin.duration}p).`;
+      const scienceNote =
+        dayPhase === 'pre-term'
+          ? `${energyExplanation} Priming trước khai giảng nhẹ nhàng, không áp lực.`
+          : dayPhase === 'exam-sprint'
+          ? `${energyExplanation} Testing Effect (Roediger & Karpicke, 2006): Tự giải đề & kiểm tra lỗ hổng.`
+          : `${energyExplanation} ${protocol.shortLabel}: 15p cuối gấp sách tự nhắc lại (Active Recall), nghỉ ${protocol.breakMinutes}p.`;
+
+      const computedTag =
+        dayPhase === 'pre-term'
+          ? `Pre-Term · ${diffMeta.shortLabel}`
+          : dayPhase === 'exam-sprint'
+          ? `Ôn thi · ${diffMeta.shortLabel}`
+          : effectiveDiff === 'hard'
+          ? `Khó · ${chosenWin.label}`
+          : effectiveDiff === 'easy'
+          ? `Nhẹ · ${chosenWin.label}`
+          : `${studyTagForPhase(dayPhase)}`;
+
+      generated.push({
+        id: createId('tb'),
+        date: dk,
+        title,
+        description: picked
+          ? `Lộ trình "${picked.roadmap.title}". ${scienceNote}`
+          : scienceNote,
+        startMinute: chosenWin.start,
+        durationMinutes: chosenWin.duration,
+        category: dayPhase === 'exam-sprint' ? 'review' : chosenWin.cat,
+        priority: picked?.lesson.priority ?? (effectiveDiff === 'hard' ? 'high' : 'medium'),
+        completed: false,
+        isAutoGenerated: true,
+        scienceTag: computedTag,
+        linkedRoadmapId: picked?.roadmap.id,
+        linkedMilestoneId: picked?.milestoneId,
+        linkedLessonId: picked?.lesson.id,
+      });
+      occ.push({ start: chosenWin.start, end: chosenWin.start + chosenWin.duration });
+      if (!dayPrimaryTopic[dk]) {
+        dayPrimaryTopic[dk] = {
+          title: picked?.lesson.title ?? title,
+          roadmapId: picked?.roadmap.id,
+          milestoneId: picked?.milestoneId,
+          lessonId: picked?.lesson.id,
+        };
       }
+      placedStudyToday += 1;
+      studyBlocksCount += 1;
     }
 
     // Spaced Repetition (+24h Active Recall after overnight Sleep Consolidation — Cepeda 2006 & Mazza 2016)

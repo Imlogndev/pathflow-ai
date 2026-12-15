@@ -1,9 +1,20 @@
 import {
   Chronotype,
+  DifficultyLevel,
   TimelineBlock,
   UserHabitProfile,
   UserLifestyleProfile,
 } from '../types';
+
+export type CognitiveEnergyTier = 'peak' | 'steady' | 'low';
+
+export interface EnergyStudyWindow {
+  start: number;
+  maxDuration: number;
+  energy: CognitiveEnergyTier;
+  cat: 'deep-focus' | 'study' | 'review';
+  label: string;
+}
 
 export const DEFAULT_HABIT_PROFILE: UserHabitProfile = {
   chronotype: 'day-balanced',
@@ -142,11 +153,19 @@ export function analyzeUserCompletionHabits(
   };
 }
 
-export function getHabitOrderedStudyWindows(
+/**
+ * Returns cognitive-energy-tiered study windows tailored to THIS user's chronotype,
+ * preferred study period, and learned real completion history.
+ * - Hard subjects/tasks are matched to 'peak' windows first (90m Deep Focus).
+ * - Medium subjects match 'steady' -> 'peak' -> 'low' (60-75m).
+ * - Easy subjects match 'low' -> 'steady' -> 'peak' (45-60m) so golden peak hours aren't wasted!
+ */
+export function getEnergyMatchedWindowsForDifficulty(
   profile: UserLifestyleProfile,
-  primaryDuration: number,
+  difficulty: DifficultyLevel,
+  primaryProtocolDuration: number,
   historyBlocks?: TimelineBlock[]
-): { start: number; duration: number; cat: 'deep-focus' | 'study' | 'review' }[] {
+): { start: number; duration: number; cat: 'deep-focus' | 'study' | 'review'; energy: CognitiveEnergyTier; label: string }[] {
   const habits = getEffectiveHabits(profile);
   const learned =
     habits.autoAdaptFromHistory && historyBlocks
@@ -158,34 +177,92 @@ export function getHabitOrderedStudyWindows(
       ? habits.preferredStudyPeriod
       : learned;
 
-  const morningWins: { start: number; duration: number; cat: 'deep-focus' | 'study' | 'review' }[] =
-    habits.chronotype === 'early-bird'
-      ? [
-          { start: 6 * 60 + 30, duration: primaryDuration, cat: 'deep-focus' },
-          { start: 9 * 60, duration: primaryDuration, cat: 'deep-focus' },
-        ]
-      : [
-          { start: 9 * 60, duration: primaryDuration, cat: 'deep-focus' },
-          { start: 7 * 60 + 30, duration: Math.min(75, primaryDuration), cat: 'review' },
-        ];
-
-  const afternoonWins: { start: number; duration: number; cat: 'deep-focus' | 'study' | 'review' }[] = [
-    { start: 14 * 60 + 15, duration: primaryDuration, cat: 'deep-focus' },
-    { start: 16 * 60 + 15, duration: 60, cat: 'review' },
-  ];
-
-  const eveningWins: { start: number; duration: number; cat: 'deep-focus' | 'study' | 'review' }[] = [
-    { start: 19 * 60 + 30, duration: Math.min(90, primaryDuration), cat: 'study' },
-    { start: 21 * 60, duration: 60, cat: 'review' },
-  ];
-
-  if (preferred === 'morning') return [...morningWins, ...afternoonWins, ...eveningWins];
-  if (preferred === 'afternoon') return [...afternoonWins, ...morningWins, ...eveningWins];
-  if (preferred === 'evening' || habits.chronotype === 'night-owl') {
-    return [...eveningWins, ...afternoonWins, ...morningWins];
-  }
+  // Base energy windows by Chronotype
+  let pool: EnergyStudyWindow[];
   if (habits.chronotype === 'early-bird') {
-    return [...morningWins, ...afternoonWins, ...eveningWins];
+    pool = [
+      { start: 6 * 60 + 30, maxDuration: 90, energy: 'peak', cat: 'deep-focus', label: 'Đỉnh sáng sớm' },
+      { start: 9 * 60, maxDuration: 90, energy: 'peak', cat: 'deep-focus', label: 'Đỉnh buổi sáng' },
+      { start: 14 * 60, maxDuration: 75, energy: 'steady', cat: 'study', label: 'Ổn định đầu chiều' },
+      { start: 16 * 60, maxDuration: 60, energy: 'steady', cat: 'study', label: 'Ổn định cuối chiều' },
+      { start: 19 * 60 + 15, maxDuration: 60, energy: 'low', cat: 'review', label: 'Nhẹ buổi tối' },
+    ];
+  } else if (habits.chronotype === 'night-owl') {
+    pool = [
+      { start: 19 * 60 + 30, maxDuration: 90, energy: 'peak', cat: 'deep-focus', label: 'Đỉnh buổi tối' },
+      { start: 14 * 60 + 30, maxDuration: 90, energy: 'peak', cat: 'deep-focus', label: 'Đỉnh buổi chiều' },
+      { start: 16 * 60 + 15, maxDuration: 75, energy: 'steady', cat: 'study', label: 'Ổn định cuối chiều' },
+      { start: 10 * 60, maxDuration: 75, energy: 'steady', cat: 'study', label: 'Ổn định cuối sáng' },
+      { start: 21 * 60 + 15, maxDuration: 60, energy: 'low', cat: 'review', label: 'Nhẹ tối muộn' },
+      { start: 8 * 60, maxDuration: 60, energy: 'low', cat: 'review', label: 'Nhẹ đầu sáng' },
+    ];
+  } else {
+    // day-balanced
+    pool = [
+      { start: 9 * 60, maxDuration: 90, energy: 'peak', cat: 'deep-focus', label: 'Đỉnh buổi sáng' },
+      { start: 14 * 60 + 15, maxDuration: 90, energy: 'peak', cat: 'deep-focus', label: 'Đỉnh đầu chiều' },
+      { start: 7 * 60 + 30, maxDuration: 75, energy: 'steady', cat: 'study', label: 'Ổn định sáng sớm' },
+      { start: 16 * 60 + 15, maxDuration: 75, energy: 'steady', cat: 'study', label: 'Ổn định cuối chiều' },
+      { start: 19 * 60 + 30, maxDuration: 60, energy: 'low', cat: 'review', label: 'Nhẹ buổi tối' },
+      { start: 21 * 60, maxDuration: 45, energy: 'low', cat: 'review', label: 'Nhẹ cuối ngày' },
+    ];
   }
-  return [...morningWins, ...afternoonWins, ...eveningWins];
+
+  // Promote user's explicit preferred period (or learned best period) to 'peak'
+  if (preferred) {
+    pool = pool.map((w) => {
+      const period =
+        w.start < 12 * 60 ? 'morning' : w.start < 18 * 60 ? 'afternoon' : 'evening';
+      if (period === preferred && w.energy !== 'peak') {
+        return { ...w, energy: 'peak' as const, maxDuration: Math.max(w.maxDuration, 90) };
+      }
+      return w;
+    });
+  }
+
+  // Order energy tiers strictly by task difficulty!
+  const tierPriority: Record<DifficultyLevel, CognitiveEnergyTier[]> = {
+    hard: ['peak', 'steady', 'low'],
+    medium: ['steady', 'peak', 'low'],
+    easy: ['low', 'steady', 'peak'],
+  };
+
+  // Optimal block duration proportional to difficulty (and respecting chosen study protocol)
+  const targetDuration =
+    difficulty === 'hard'
+      ? Math.min(90, Math.max(60, primaryProtocolDuration))
+      : difficulty === 'medium'
+      ? Math.min(75, Math.max(60, primaryProtocolDuration))
+      : 45;
+
+  const ordered: EnergyStudyWindow[] = [];
+  for (const tier of tierPriority[difficulty]) {
+    ordered.push(...pool.filter((w) => w.energy === tier));
+  }
+
+  return ordered.map((w) => ({
+    start: w.start,
+    duration: Math.min(w.maxDuration, targetDuration),
+    cat:
+      difficulty === 'hard'
+        ? 'deep-focus'
+        : difficulty === 'easy'
+        ? 'review'
+        : w.cat,
+    energy: w.energy,
+    label: w.label,
+  }));
+}
+
+export function getHabitOrderedStudyWindows(
+  profile: UserLifestyleProfile,
+  primaryDuration: number,
+  historyBlocks?: TimelineBlock[]
+): { start: number; duration: number; cat: 'deep-focus' | 'study' | 'review' }[] {
+  return getEnergyMatchedWindowsForDifficulty(
+    profile,
+    'medium',
+    primaryDuration,
+    historyBlocks
+  );
 }

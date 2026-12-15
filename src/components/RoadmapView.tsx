@@ -26,6 +26,7 @@ import {
 import {
   AccentColor,
   AppData,
+  DifficultyLevel,
   LessonItem,
   LessonResource,
   Milestone,
@@ -36,7 +37,7 @@ import {
 import { createId, formatDurationVi, formatShortDateVi } from '../utils/date';
 import { encodeRoadmapToShareUrl } from '../utils/roadmapShare';
 import { getRoadmapStats } from '../utils/storage';
-import { ACCENT_STYLES, PRIORITY_STYLES } from '../utils/styles';
+import { ACCENT_STYLES, DIFFICULTY_META, PRIORITY_STYLES } from '../utils/styles';
 import { detectResourceType } from '../services/importService';
 import { Modal } from './Modal';
 import { StudyNowModal } from './StudyNowModal';
@@ -101,8 +102,10 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   const [editingRoadmap, setEditingRoadmap] = useState<Roadmap | null>(null);
   const [rmTitle, setRmTitle] = useState('');
   const [rmDesc, setRmDesc] = useState('');
-  const [rmCategory, setRmCategory] = useState('Lập trình');
+  const [rmCategory, setRmCategory] = useState('Học tập');
   const [rmColor, setRmColor] = useState<AccentColor>('indigo');
+  const [rmDifficulty, setRmDifficulty] = useState<DifficultyLevel>('medium');
+  const [rmPriority, setRmPriority] = useState<Priority>('medium');
   const [rmTargetDate, setRmTargetDate] = useState('');
 
   // Milestone modal state
@@ -137,8 +140,10 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     setEditingRoadmap(null);
     setRmTitle('');
     setRmDesc('');
-    setRmCategory('Lập trình');
+    setRmCategory('Học tập');
     setRmColor('indigo');
+    setRmDifficulty('medium');
+    setRmPriority('medium');
     setRmTargetDate('');
     setRoadmapModalOpen(true);
   };
@@ -149,6 +154,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     setRmDesc(rm.description);
     setRmCategory(rm.category);
     setRmColor(rm.color);
+    setRmDifficulty(rm.difficulty ?? 'medium');
+    setRmPriority(rm.priority ?? 'medium');
     setRmTargetDate(rm.targetDate ?? '');
     setRoadmapModalOpen(true);
   };
@@ -163,6 +170,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         description: rmDesc.trim(),
         category: rmCategory.trim() || 'Học tập',
         color: rmColor,
+        difficulty: rmDifficulty,
+        priority: rmPriority,
         targetDate: rmTargetDate || undefined,
       });
     } else {
@@ -172,6 +181,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         description: rmDesc.trim(),
         category: rmCategory.trim() || 'Học tập',
         color: rmColor,
+        difficulty: rmDifficulty,
+        priority: rmPriority,
         targetDate: rmTargetDate || undefined,
         createdAt: new Date().toISOString(),
         milestones: [
@@ -540,6 +551,65 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                     {activeRoadmap.description}
                   </p>
                 )}
+
+                {/* Quick Inline Difficulty & Priority Selector for Smart Energy-Matched Scheduling */}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <div className="inline-flex items-center gap-1 text-[11px]">
+                    <span className="text-zinc-400 mr-0.5">Độ khó:</span>
+                    {(['hard', 'medium', 'easy'] as DifficultyLevel[]).map((d) => {
+                      const active = (activeRoadmap.difficulty ?? 'medium') === d;
+                      const meta = DIFFICULTY_META[d];
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            onUpdateRoadmap({ ...activeRoadmap, difficulty: d });
+                            onNotify(
+                              `Đã đặt "${activeRoadmap.title}" là ${meta.label} (${meta.energyHint}).`
+                            );
+                          }}
+                          className={`px-2 py-0.5 rounded-md border font-medium transition-colors ${
+                            active
+                              ? meta.className
+                              : 'border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:border-zinc-400'
+                          }`}
+                          title={meta.energyHint}
+                        >
+                          {meta.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="inline-flex items-center gap-1 text-[11px]">
+                    <span className="text-zinc-400 mr-0.5">Ưu tiên:</span>
+                    {(['high', 'medium', 'low'] as Priority[]).map((p) => {
+                      const active = (activeRoadmap.priority ?? 'medium') === p;
+                      const pst = PRIORITY_STYLES[p];
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => {
+                            onUpdateRoadmap({ ...activeRoadmap, priority: p });
+                            onNotify(`Đã chuyển ưu tiên lộ trình sang mức ${pst.label}.`);
+                          }}
+                          className={`px-2 py-0.5 rounded-md border font-medium transition-colors ${
+                            active
+                              ? pst.className
+                              : 'border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:border-zinc-400'
+                          }`}
+                        >
+                          {pst.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <p className="text-[11px] text-zinc-400">
+                  ⚡ Thuật toán xếp lịch: {DIFFICULTY_META[activeRoadmap.difficulty ?? 'medium'].energyHint}
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -1054,6 +1124,37 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 onChange={(e) => setRmTargetDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                Độ khó môn / dự án (Khớp năng lượng não)
+              </label>
+              <select
+                value={rmDifficulty}
+                onChange={(e) => setRmDifficulty(e.target.value as DifficultyLevel)}
+                className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="hard">Khó — Xếp giờ Đỉnh năng lượng (90p · Tỷ trọng cao)</option>
+                <option value="medium">Trung bình — Khung ổn định (60–75p)</option>
+                <option value="easy">Dễ / Nhẹ — Khung nhẹ/chuyển tiếp (45p)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                Thứ tự ưu tiên xếp lịch
+              </label>
+              <select
+                value={rmPriority}
+                onChange={(e) => setRmPriority(e.target.value as Priority)}
+                className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="high">Cao (Xếp trước &amp; ưu tiên đầu tuần)</option>
+                <option value="medium">Trung bình (Cân bằng)</option>
+                <option value="low">Thấp (Lấp vào khung rảnh nhẹ)</option>
+              </select>
             </div>
           </div>
 
