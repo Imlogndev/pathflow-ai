@@ -51,6 +51,9 @@ export function plantGardenTree(
   const list = [next, ...existing].slice(0, 48);
   try {
     localStorage.setItem(`${GARDEN_PREFIX}${userId}`, JSON.stringify(list));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('pathflow:garden-updated'));
+    }
   } catch {
     // ignore storage quota
   }

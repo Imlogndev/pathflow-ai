@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Flame, Trees, Sparkles } from 'lucide-react';
 import { TimelineBlock } from '../types';
 import { buildConsistencyHeatmap } from '../utils/heatmap';
@@ -29,7 +29,17 @@ export const ConsistencyHeatmap: React.FC<ConsistencyHeatmapProps> = ({
     () => buildConsistencyHeatmap(blocks, today, 84),
     [blocks, today]
   );
-  const gardenTrees = useMemo(() => loadFocusGarden(userId), [userId, blocks.length]);
+  const [gardenVersion, setGardenVersion] = useState(0);
+  useEffect(() => {
+    const onUpdated = () => setGardenVersion((v) => v + 1);
+    window.addEventListener('pathflow:garden-updated', onUpdated);
+    return () => window.removeEventListener('pathflow:garden-updated', onUpdated);
+  }, []);
+
+  const gardenTrees = useMemo(
+    () => loadFocusGarden(userId),
+    [userId, blocks.length, gardenVersion]
+  );
 
   return (
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
