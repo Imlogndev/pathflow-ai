@@ -6,6 +6,12 @@ import {
   createEmptyFunnelStore,
 } from '../analytics';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
+import {
+  FOCUS_YOUTUBE_STATIONS,
+  buildYouTubeEmbedUrl,
+  evaluateFocusClaimEligibility,
+  extractYouTubeVideoId,
+} from '../focusSanctuaryRules';
 
 describe('V8 Full-Stack Investor & Production Readiness', () => {
   it('provides curated neutral UGC Community Study Packs with valid MCQs and SM-2 flashcards', () => {
@@ -39,5 +45,36 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
     const state = ErrorBoundary.getDerivedStateFromError(new Error('Simulated UI fault'));
     expect(state.hasError).toBe(true);
     expect(state.errorMessage).toBe('Simulated UI fault');
+  });
+
+  it('blocks early Focus tree/XP cheating below 80% real elapsed focus time', () => {
+    // 1 second into a 50-minute session -> MUST be blocked (0 credited minutes)
+    const early = evaluateFocusClaimEligibility(50, 1);
+    expect(early.eligible).toBe(false);
+    expect(early.creditedMinutes).toBe(0);
+    expect(early.remainingSecondsToUnlock).toBe(40 * 60 - 1);
+
+    // 39m59s into 50m -> still locked (79.9%)
+    const almostThere = evaluateFocusClaimEligibility(50, 40 * 60 - 1);
+    expect(almostThere.eligible).toBe(false);
+
+    // 40m00s into 50m -> unlocked with exact 40 credited minutes (never inflated to 50)
+    const unlocked = evaluateFocusClaimEligibility(50, 40 * 60);
+    expect(unlocked.eligible).toBe(true);
+    expect(unlocked.creditedMinutes).toBe(40);
+  });
+
+  it('parses YouTube Piano & Rain focus URLs cleanly into privacy-enhanced embeds', () => {
+    expect(FOCUS_YOUTUBE_STATIONS[0].videoId).toBe('KZIeCradL0c');
+    expect(
+      extractYouTubeVideoId(
+        'https://www.youtube.com/watch?v=KZIeCradL0c&list=RDKZIeCradL0c&start_radio=1&t=5978s'
+      )
+    ).toBe('KZIeCradL0c');
+    expect(extractYouTubeVideoId('https://youtu.be/jfKfPfyJRdk')).toBe('jfKfPfyJRdk');
+    expect(extractYouTubeVideoId('https://example.com/not-youtube')).toBeNull();
+    expect(buildYouTubeEmbedUrl('KZIeCradL0c')).toContain(
+      'https://www.youtube-nocookie.com/embed/KZIeCradL0c'
+    );
   });
 });

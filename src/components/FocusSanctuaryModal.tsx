@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Play,
@@ -9,6 +9,10 @@ import {
   CheckCircle2,
   Sparkles,
   Trees,
+  Lock,
+  Music,
+  Sliders,
+  Link2,
 } from 'lucide-react';
 import {
   AMBIENT_CHANNELS,
@@ -21,6 +25,12 @@ import {
   plantGardenTree,
   TREE_SPECIES_META,
 } from '../utils/focusGarden';
+import {
+  FOCUS_YOUTUBE_STATIONS,
+  buildYouTubeEmbedUrl,
+  evaluateFocusClaimEligibility,
+  extractYouTubeVideoId,
+} from '../utils/focusSanctuaryRules';
 import { launchCelebrationConfetti } from '../utils/confetti';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
 
@@ -49,10 +59,19 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   const [totalMinutes, setTotalMinutes] = useState(
     initialMinutes >= 15 && initialMinutes <= 120 ? initialMinutes : 50
   );
-  const [secondsLeft, setSecondsLeft] = useState(totalMinutes * 60);
+  const [focusedSeconds, setFocusedSeconds] = useState(0);
   const [running, setRunning] = useState(false);
   const [completedNow, setCompletedNow] = useState(false);
   const [species, setSpecies] = useState<FocusGardenTree['species']>('sakura');
+
+  // Audio panel: default to YouTube Piano & Rain music (far warmer & more accessible!)
+  const [audioTab, setAudioTab] = useState<'youtube' | 'mixer'>('youtube');
+  const [activeVideoId, setActiveVideoId] = useState<string>(
+    FOCUS_YOUTUBE_STATIONS[0].videoId
+  );
+  const [customYtUrl, setCustomYtUrl] = useState('');
+  const [customYtError, setCustomYtError] = useState('');
+
   const [volumes, setVolumes] = useState<Record<AmbientChannelId, number>>({
     rain: 0,
     brown: 0,
@@ -61,6 +80,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   });
 
   const engineRef = useRef<AmbientSoundEngine | null>(null);
+  const lastTickMsRef = useRef<number | null>(null);
+  const hasClaimedRef = useRef(false);
 
   useEffect(() => {
     if (open) {
@@ -70,9 +91,11 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
           ? initialMinutes
           : 50;
       setTotalMinutes(mins);
-      setSecondsLeft(mins * 60);
+      setFocusedSeconds(0);
       setRunning(false);
       setCompletedNow(false);
+      hasClaimedRef.current = false;
+      lastTickMsRef.current = null;
     } else {
       engineRef.current?.stopAll();
     }
@@ -81,32 +104,60 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     };
   }, [open, initialTaskTitle, initialMinutes]);
 
-  const finishFocusSession = () => {
+  const totalSeconds = totalMinutes * 60;
+  const secondsLeft = Math.max(0, totalSeconds - focusedSeconds);
+
+  const eligibility = useMemo(
+    () => evaluateFocusClaimEligibility(totalMinutes, focusedSeconds),
+    [totalMinutes, focusedSeconds]
+  );
+
+  const finishFocusSession = (forceFullSeconds?: number) => {
+    if (hasClaimedRef.current) return;
+    const effectiveFocused =
+      typeof forceFullSeconds === 'number' ? forceFullSeconds : focusedSeconds;
+    const check = evaluateFocusClaimEligibility(totalMinutes, effectiveFocused);
+    // Strict anti-cheat guard: refuse rewarding trees/XP under 80% real focus time
+    if (!check.eligible) return;
+
+    hasClaimedRef.current = true;
     setRunning(false);
     setCompletedNow(true);
-    setSecondsLeft(0);
+    setFocusedSeconds(totalSeconds);
     playFocusCompleteChime();
     launchCelebrationConfetti();
-    notifyFocusCompleteBrowser(taskTitle, totalMinutes);
+    notifyFocusCompleteBrowser(taskTitle, check.creditedMinutes);
     plantGardenTree(userId, {
       title: taskTitle,
-      minutes: totalMinutes,
+      minutes: check.creditedMinutes,
       species,
     });
-    onSessionCompleted(totalMinutes, taskTitle);
+    onSessionCompleted(check.creditedMinutes, taskTitle);
   };
 
+  // Real elapsed timer with capped delta (prevents clock-jump cheating while staying smooth)
   useEffect(() => {
-    if (!open || !running) return;
-    if (secondsLeft <= 0) {
-      finishFocusSession();
+    if (!open || !running) {
+      lastTickMsRef.current = null;
       return;
     }
+    lastTickMsRef.current = Date.now();
     const id = setInterval(() => {
-      setSecondsLeft((s) => Math.max(0, s - 1));
+      const now = Date.now();
+      const prev = lastTickMsRef.current ?? now;
+      lastTickMsRef.current = now;
+      // Cap each tick delta to <= 3s so users cannot cheat by jumping OS clock forward
+      const deltaSec = Math.min(3, Math.max(1, Math.round((now - prev) / 1000)));
+      setFocusedSeconds((cur) => {
+        const next = Math.min(totalSeconds, cur + deltaSec);
+        if (next >= totalSeconds) {
+          setTimeout(() => finishFocusSession(totalSeconds), 0);
+        }
+        return next;
+      });
     }, 1000);
     return () => clearInterval(id);
-  }, [open, running, secondsLeft]);
+  }, [open, running, totalSeconds]);
 
   const updateChannel = (id: AmbientChannelId, vol: number) => {
     if (!engineRef.current) {
@@ -122,29 +173,40 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       engineRef.current?.stopAll();
       setVolumes({ rain: 0, brown: 0, alpha40: 0, cafe: 0 });
     } else {
-      updateChannel('rain', 0.55);
-      updateChannel('brown', 0.35);
+      updateChannel('rain', 0.45);
+      updateChannel('brown', 0.25);
     }
+  };
+
+  const handleApplyCustomYoutube = (e: React.FormEvent) => {
+    e.preventDefault();
+    const extracted = extractYouTubeVideoId(customYtUrl);
+    if (!extracted) {
+      setCustomYtError('Link YouTube chưa hợp lệ — hãy dán dạng youtube.com/watch?v=... hoặc youtu.be/...');
+      return;
+    }
+    setActiveVideoId(extracted);
+    setCustomYtError('');
+    setCustomYtUrl('');
   };
 
   if (!open) return null;
 
-  const progress = Math.min(
-    100,
-    Math.max(0, Math.round(((totalMinutes * 60 - secondsLeft) / (totalMinutes * 60)) * 100))
-  );
+  const progress = eligibility.percentCompleted;
   const growth = getGrowthStage(completedNow ? 100 : progress);
   const radius = 112;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - progress / 100);
+  const dashOffset = circumference * (1 - (completedNow ? 100 : progress) / 100);
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
+  const unlockMinsLeft = Math.ceil(eligibility.remainingSecondsToUnlock / 60);
   const anySoundPlaying = Object.values(volumes).some((v) => v > 0);
   const spMeta = TREE_SPECIES_META[species];
+  const activeStation = FOCUS_YOUTUBE_STATIONS.find((s) => s.videoId === activeVideoId);
 
   return (
-    <div className="fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-950 text-white flex flex-col overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-950 text-white flex flex-col overflow-y-auto overflow-x-hidden">
       {/* Subtle Ambient Aura */}
       <div
         aria-hidden="true"
@@ -157,37 +219,38 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         />
       </div>
 
-      {/* Top Bar */}
-      <header className="relative z-10 px-5 sm:px-8 h-16 flex items-center justify-between border-b border-white/10 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
+      {/* Top Bar (Never clips on right edge) */}
+      <header className="relative z-10 w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3 border-b border-white/10 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
             <Trees className="w-4 h-4 text-emerald-300" />
           </div>
-          <div>
-            <p className="text-xs font-bold tracking-tight">
+          <div className="min-w-0">
+            <p className="text-xs font-bold tracking-tight truncate">
               PathFlow Sanctuary · Phòng Focus Đắm Chìm
             </p>
-            <p className="text-[10px] text-indigo-200/70">
-              {growth.label} · Trồng cây vào Vườn Năng Lượng
+            <p className="text-[10px] text-indigo-200/70 truncate">
+              {growth.label} · Học tối thiểu 80% phiên để trồng cây &amp; nhận điểm
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleMuteAll}
-            className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/10 inline-flex items-center gap-1.5 transition-colors"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/10 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            title="Bật/tắt tiếng mưa nền offline"
           >
             {anySoundPlaying ? (
               <>
-                <Volume2 className="w-3.5 h-3.5 text-emerald-300" />
-                <span className="hidden sm:inline">Âm thanh đang bật</span>
+                <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <span className="hidden md:inline">Tiếng mưa đang bật</span>
               </>
             ) : (
               <>
-                <VolumeX className="w-3.5 h-3.5 text-zinc-400" />
-                <span className="hidden sm:inline">Bật nhạc nền nhanh</span>
+                <VolumeX className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                <span className="hidden md:inline">Thêm tiếng mưa</span>
               </>
             )}
           </button>
@@ -197,7 +260,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               engineRef.current?.stopAll();
               onClose();
             }}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 transition-colors"
+            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 transition-colors shrink-0"
             aria-label="Thoát Phòng Focus"
           >
             <X className="w-4 h-4" />
@@ -206,9 +269,9 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       </header>
 
       {/* Main Immersive Center */}
-      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
         {/* Left/Center: Glowing Ring + Living Focus Tree */}
-        <div className="lg:col-span-7 flex flex-col items-center text-center space-y-5">
+        <div className="lg:col-span-6 flex flex-col items-center text-center space-y-5">
           {/* Editable Task Pill */}
           <input
             type="text"
@@ -218,7 +281,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
             className="w-full max-w-md text-center px-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
           />
 
-          {/* Circular Progress + Living SVG Plant */}
+          {/* Circular Progress + Living Plant */}
           <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 260 260">
               <circle
@@ -243,8 +306,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               />
             </svg>
 
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
-              {/* Growing Tree Visual */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6">
               <div
                 className="transition-transform duration-700"
                 style={{ transform: `scale(${0.75 + growth.stage * 0.12})` }}
@@ -260,7 +322,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               <p className="text-5xl sm:text-6xl font-bold font-mono tracking-tight tabular-nums">
                 {mm}:{ss}
               </p>
-              <span className="text-[11px] font-medium text-indigo-200/80">
+              <span className="text-[11px] font-medium text-indigo-200/85">
                 {completedNow
                   ? `Đã trồng 1 ${spMeta.label} vào Vườn của bạn!`
                   : `${progress}% · ${growth.label}`}
@@ -274,17 +336,19 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               <button
                 key={m}
                 type="button"
-                disabled={running}
+                disabled={running || focusedSeconds > 0}
                 onClick={() => {
                   setTotalMinutes(m);
-                  setSecondsLeft(m * 60);
+                  setFocusedSeconds(0);
                   setCompletedNow(false);
+                  hasClaimedRef.current = false;
                 }}
-                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors disabled:opacity-50 ${
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors disabled:opacity-45 ${
                   totalMinutes === m
                     ? 'bg-white text-zinc-950 border-white'
                     : 'bg-white/5 text-zinc-300 border-white/15 hover:bg-white/10'
                 }`}
+                title={focusedSeconds > 0 ? 'Bấm đặt lại đồng hồ để đổi thời lượng' : undefined}
               >
                 {m} phút
               </button>
@@ -307,125 +371,236 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
             ))}
           </div>
 
-          {/* Main Controls */}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                if (completedNow) {
-                  setSecondsLeft(totalMinutes * 60);
-                  setCompletedNow(false);
-                  setRunning(true);
-                  return;
-                }
-                setRunning((r) => !r);
-              }}
-              className="px-7 py-3 rounded-2xl text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30 inline-flex items-center gap-2 transition-all"
-            >
-              {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              {completedNow ? 'Trồng cây mới' : running ? 'Tạm dừng' : 'Bắt đầu tập trung'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setRunning(false);
-                setCompletedNow(false);
-                setSecondsLeft(totalMinutes * 60);
-              }}
-              className="p-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-zinc-200"
-              title="Đặt lại đồng hồ"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-
-            {!completedNow && (
+          {/* Main Controls + Anti-Cheat Reward Lock */}
+          <div className="flex flex-col items-center gap-2.5 pt-1 w-full">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={finishFocusSession}
-                className="px-4 py-3 rounded-2xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 inline-flex items-center gap-1.5 transition-colors"
-                title="Đánh dấu hoàn thành phiên sớm để nhận cây & điểm thưởng"
+                onClick={() => {
+                  if (completedNow) {
+                    setFocusedSeconds(0);
+                    setCompletedNow(false);
+                    hasClaimedRef.current = false;
+                    setRunning(true);
+                    return;
+                  }
+                  setRunning((r) => !r);
+                }}
+                className="px-7 py-3 rounded-2xl text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30 inline-flex items-center gap-2 transition-all"
               >
-                <CheckCircle2 className="w-4 h-4" />
-                Hoàn thành &amp; Nhận cây
+                {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                {completedNow ? 'Trồng cây mới' : running ? 'Tạm dừng' : 'Bắt đầu tập trung'}
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setRunning(false);
+                  setCompletedNow(false);
+                  setFocusedSeconds(0);
+                  hasClaimedRef.current = false;
+                }}
+                className="p-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-zinc-200"
+                title="Đặt lại đồng hồ (không nhận cây)"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+
+              {!completedNow && eligibility.eligible && (
+                <button
+                  type="button"
+                  onClick={() => finishFocusSession()}
+                  className="px-4 py-3 rounded-2xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white shadow-md shadow-emerald-500/25 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  Hoàn thành &amp; Nhận cây ({eligibility.creditedMinutes}p)
+                </button>
+              )}
+            </div>
+
+            {!completedNow && !eligibility.eligible && (
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-indigo-200/80">
+                <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+                <span>
+                  Cần tập trung tối thiểu <strong>80% phiên</strong> (còn{' '}
+                  <strong>{unlockMinsLeft} phút</strong>) để mở khóa Cây &amp; Điểm thưởng
+                </span>
+              </div>
             )}
           </div>
         </div>
 
-        {/* Right: Endel / Noisli Multi-Layer Web Audio Sound Mixer */}
-        <div className="lg:col-span-5 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-md p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold flex items-center gap-1.5 text-indigo-200">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                Bộ trộn Âm thanh Tập trung (Web Audio)
-              </p>
-              <p className="text-[11px] text-zinc-400 mt-0.5">
-                Phối hợp tự do · 0 quảng cáo · Chạy trực tiếp offline
-              </p>
+        {/* Right: Dual Music Studio (YouTube Piano & Rain Default + Offline Web Audio Mixer) */}
+        <div className="lg:col-span-6 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-md p-4 sm:p-5 space-y-4">
+          {/* Audio Source Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex p-1 rounded-xl bg-black/30 border border-white/10">
+              <button
+                type="button"
+                onClick={() => setAudioTab('youtube')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                  audioTab === 'youtube'
+                    ? 'bg-indigo-500 text-white shadow-xs'
+                    : 'text-zinc-300 hover:text-white'
+                }`}
+              >
+                <Music className="w-3.5 h-3.5" />
+                <span>Piano &amp; Mưa (YouTube)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAudioTab('mixer')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                  audioTab === 'mixer'
+                    ? 'bg-indigo-500 text-white shadow-xs'
+                    : 'text-zinc-300 hover:text-white'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Trộn âm Offline</span>
+              </button>
             </div>
+            <span className="text-[10px] text-indigo-200/70">
+              {audioTab === 'youtube' ? 'Dễ nghe · Có thể trộn thêm mưa offline' : 'Chạy không cần mạng'}
+            </span>
           </div>
 
-          <div className="space-y-3">
-            {AMBIENT_CHANNELS.map((ch) => {
-              const vol = volumes[ch.id];
-              const active = vol > 0;
-              return (
-                <div
-                  key={ch.id}
-                  className={`p-3 rounded-xl border transition-colors ${
-                    active
-                      ? 'border-indigo-400/50 bg-indigo-500/15'
-                      : 'border-white/10 bg-white/5'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
+          {audioTab === 'youtube' ? (
+            <div className="space-y-3.5">
+              {/* Curated Station Chips */}
+              <div className="grid grid-cols-2 gap-2">
+                {FOCUS_YOUTUBE_STATIONS.map((st) => {
+                  const selected = activeVideoId === st.videoId;
+                  return (
                     <button
+                      key={st.id}
                       type="button"
-                      onClick={() => updateChannel(ch.id, active ? 0 : 0.55)}
-                      className="flex items-center gap-2 text-left"
+                      onClick={() => {
+                        setActiveVideoId(st.videoId);
+                        setCustomYtError('');
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-all ${
+                        selected
+                          ? 'border-indigo-400 bg-indigo-500/20 text-white'
+                          : 'border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10'
+                      }`}
                     >
-                      <span className="text-base">{ch.emoji}</span>
-                      <div>
-                        <p className="text-xs font-semibold text-white">{ch.label}</p>
-                        <p className="text-[10px] text-zinc-400">{ch.subtitle}</p>
-                      </div>
+                      <p className="text-xs font-semibold flex items-center gap-1.5 truncate">
+                        <span>{st.emoji}</span>
+                        <span className="truncate">{st.label}</span>
+                      </p>
+                      <p className="text-[10px] text-zinc-400 truncate mt-0.5">
+                        {st.subtitle}
+                      </p>
                     </button>
-                    <span className="text-[11px] font-mono text-indigo-200 tabular-nums">
-                      {Math.round(vol * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={vol}
-                    onChange={(e) => updateChannel(ch.id, Number(e.target.value))}
-                    className="w-full accent-indigo-400"
-                    aria-label={`Âm lượng ${ch.label}`}
-                  />
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
 
-          <div className="pt-2 border-t border-white/10 text-[11px] text-zinc-400 flex items-center justify-between">
-            <span>Gợi ý ADHD Flow:</span>
-            <button
-              type="button"
-              onClick={() => {
-                updateChannel('rain', 0.45);
-                updateChannel('brown', 0.5);
-                updateChannel('alpha40', 0.25);
-                updateChannel('cafe', 0);
-              }}
-              className="text-indigo-300 hover:text-white font-semibold underline"
-            >
-              Nạp preset "Deep Flow"
-            </button>
-          </div>
+              {/* Embedded Privacy-Enhanced YouTube Player (CSP-approved youtube-nocookie.com) */}
+              <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-white/15 bg-black/50 shadow-inner">
+                <iframe
+                  key={activeVideoId}
+                  src={buildYouTubeEmbedUrl(activeVideoId)}
+                  title={activeStation?.label || 'Nhạc tập trung YouTube'}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+
+              {/* Paste Custom YouTube Link */}
+              <form onSubmit={handleApplyCustomYoutube} className="space-y-1.5">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Link2 className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={customYtUrl}
+                      onChange={(e) => {
+                        setCustomYtUrl(e.target.value);
+                        if (customYtError) setCustomYtError('');
+                      }}
+                      placeholder="Hoặc dán link YouTube nhạc tập trung bạn thích..."
+                      className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white/10 border border-white/15 text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 border border-white/15 text-white shrink-0 transition-colors"
+                  >
+                    Phát
+                  </button>
+                </div>
+                {customYtError && (
+                  <p className="text-[11px] text-rose-300">{customYtError}</p>
+                )}
+              </form>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold flex items-center gap-1.5 text-indigo-200">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  Bộ trộn Âm thanh Offline (Web Audio)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateChannel('rain', 0.45);
+                    updateChannel('brown', 0.35);
+                    updateChannel('alpha40', 0.2);
+                    updateChannel('cafe', 0);
+                  }}
+                  className="text-[11px] text-indigo-300 hover:text-white font-semibold underline"
+                >
+                  Nạp preset "Deep Flow"
+                </button>
+              </div>
+
+              {AMBIENT_CHANNELS.map((ch) => {
+                const vol = volumes[ch.id];
+                const active = vol > 0;
+                return (
+                  <div
+                    key={ch.id}
+                    className={`p-3 rounded-xl border transition-colors ${
+                      active
+                        ? 'border-indigo-400/50 bg-indigo-500/15'
+                        : 'border-white/10 bg-white/5'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <button
+                        type="button"
+                        onClick={() => updateChannel(ch.id, active ? 0 : 0.55)}
+                        className="flex items-center gap-2 text-left"
+                      >
+                        <span className="text-base">{ch.emoji}</span>
+                        <div>
+                          <p className="text-xs font-semibold text-white">{ch.label}</p>
+                          <p className="text-[10px] text-zinc-400">{ch.subtitle}</p>
+                        </div>
+                      </button>
+                      <span className="text-[11px] font-mono text-indigo-200 tabular-nums">
+                        {Math.round(vol * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={vol}
+                      onChange={(e) => updateChannel(ch.id, Number(e.target.value))}
+                      className="w-full accent-indigo-400"
+                      aria-label={`Âm lượng ${ch.label}`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </main>
     </div>
