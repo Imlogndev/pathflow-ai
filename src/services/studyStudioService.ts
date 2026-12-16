@@ -267,23 +267,15 @@ export async function generateStudyPackFromSource(params: {
   notice?: string;
 }> {
   const excerpt = params.sourceText.trim().slice(0, 14000);
-  const systemInstruction = `Bạn là Trợ lý Ôn Thi AI kiểu NotebookLM dành cho sinh viên Việt Nam.
-Nhiệm vụ: đọc thật kỹ tài liệu người dùng cung cấp và CHỈ trả về DUY NHẤT một JSON object hợp lệ (không thêm lời bình bên ngoài) theo đúng schema sau:
+  const systemInstruction = `Bạn là Trợ lý Ôn Thi AI kiểu NotebookLM. Đọc tài liệu và CHỈ trả về DUY NHẤT 1 JSON object hợp lệ (không thêm chữ bên ngoài):
 {
-  "summaryBullets": ["5-7 gạch đầu dòng tóm tắt súc tích, bám sát tài liệu"],
-  "keyTerms": [{"term": "Thuật ngữ/Công thức", "meaning": "Giải thích ngắn dễ nhớ"}],
-  "mindmap": [{"topic": "Nhánh lớn 1", "subpoints": ["ý nhỏ 1", "ý nhỏ 2"]}],
-  "flashcards": [{"question": "Câu hỏi Active Recall", "answer": "Đáp án cô đọng", "hint": "Gợi ý ngắn"}],
-  "mcqs": [
-    {
-      "question": "Câu hỏi trắc nghiệm chuẩn đề thi",
-      "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
-      "correctIndex": 0,
-      "explanation": "Giải thích chi tiết vì sao đúng và nhắc lại kiến thức từ tài liệu"
-    }
-  ]
+  "summaryBullets": ["4-5 ý tóm tắt súc tích, mỗi ý 1 câu ngắn"],
+  "keyTerms": [{"term": "Thuật ngữ/Công thức", "meaning": "Giải thích gọn trong 1 câu"}],
+  "mindmap": [{"topic": "Nhánh lớn", "subpoints": ["ý 1", "ý 2"]}],
+  "flashcards": [{"question": "Câu hỏi ngắn", "answer": "Đáp án cô đọng", "hint": "Gợi ý"}],
+  "mcqs": [{"question": "Câu hỏi trắc nghiệm", "options": ["A", "B", "C", "D"], "correctIndex": 0, "explanation": "Giải thích ngắn gọn"}]
 }
-Yêu cầu chất lượng: sinh ít nhất 5 flashcards, 5 câu trắc nghiệm (mcqs) có tính phân loại tốt, 3-4 nhánh mindmap, tiếng Việt tự nhiên, không bịa nội dung ngoài tài liệu.`;
+Quy chuẩn: đúng 3 nhánh mindmap, 4 thuật ngữ, 5 flashcards, 5 câu mcqs chuẩn đề thi, tiếng Việt súc tích, bám sát 100% tài liệu.`;
 
   const prompt = `Tiêu đề môn/chương: ${params.title}
 Nhóm môn: ${params.subjectTag}

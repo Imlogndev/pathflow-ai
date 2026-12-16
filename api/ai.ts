@@ -217,9 +217,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ? requestedModel
     : 'gemini-3.5-flash-lite';
 
-  // Fast, current Gemini failover chain (no deprecated models)
+  // Fast, current Gemini failover chain tuned to stay well within Vercel maxDuration (30s)
   const candidateModels =
-    primaryModel === 'gemini-3.5-flash-lite'
+    defaultFastActions
+      ? ['gemini-3.5-flash-lite']
+      : primaryModel === 'gemini-3.5-flash-lite'
       ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
       : [primaryModel, 'gemini-3.5-flash-lite'];
 
@@ -264,13 +266,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             store: false,
             generation_config: {
               thinking_level: model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+              max_output_tokens: defaultFastActions ? 2200 : undefined,
             },
           },
           {
-            timeout_ms: isLast ? 22000 : 14000,
+            timeout_ms: isLast ? 24000 : 12000,
           }
         ),
-        isLast ? 24000 : 15000
+        isLast ? 25500 : 13000
       );
 
       const text = (interaction.output_text ?? '').trim();
