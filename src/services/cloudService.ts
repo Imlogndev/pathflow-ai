@@ -10,7 +10,7 @@ import {
   UserMode,
 } from '../types';
 import { createCustomUserWorkspaceData } from '../data/seedData';
-import { supabase } from './supabaseClient';
+import { supabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
 
 const SYNTHETIC_DOMAIN = 'users.pathflower.app';
 
@@ -93,7 +93,12 @@ function mapCloudAccount(
   return {
     id: userId,
     username,
-    displayName: row?.display_name?.trim() || meta?.display_name || username,
+    displayName:
+      row?.display_name?.trim() ||
+      meta?.display_name ||
+      meta?.full_name ||
+      meta?.name ||
+      username,
     roleTitle: row?.role_title?.trim() || meta?.role_title || 'Thành viên PathFlow',
     passwordHash: 'cloud_auth',
     avatarColor: normalizeAvatarColor(row?.avatar_color || meta?.avatar_color),
@@ -250,35 +255,155 @@ export async function signInCloudAccount(
   return { ok: true, account: loaded.account, data: loaded.data };
 }
 
+export interface GoogleOAuthStatus {
+  enabled: boolean;
+  checked: boolean;
+  callbackUrl: string;
+}
+
+let cachedGoogleOAuthStatus: GoogleOAuthStatus | null = null;
+
+export function getSupabaseOAuthCallbackUrl(): string {
+  const clean = supabaseUrl.replace(/\/+$/, '');
+  return clean ? `${clean}/auth/v1/callback` : '';
+}
+
+export async function checkGoogleOAuthStatus(forceRefresh = false): Promise<GoogleOAuthStatus> {
+  const callbackUrl = getSupabaseOAuthCallbackUrl();
+  if (!supabase || !supabaseUrl || !supabaseAnonKey) {
+    return { enabled: false, checked: true, callbackUrl };
+  }
+  if (cachedGoogleOAuthStatus && !forceRefresh) {
+    return cachedGoogleOAuthStatus;
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+
+  try {
+    const res = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/settings`, {
+      method: 'GET',
+      headers: {
+        apikey: supabaseAnonKey,
+        Accept: 'application/json',
+      },
+      signal: controller?.signal,
+    });
+    if (!res.ok) {
+      return { enabled: false, checked: false, callbackUrl };
+    }
+    const json = (await res.json()) as { external?: Record<string, boolean> };
+    const status: GoogleOAuthStatus = {
+      enabled: Boolean(json?.external?.google),
+      checked: true,
+      callbackUrl,
+    };
+    cachedGoogleOAuthStatus = status;
+    return status;
+  } catch {
+    return { enabled: false, checked: false, callbackUrl };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function consumeOAuthCallbackError(): string | null {
+  if (typeof window === 'undefined') return null;
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+  const hashParams = new URLSearchParams(hashStr);
+
+  const errCode = searchParams.get('error') || hashParams.get('error');
+  const errDesc =
+    searchParams.get('error_description') || hashParams.get('error_description') || '';
+
+  if (!errCode) return null;
+
+  // Clean OAuth error parameters from the URL bar
+  try {
+    const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+    window.history.replaceState({}, document.title, cleanUrl);
+  } catch {
+    // ignore
+  }
+
+  const lower = `${errCode} ${errDesc}`.toLowerCase();
+  if (lower.includes('access_denied') || lower.includes('cancel')) {
+    return 'Bạn đã hủy bước xác thực Google. Bạn có thể thử lại hoặc đăng nhập bằng Email bên dưới.';
+  }
+  if (lower.includes('provider') || lower.includes('unsupported')) {
+    return 'Cổng đăng nhập Google trên máy chủ Cloud chưa được bật (Google OAuth Provider).';
+  }
+  return errDesc
+    ? `Không thể hoàn tất đăng nhập Google: ${decodeURIComponent(errDesc.replace(/\+/g, ' '))}`
+    : 'Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.';
+}
+
 export async function signInWithGoogleOAuth(): Promise<
-  { ok: true } | { ok: false; error: string }
+  | { ok: true }
+  | { ok: false; code?: 'PROVIDER_DISABLED' | 'UNCONFIGURED' | 'OAUTH_ERROR'; callbackUrl?: string; error: string }
 > {
   if (!supabase) {
-    return { ok: false, error: 'Chưa cấu hình kết nối Supabase Cloud.' };
+    return {
+      ok: false,
+      code: 'UNCONFIGURED',
+      error: 'Chưa cấu hình kết nối Supabase Cloud.',
+    };
   }
+
+  // Pre-flight check so the browser NEVER redirects to Supabase's raw 400 JSON error screen
+  const status = await checkGoogleOAuthStatus(true);
+  if (status.checked && !status.enabled) {
+    return {
+      ok: false,
+      code: 'PROVIDER_DISABLED',
+      callbackUrl: status.callbackUrl,
+      error:
+        'Đăng nhập Google (OAuth 2.0) chưa được bật trên máy chủ Supabase. Quản trị viên cần bật Google Provider và dán Client ID / Client Secret trong Supabase Dashboard.',
+    };
+  }
+
   const redirectTo =
     typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://pathflower.vercel.app';
-  const { error } = await supabase.auth.signInWithOAuth({
+      ? `${window.location.origin}/`
+      : 'https://pathflower.vercel.app/';
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo,
+      skipBrowserRedirect: true,
       queryParams: {
         access_type: 'offline',
         prompt: 'select_account',
       },
     },
   });
+
   if (error) {
+    const isProviderErr =
+      error.message.toLowerCase().includes('provider') ||
+      error.message.toLowerCase().includes('unsupported');
     return {
       ok: false,
-      error: error.message.toLowerCase().includes('provider')
-        ? 'Đăng nhập Google cần quản trị viên bật Provider Google (Client ID/Secret) trong Supabase Auth.'
+      code: isProviderErr ? 'PROVIDER_DISABLED' : 'OAUTH_ERROR',
+      callbackUrl: status.callbackUrl,
+      error: isProviderErr
+        ? 'Đăng nhập Google (OAuth 2.0) chưa được bật trên máy chủ Supabase.'
         : error.message,
     };
   }
-  return { ok: true };
+
+  if (data?.url && typeof window !== 'undefined') {
+    window.location.assign(data.url);
+    return { ok: true };
+  }
+
+  return {
+    ok: false,
+    code: 'OAUTH_ERROR',
+    error: 'Không thể khởi tạo phiên xác thực Google. Vui lòng thử lại.',
+  };
 }
 
 export async function sendPasswordResetEmail(
