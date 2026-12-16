@@ -6,6 +6,30 @@
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  /* Matcha Calm Eye-Friendly Theme */
+  html[data-mood="matcha"] body {
+    background-color: #f2f6ef;
+    color: #1f2a22;
+  }
+
+  html[data-mood="matcha"] .bg-white,
+  html[data-mood="matcha"] .bg-zinc-50\/40,
+  html[data-mood="matcha"] .bg-zinc-50\/70 {
+    background-color: #fbfdf9;
+  }
+
+  html[data-mood="matcha"] .border-zinc-200,
+  html[data-mood="matcha"] .border-zinc-200\/80 {
+    border-color: #dbe6d5;
+  }
+
+  /* Midnight Deep Focus subtle ambient tint */
+  html.dark[data-mood="midnight"] body {
+    background-image: radial-gradient(circle at 20% 0%, rgba(79, 70, 229, 0.14), transparent 45%),
+      radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.08), transparent 40%);
   }
 
   /* Custom subtle scrollbars */

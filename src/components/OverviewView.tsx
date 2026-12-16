@@ -40,6 +40,8 @@ import {
   FOCUS_STYLE_META,
   PILLAR_META,
 } from '../utils/styles';
+import { LiveNowBanner } from './LiveNowBanner';
+import { ConsistencyHeatmap } from './ConsistencyHeatmap';
 
 interface OverviewViewProps {
   account: UserAccount;
@@ -57,6 +59,8 @@ interface OverviewViewProps {
   onOpenSrsReview: () => void;
   onOpenCommandPalette?: () => void;
   onRebalanceWeek?: () => void;
+  onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
+  onOpenVoiceReplanner?: () => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -71,6 +75,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenSrsReview,
   onOpenCommandPalette,
   onRebalanceWeek,
+  onOpenSanctuary,
+  onOpenVoiceReplanner,
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
@@ -219,6 +225,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </div>
 
+      {/* Live Now / Up Next Hero Countdown + 1-Tap Focus Sanctuary & Voice Re-Planner */}
+      {onOpenSanctuary && onOpenVoiceReplanner && (
+        <LiveNowBanner
+          blocks={timelineBlocks}
+          onOpenSanctuary={onOpenSanctuary}
+          onOpenVoiceReplanner={onOpenVoiceReplanner}
+        />
+      )}
+
       {/* Cognitive Burnout Radar (AI Weekly Health Monitor) */}
       <section
         className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
@@ -259,6 +274,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </button>
         )}
       </section>
+
+      {/* 90-Day Consistency Heatmap & Living Focus Garden */}
+      {onOpenSanctuary && (
+        <ConsistencyHeatmap
+          userId={account.id}
+          blocks={timelineBlocks}
+          onOpenSanctuary={() => onOpenSanctuary()}
+        />
+      )}
 
       {/* 3-Step First-Run Onboarding Checklist (Auto-hides once completed or dismissed) */}
       {showOnboarding && (

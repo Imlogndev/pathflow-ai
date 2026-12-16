@@ -90,6 +90,7 @@ import {
   syncNativeBlockReminders,
   syncNativeStatusBar,
 } from './utils/nativeBridge';
+import { launchCelebrationConfetti } from './utils/confetti';
 import { getLegalSlugFromPath, LegalPageSlug } from './utils/legalRoutes';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
@@ -109,6 +110,16 @@ const GuestWizardModal = lazy(() =>
 const CommandPaletteModal = lazy(() =>
   import('./components/CommandPaletteModal').then((m) => ({
     default: m.CommandPaletteModal,
+  }))
+);
+const FocusSanctuaryModal = lazy(() =>
+  import('./components/FocusSanctuaryModal').then((m) => ({
+    default: m.FocusSanctuaryModal,
+  }))
+);
+const VoiceReplannerModal = lazy(() =>
+  import('./components/VoiceReplannerModal').then((m) => ({
+    default: m.VoiceReplannerModal,
   }))
 );
 const FocusPodModal = lazy(() =>
@@ -228,6 +239,21 @@ export function App() {
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [guestWizardOpen, setGuestWizardOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [sanctuaryTarget, setSanctuaryTarget] = useState<{
+    open: boolean;
+    taskTitle?: string;
+    minutes?: number;
+  }>({ open: false });
+  const [voiceReplannerOpen, setVoiceReplannerOpen] = useState(false);
+  const [moodTheme, setMoodTheme] = useState<'light' | 'matcha' | 'midnight'>(() => {
+    try {
+      const saved = localStorage.getItem('pathflow_mood_theme_v1');
+      if (saved === 'matcha' || saved === 'midnight' || saved === 'light') return saved;
+    } catch {
+      // ignore
+    }
+    return 'light';
+  });
   const [legalPage, setLegalPage] = useState<LegalPageSlug | null>(() =>
     typeof window !== 'undefined' ? getLegalSlugFromPath(window.location.pathname) : null
   );
@@ -441,17 +467,22 @@ export function App() {
     return () => window.removeEventListener('online', handleOnline);
   }, [isCloud]);
 
-  // Sync dark mode class on <html> & Native Android/iOS Status Bar
+  // Sync dark mode class & emotional mood theme on <html> + Native Status Bar
   useEffect(() => {
     const root = document.documentElement;
-    const nextTheme = data?.theme === 'dark' ? 'dark' : 'light';
-    if (nextTheme === 'dark') {
+    const effectiveMood =
+      moodTheme === 'midnight' || data?.theme === 'dark'
+        ? 'midnight'
+        : moodTheme;
+    root.dataset.mood = effectiveMood;
+    const isDark = effectiveMood === 'midnight';
+    if (isDark) {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
-    void syncNativeStatusBar(nextTheme);
-  }, [data?.theme]);
+    void syncNativeStatusBar(isDark ? 'dark' : 'light');
+  }, [data?.theme, moodTheme]);
 
   // Schedule upcoming Native Android/iOS local block reminders when running as Store App
   useEffect(() => {
@@ -709,10 +740,22 @@ export function App() {
   };
 
   // --- Theme & Backup ---
-  const handleToggleTheme = () => {
+  const handleChangeMoodTheme = (nextMood: 'light' | 'matcha' | 'midnight') => {
+    setMoodTheme(nextMood);
+    try {
+      localStorage.setItem('pathflow_mood_theme_v1', nextMood);
+    } catch {
+      // ignore
+    }
     setData((prev) =>
-      prev ? { ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' } : prev
+      prev
+        ? { ...prev, theme: nextMood === 'midnight' ? 'dark' : 'light' }
+        : prev
     );
+  };
+
+  const handleToggleTheme = () => {
+    handleChangeMoodTheme(moodTheme === 'midnight' ? 'light' : 'midnight');
   };
 
   const handleExportJson = () => {
@@ -1521,6 +1564,7 @@ export function App() {
     showToast(
       `Bạn đúng ${correct}/${total} câu — nhận ngay +${earned} điểm thưởng!`
     );
+    if (correct > 0) launchCelebrationConfetti();
   };
 
   const handleFocusSessionCompleted = (minutes: number, lessonTitle: string) => {
@@ -1593,6 +1637,7 @@ export function App() {
       return { ...prev, rewards: aw.nextState };
     });
     showToast(`Tuyệt vời! Bạn vừa ôn ${reviewedCount} thẻ SM-2 và nhận +${pts} điểm thưởng!`);
+    launchCelebrationConfetti();
   };
 
   const handleBookCommonSlot = (payload: {
@@ -1687,6 +1732,8 @@ export function App() {
         selectedRoadmapId={selectedRoadmapId}
         onSelectRoadmap={setSelectedRoadmapId}
         theme={data.theme}
+        moodTheme={moodTheme}
+        onChangeMoodTheme={handleChangeMoodTheme}
         onToggleTheme={handleToggleTheme}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
@@ -1878,6 +1925,10 @@ export function App() {
               onOpenSrsReview={() => setSrsReviewOpen(true)}
               onOpenCommandPalette={() => setCommandPaletteOpen(true)}
               onRebalanceWeek={() => handleAutoGenerateWeek(false)}
+              onOpenSanctuary={(taskTitle, minutes) =>
+                setSanctuaryTarget({ open: true, taskTitle, minutes })
+              }
+              onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
             />
           )}
 
@@ -2008,6 +2059,10 @@ export function App() {
               onOpenWeeklyWrapped={() => setWrappedModalOpen(true)}
               onOpenFreeSlotMatcher={() => setFreeSlotOpen(true)}
               onOpenFocusPod={() => setFocusPodOpen(true)}
+              onOpenSanctuary={(taskTitle, minutes) =>
+                setSanctuaryTarget({ open: true, taskTitle, minutes })
+              }
+              onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
               onOpenSrsReview={() => setSrsReviewOpen(true)}
               onOpenStudyLesson={(roadmapId, milestoneId, lessonId) =>
                 setGlobalStudyTarget({ roadmapId, milestoneId, lessonId })
@@ -2209,6 +2264,43 @@ export function App() {
             onOpenSrsReview={() => setSrsReviewOpen(true)}
             onOpenBatchCourse={() => setBatchCourseOpen(true)}
             onToggleTheme={handleToggleTheme}
+          />
+        )}
+
+        {sanctuaryTarget.open && (
+          <FocusSanctuaryModal
+            open={sanctuaryTarget.open}
+            onClose={() => setSanctuaryTarget({ open: false })}
+            userId={activeAccount.id}
+            initialTaskTitle={sanctuaryTarget.taskTitle}
+            initialMinutes={sanctuaryTarget.minutes}
+            onSessionCompleted={(mins, title) =>
+              handleFocusSessionCompleted(mins, title)
+            }
+          />
+        )}
+
+        {voiceReplannerOpen && (
+          <VoiceReplannerModal
+            open={voiceReplannerOpen}
+            onClose={() => setVoiceReplannerOpen(false)}
+            selectedDate={selectedDate}
+            allBlocks={data.timelineBlocks}
+            onApplyReplan={(nextBlocks, summary) => {
+              const snapshot = data.timelineBlocks;
+              setData((prev) =>
+                prev ? { ...prev, timelineBlocks: nextBlocks } : prev
+              );
+              setActiveTab('timeline');
+              showToast(summary, 'success', {
+                undoLabel: 'Hoàn tác',
+                undoAction: () => {
+                  setData((prev) =>
+                    prev ? { ...prev, timelineBlocks: snapshot } : prev
+                  );
+                },
+              });
+            }}
           />
         )}
 

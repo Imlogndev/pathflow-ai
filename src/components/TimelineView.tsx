@@ -24,6 +24,8 @@ import {
   List,
   AlertTriangle,
   Wand2,
+  Mic,
+  Trees,
 } from 'lucide-react';
 import {
   BlockCategory,
@@ -133,6 +135,8 @@ interface TimelineViewProps {
   onOpenWeeklyWrapped: () => void;
   onOpenFreeSlotMatcher: () => void;
   onOpenFocusPod?: () => void;
+  onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
+  onOpenVoiceReplanner?: () => void;
   onOpenSrsReview: () => void;
   onOpenStudyLesson: (roadmapId: string, milestoneId: string, lessonId: string) => void;
   hasMonthlyEvents: boolean;
@@ -158,6 +162,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onOpenWeeklyWrapped,
   onOpenFreeSlotMatcher,
   onOpenFocusPod,
+  onOpenSanctuary,
+  onOpenVoiceReplanner,
   onOpenSrsReview,
   onOpenStudyLesson,
   hasMonthlyEvents,
@@ -487,6 +493,30 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Phòng Focus Nhóm</span>
+            </button>
+          )}
+
+          {onOpenSanctuary && (
+            <button
+              type="button"
+              onClick={() => onOpenSanctuary()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/80 transition-colors"
+              title="Phòng Focus Đắm Chìm kèm Bộ trộn nhạc Mưa rơi / Brown Noise & Trồng cây"
+            >
+              <Trees className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sanctuary</span>
+            </button>
+          )}
+
+          {onOpenVoiceReplanner && (
+            <button
+              type="button"
+              onClick={onOpenVoiceReplanner}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-amber-200 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100/80 transition-colors"
+              title="Nói hoặc gõ 1 câu để AI tái cấu trúc cả ngày (có xem trước Trước/Sau)"
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">AI Giọng nói</span>
             </button>
           )}
 

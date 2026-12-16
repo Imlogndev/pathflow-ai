@@ -33,6 +33,8 @@ interface SidebarProps {
   selectedRoadmapId: string | null;
   onSelectRoadmap: (id: string) => void;
   theme: 'light' | 'dark';
+  moodTheme?: 'light' | 'matcha' | 'midnight';
+  onChangeMoodTheme?: (mood: 'light' | 'matcha' | 'midnight') => void;
   onToggleTheme: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
@@ -71,6 +73,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   selectedRoadmapId,
   onSelectRoadmap,
   theme,
+  moodTheme,
+  onChangeMoodTheme,
   onToggleTheme,
   onExportJson,
   onImportJson,
@@ -307,23 +311,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
-        >
-          <span className="flex items-center gap-2">
-            {theme === 'dark' ? (
-              <Sun className="w-3.5 h-3.5" />
-            ) : (
-              <Moon className="w-3.5 h-3.5" />
-            )}
-            {theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
-          </span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
-            {theme === 'dark' ? 'Dark' : 'Light'}
-          </span>
-        </button>
+        {onChangeMoodTheme ? (
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+            {(
+              [
+                { id: 'light', label: '☀️ Sáng' },
+                { id: 'matcha', label: '🍵 Matcha' },
+                { id: 'midnight', label: '🌌 Tối' },
+              ] as const
+            ).map((m) => {
+              const active = (moodTheme ?? (theme === 'dark' ? 'midnight' : 'light')) === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onChangeMoodTheme(m.id)}
+                  className={`py-1 rounded-lg text-[10px] font-semibold transition-all ${
+                    active
+                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                      : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              {theme === 'dark' ? (
+                <Sun className="w-3.5 h-3.5" />
+              ) : (
+                <Moon className="w-3.5 h-3.5" />
+              )}
+              {theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
+            </span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+              {theme === 'dark' ? 'Dark' : 'Light'}
+            </span>
+          </button>
+        )}
 
         <div className="grid grid-cols-2 gap-1">
           <button

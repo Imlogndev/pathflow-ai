@@ -23,6 +23,7 @@ import {
   CommunityRoadmapTemplate,
 } from '../data/communityTemplates';
 import { Chronotype } from '../types';
+import { HeroInteractiveDemo } from './HeroInteractiveDemo';
 
 interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register', preselectTemplateId?: string) => void;
@@ -326,67 +327,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          {/* Interactive Clean Day Preview Card */}
+          {/* Live Interactive Hero Schedule Simulator (Motion-style 3-second WOW!) */}
           <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl shadow-indigo-500/5 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                    Ví dụ 1 ngày chuẩn PathFlow
-                  </p>
-                  <p className="text-sm font-semibold mt-0.5">
-                    Cân bằng 4 trụ cột · Quy tắc 70%
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                  92/100 Cân bằng
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                {[
-                  {
-                    time: '08:30 – 10:00',
-                    title: 'Học sâu (Môn khó): Giải thuật & Cây',
-                    badge: 'Đỉnh năng lượng · 90p',
-                    tone: 'border-l-indigo-500 bg-indigo-50/50 dark:bg-indigo-500/10',
-                  },
-                  {
-                    time: '13:30 – 14:00',
-                    title: 'Ôn ngắt quãng (+24h): 12 thẻ Flashcard SM-2',
-                    badge: 'Spaced +24h',
-                    tone: 'border-l-violet-500 bg-violet-50/50 dark:bg-violet-500/10',
-                  },
-                  {
-                    time: '14:30 – 17:30',
-                    title: 'Công việc chính / Ca làm việc',
-                    badge: 'Cố định · Không trùng',
-                    tone: 'border-l-amber-500 bg-amber-50/50 dark:bg-amber-500/10',
-                  },
-                  {
-                    time: '19:30 – 21:30',
-                    title: 'Đi cà phê & gặp bạn bè (Đã dời việc linh hoạt)',
-                    badge: 'Guilt-Free Social',
-                    tone: 'border-l-rose-500 bg-rose-50/50 dark:bg-rose-500/10',
-                  },
-                ].map((blk) => (
-                  <div
-                    key={blk.time}
-                    className={`p-3 rounded-xl border border-zinc-200/70 dark:border-zinc-800 border-l-4 ${blk.tone}`}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <span className="font-mono font-medium">{blk.time}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-zinc-900/80 text-[10px] font-medium text-zinc-700 dark:text-zinc-300">
-                        {blk.badge}
-                      </span>
-                    </div>
-                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 mt-1">
-                      {blk.title}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <HeroInteractiveDemo onStartWizard={onStartGuestWizard} />
           </div>
         </div>
       </section>
