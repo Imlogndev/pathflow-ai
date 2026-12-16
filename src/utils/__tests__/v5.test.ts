@@ -4,6 +4,7 @@ import { buildConsistencyHeatmap } from '../heatmap';
 import { getGrowthStage, TREE_SPECIES_META } from '../focusGarden';
 import { AMBIENT_CHANNELS, AmbientSoundEngine } from '../ambientAudio';
 import { launchCelebrationConfetti } from '../confetti';
+import { getEnergyLevelAtHour } from '../../components/EnergyWaveChart';
 import { TimelineBlock } from '../../types';
 
 function makeSampleDayBlocks(): TimelineBlock[] {
@@ -176,5 +177,33 @@ describe('V5 90-Day Consistency Heatmap, Focus Garden & Ambient Audio', () => {
     expect(() => engine.setChannelVolume('rain', 0.5)).not.toThrow();
     expect(() => engine.stopAll()).not.toThrow();
     expect(() => launchCelebrationConfetti()).not.toThrow();
+  });
+});
+
+describe('V6 Circadian 24h Energy Wave Model', () => {
+  it('peaks in the morning for early-bird and in the evening for night-owl', () => {
+    const ebMorning = getEnergyLevelAtHour(9, 'early-bird');
+    const ebNight = getEnergyLevelAtHour(21, 'early-bird');
+    expect(ebMorning).toBeGreaterThan(ebNight);
+    expect(ebMorning).toBeGreaterThan(0.8);
+
+    const noMorning = getEnergyLevelAtHour(8, 'night-owl');
+    const noNight = getEnergyLevelAtHour(21, 'night-owl');
+    expect(noNight).toBeGreaterThan(noMorning);
+    expect(noNight).toBeGreaterThan(0.8);
+  });
+
+  it('produces bounded alertness values (0.18..0.96) with afternoon post-lunch dip for day-balanced', () => {
+    const peakMorning = getEnergyLevelAtHour(10, 'day-balanced');
+    const postLunch = getEnergyLevelAtHour(13.3, 'day-balanced');
+    const peakAfternoon = getEnergyLevelAtHour(16, 'day-balanced');
+    expect(peakMorning).toBeGreaterThan(postLunch);
+    expect(peakAfternoon).toBeGreaterThan(postLunch);
+
+    for (let h = 6; h <= 23; h += 0.5) {
+      const lv = getEnergyLevelAtHour(h, 'day-balanced');
+      expect(lv).toBeGreaterThanOrEqual(0.18);
+      expect(lv).toBeLessThanOrEqual(0.96);
+    }
   });
 });

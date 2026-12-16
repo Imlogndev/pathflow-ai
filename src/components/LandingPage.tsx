@@ -259,25 +259,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </header>
 
-      {/* Hero Section */}
+      {/* Hero Section — Aurora Mesh Depth + Interactive Schedule Simulator */}
       <section className="relative overflow-hidden pt-12 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-6">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-24 h-80 bg-gradient-to-b from-indigo-50/90 via-violet-50/40 to-transparent dark:from-indigo-950/40 dark:via-violet-950/20"
-        />
+        {/* Multi-layered soft Aurora Mesh Backdrop */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -top-32 left-1/4 w-[34rem] h-[26rem] rounded-full bg-indigo-400/20 dark:bg-indigo-600/20 blur-3xl" />
+          <div className="absolute -top-20 right-1/6 w-[28rem] h-[24rem] rounded-full bg-violet-400/18 dark:bg-violet-600/18 blur-3xl" />
+          <div className="absolute top-32 left-1/2 -translate-x-1/2 w-[30rem] h-[18rem] rounded-full bg-emerald-300/15 dark:bg-emerald-500/10 blur-3xl" />
+        </div>
         <div className="relative max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-medium">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 dark:bg-indigo-500/15 backdrop-blur-sm border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-medium shadow-2xs">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Ultradian 90/20 · Active Recall · Spaced Repetition SM-2</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-900 dark:text-white leading-[1.15]">
-              Xếp lịch học & công việc{' '}
-              <span className="text-indigo-600 dark:text-indigo-400">
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-900 dark:text-white leading-[1.12]">
+              Xếp lịch học &amp; công việc{' '}
+              <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 dark:from-indigo-400 dark:via-violet-400 dark:to-emerald-400 bg-clip-text text-transparent">
                 chuẩn khoa học bằng AI
               </span>{' '}
-              — vẫn trọn vẹn giờ nghỉ & đi chơi.
+              — vẫn trọn vẹn giờ nghỉ &amp; đi chơi.
             </h1>
 
             <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-xl leading-relaxed">
@@ -330,6 +332,88 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* Live Interactive Hero Schedule Simulator (Motion-style 3-second WOW!) */}
           <div className="lg:col-span-5">
             <HeroInteractiveDemo onStartWizard={onStartGuestWizard} />
+          </div>
+        </div>
+      </section>
+
+      {/* Visual Before vs After Comparison Bento (Instant Value Clarity) */}
+      <section className="py-10 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Before Card */}
+            <div className="rounded-2xl border border-rose-200/70 dark:border-rose-500/20 bg-gradient-to-br from-rose-50/60 via-white to-white dark:from-rose-950/20 dark:via-zinc-900/80 dark:to-zinc-900/80 p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
+                  Cách xếp lịch thủ công cũ
+                </span>
+                <span className="text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                  Rủi ro quá tải 86%
+                </span>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                {[
+                  { time: '08:00–12:00', text: 'Nhồi liên tục 4 tiếng không nghỉ → tụt năng lượng sớm', bar: 'w-full bg-rose-400/70' },
+                  { time: '19:30–23:30', text: 'Gần deadline thức khuya học nhồi môn khó → quên sạch sau 48h', bar: 'w-11/12 bg-amber-400/70' },
+                  { time: 'Cuối tuần', text: 'Bạn rủ đi chơi → vỡ toàn bộ lịch hoặc hủy kèo đầy áy náy', bar: 'w-5/6 bg-zinc-400/60' },
+                ].map((row) => (
+                  <div
+                    key={row.time}
+                    className="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-950/60 border border-rose-100 dark:border-zinc-800 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
+                        {row.time}
+                      </span>
+                      <span className="text-[11px] text-zinc-600 dark:text-zinc-400 text-right">
+                        {row.text}
+                      </span>
+                    </div>
+                    <div className="h-1 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                      <div className={`h-full rounded-full ${row.bar}`} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* After Card (PathFlow AI) */}
+            <div className="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/40 dark:from-indigo-950/30 dark:via-zinc-900/90 dark:to-emerald-950/20 p-5 sm:p-6 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-600 text-white inline-flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  Với PathFlow AI
+                </span>
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  Cân bằng 96/100 · Rủi ro 18%
+                </span>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                {[
+                  { time: '09:00–10:30', text: 'Môn khó / Deep Work đặt đúng Đỉnh Sóng Năng Lượng (Ultradian 90/20)', bar: 'w-11/12 bg-indigo-500' },
+                  { time: '16:00–16:30', text: 'Tự sinh phiên ôn SM-2 +24h & trồng cây trên Đảo Năng Lượng', bar: 'w-4/5 bg-emerald-500' },
+                  { time: '19:30–21:30', text: 'Bảo vệ 30% khoảng thở · Đi chơi cùng bạn bè — AI dời việc 1 chạm', bar: 'w-3/4 bg-sky-500' },
+                ].map((row) => (
+                  <div
+                    key={row.time}
+                    className="p-2.5 rounded-xl bg-white/90 dark:bg-zinc-950/70 border border-indigo-100 dark:border-indigo-500/20 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
+                        {row.time}
+                      </span>
+                      <span className="text-[11px] text-zinc-700 dark:text-zinc-200 text-right font-medium">
+                        {row.text}
+                      </span>
+                    </div>
+                    <div className="h-1 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                      <div className={`h-full rounded-full ${row.bar}`} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
