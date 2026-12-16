@@ -1720,29 +1720,36 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto">
-            {(
-              [
-                { id: 'overview', label: 'Tổng quan' },
-                { id: 'roadmaps', label: 'Lộ trình' },
-                { id: 'timeline', label: 'Timeline' },
-                { id: 'import', label: 'Nhập AI' },
-                { id: 'ai-coach', label: 'AI' },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`px-2 py-1 rounded-md text-xs font-medium shrink-0 ${
-                  activeTab === t.id
-                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                    : 'text-zinc-500 dark:text-zinc-400'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 whitespace-nowrap"
+            >
+              + Nhanh
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('import')}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${
+                activeTab === 'import'
+                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              }`}
+            >
+              Nhập AI
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('ai-coach')}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${
+                activeTab === 'ai-coach'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+              }`}
+            >
+              AI
+            </button>
           </div>
         </header>
 

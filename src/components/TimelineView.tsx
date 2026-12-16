@@ -686,7 +686,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       </div>
 
       {/* Category filters */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setCategoryFilter('all')}
