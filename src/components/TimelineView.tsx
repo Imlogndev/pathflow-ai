@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Plus,
   CheckCircle2,
   Circle,
@@ -26,6 +27,9 @@ import {
   Wand2,
   Mic,
   Trees,
+  MoreHorizontal,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import {
   BlockCategory,
@@ -50,13 +54,54 @@ import { getDueFlashcards } from '../utils/srs';
 import { getStudyProtocolMeta } from '../data/scienceMethods';
 import { ACCENT_STYLES, CATEGORY_STYLES } from '../utils/styles';
 
-const START_HOUR = 5; // 05:00
-const END_HOUR = 23; // 23:00 (renders up to 24:00)
+const START_HOUR = 6; // Clean 06:00 start (eliminates dead 05:00 blank gap)
+const END_HOUR = 23; // Renders through 24:00
 const TOTAL_HOURS = END_HOUR - START_HOUR + 1;
-const HOUR_HEIGHT = 64; // px per hour
+const HOUR_HEIGHT = 68; // Generous breathing room per hour
 const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
 const MIN_START_MINUTE = START_HOUR * 60;
 const MAX_END_MINUTE = (END_HOUR + 1) * 60;
+
+type PillarFilterId = 'all' | 'study' | 'work' | 'life' | 'rest';
+
+const PILLAR_FILTERS: {
+  id: PillarFilterId;
+  label: string;
+  dot: string;
+  categories: BlockCategory[];
+}[] = [
+  { id: 'all', label: 'Tất cả', dot: 'bg-zinc-400', categories: [] },
+  {
+    id: 'study',
+    label: 'Học tập',
+    dot: 'bg-indigo-500',
+    categories: ['school', 'study', 'deep-focus', 'review'],
+  },
+  {
+    id: 'work',
+    label: 'Công việc',
+    dot: 'bg-emerald-500',
+    categories: ['work', 'event'],
+  },
+  {
+    id: 'life',
+    label: 'Đi chơi & Đời sống',
+    dot: 'bg-pink-500',
+    categories: ['social', 'personal'],
+  },
+  {
+    id: 'rest',
+    label: 'Nghỉ ngơi',
+    dot: 'bg-sky-500',
+    categories: ['break'],
+  },
+];
+
+function matchesPillarFilter(cat: BlockCategory, filter: PillarFilterId): boolean {
+  if (filter === 'all') return true;
+  const meta = PILLAR_FILTERS.find((f) => f.id === filter);
+  return meta ? meta.categories.includes(cat) : true;
+}
 
 interface PositionedBlock {
   block: TimelineBlock;
@@ -69,7 +114,6 @@ function computeOverlapLayout(blocks: TimelineBlock[]): PositionedBlock[] {
     (a, b) => a.startMinute - b.startMinute || b.durationMinutes - a.durationMinutes
   );
 
-  // Cluster overlapping blocks
   const clusters: TimelineBlock[][] = [];
   let currentCluster: TimelineBlock[] = [];
   let clusterEnd = -1;
@@ -172,8 +216,15 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
   const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
+  const [pillarFilter, setPillarFilter] = useState<PillarFilterId>('all');
+  const [showBacklog, setShowBacklog] = useState(true);
+  const [openMenu, setOpenMenu] = useState<'ai' | 'tools' | null>(null);
   const [draggingWeekBlockId, setDraggingWeekBlockId] = useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
+
+  const canvasScrollRef = useRef<HTMLDivElement>(null);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
   const dueFlashcardsCount = useMemo(
     () => getDueFlashcards(roadmaps, today).length,
     [roadmaps, today]
@@ -186,13 +237,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     () => getStudyProtocolMeta(profile.studyMethod),
     [profile.studyMethod]
   );
-  const [categoryFilter, setCategoryFilter] = useState<BlockCategory | 'all'>('all');
+
   const [nowMinutes, setNowMinutes] = useState(() => {
     const now = new Date();
     return now.getHours() * 60 + now.getMinutes();
   });
 
-  // Live current-time update every minute
   useEffect(() => {
     const timer = setInterval(() => {
       const now = new Date();
@@ -200,6 +250,45 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     }, 30000);
     return () => clearInterval(timer);
   }, []);
+
+  // Close popovers on outside click
+  useEffect(() => {
+    if (!openMenu) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenMenu(null);
+      }
+    };
+    window.addEventListener('mousedown', handleClick);
+    return () => window.removeEventListener('mousedown', handleClick);
+  }, [openMenu]);
+
+  // Cron / Notion Calendar keyboard shortcuts: ←/→ change day, T = Today, N = New block
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        onChangeDate(addDays(selectedDate, -1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        onChangeDate(addDays(selectedDate, 1));
+      } else if (e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        onChangeDate(today);
+      } else if (e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        onCreateBlockAt(selectedDate, 9 * 60);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedDate, today, onChangeDate, onCreateBlockAt]);
 
   // Drag / Resize live state
   const [dragPreview, setDragPreview] = useState<{
@@ -210,10 +299,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   } | null>(null);
   const suppressNextClickRef = useRef(false);
 
+  const allDayBlocks = useMemo(
+    () => blocks.filter((b) => b.date === selectedDate),
+    [blocks, selectedDate]
+  );
+
   const dayBlocks = useMemo(() => {
-    return blocks
-      .filter((b) => b.date === selectedDate)
-      .filter((b) => (categoryFilter === 'all' ? true : b.category === categoryFilter))
+    return allDayBlocks
+      .filter((b) => matchesPillarFilter(b.category, pillarFilter))
       .map((b) =>
         dragPreview && dragPreview.blockId === b.id
           ? {
@@ -223,16 +316,23 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             }
           : b
       );
-  }, [blocks, selectedDate, categoryFilter, dragPreview]);
+  }, [allDayBlocks, pillarFilter, dragPreview]);
 
   const positionedBlocks = useMemo(() => computeOverlapLayout(dayBlocks), [dayBlocks]);
 
-  const allDayBlocks = useMemo(
-    () => blocks.filter((b) => b.date === selectedDate),
-    [blocks, selectedDate]
-  );
+  // Smart auto-scroll to first block of the day (or 07:30) so user never stares at empty early morning hours
+  useEffect(() => {
+    if (viewMode !== 'day' || !canvasScrollRef.current) return;
+    const earliest = allDayBlocks.reduce<number>(
+      (min, b) => Math.min(min, b.startMinute),
+      8 * 60
+    );
+    const targetMin = Math.max(MIN_START_MINUTE, Math.min(earliest, 9 * 60) - 45);
+    const scrollPx = Math.max(0, (targetMin - MIN_START_MINUTE) * MINUTE_HEIGHT);
+    canvasScrollRef.current.scrollTo({ top: scrollPx, behavior: 'smooth' });
+  }, [selectedDate, viewMode]);
 
-  // Detect conflicts where a flexible block overlaps a fixed (school/work/event) block on selectedDate
+  // Detect conflicts between flexible and fixed blocks
   const fixedConflictsToday = useMemo(() => {
     const fixed = allDayBlocks.filter(
       (b) => b.category === 'school' || b.category === 'work' || b.category === 'event'
@@ -266,19 +366,18 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         return;
       }
     }
-    // If today is completely full, move cleanly to tomorrow at 14:15
     onUpdateBlock({
       ...flexBlock,
       date: addDays(flexBlock.date, 1),
       startMinute: 14 * 60 + 15,
     });
   };
+
   const completedCount = allDayBlocks.filter((b) => b.completed).length;
   const focusMinutes = allDayBlocks
     .filter((b) => b.category !== 'break')
     .reduce((sum, b) => sum + b.durationMinutes, 0);
 
-  // Uncompleted lessons from roadmaps for quick scheduling panel
   const pendingLessons = useMemo(() => {
     const list: { roadmap: Roadmap; milestoneId: string; milestoneTitle: string; lesson: LessonItem }[] = [];
     for (const rm of roadmaps) {
@@ -298,7 +397,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     return list;
   }, [roadmaps]);
 
-  // Start pointer drag (move or resize)
+  // Pointer drag (move or bottom-edge resize)
   const startPointerInteraction = (
     e: React.PointerEvent,
     block: TimelineBlock,
@@ -320,17 +419,15 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       const deltaMinutes = Math.round(deltaY / MINUTE_HEIGHT / 15) * 15;
 
       if (mode === 'move') {
-        const nextStart = Math.max(
+        latestStart = Math.max(
           MIN_START_MINUTE,
           Math.min(MAX_END_MINUTE - initialDuration, initialStart + deltaMinutes)
         );
-        latestStart = nextStart;
       } else {
-        const nextDuration = Math.max(
+        latestDuration = Math.max(
           15,
           Math.min(MAX_END_MINUTE - initialStart, initialDuration + deltaMinutes)
         );
-        latestDuration = nextDuration;
       }
 
       if (moved) {
@@ -371,89 +468,90 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     selectedDate === today && nowMinutes >= MIN_START_MINUTE && nowMinutes <= MAX_END_MINUTE;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
-            {selectedDate === today ? 'Hôm nay' : 'Lịch ngày'} ·{' '}
-            {completedCount}/{allDayBlocks.length} hoàn thành · {formatDurationVi(focusMinutes)}
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 mt-0.5">
-            {formatFullDateVi(selectedDate)}
-          </h1>
+    <div className="max-w-6xl mx-auto space-y-4">
+      {/* CLEAN NOTION-CALENDAR / CRON TOP TOOLBAR (4 crisp controls instead of 13 cluttered pills!) */}
+      <header
+        ref={menuContainerRef}
+        className="flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+      >
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              {formatFullDateVi(selectedDate)}
+            </h1>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 tabular-nums">
+              {completedCount}/{allDayBlocks.length} việc · {formatDurationVi(focusMinutes)}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="inline-flex items-center gap-1">
+              <Brain className="w-3 h-3 text-indigo-500" />
+              {phaseInfo.shortLabel} · {protocolMeta.shortLabel}
+            </span>
+            {profile.termConfig?.termStartDate &&
+              selectedDate !== profile.termConfig.termStartDate && (
+                <button
+                  type="button"
+                  onClick={() => onChangeDate(profile.termConfig!.termStartDate!)}
+                  className="inline-flex items-center gap-0.5 font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  <span>
+                    Khai giảng ({formatShortDateVi(profile.termConfig.termStartDate)})
+                  </span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            {selectedDate === today && dueFlashcardsCount > 0 && (
+              <button
+                type="button"
+                onClick={onOpenSrsReview}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-200/70 transition-colors"
+              >
+                <span>Ôn {dueFlashcardsCount} thẻ SM-2</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5">
-            <button
-              type="button"
-              onClick={() => onChangeDate(addDays(selectedDate, -7))}
-              className="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              title="Lùi 1 tuần"
-            >
-              -1T
-            </button>
+        {/* Right: 4 Focused Controls */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* 1. Compact Date Stepper + Day/Week Segmented Switch */}
+          <div className="inline-flex items-center rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5 shadow-2xs">
             <button
               type="button"
               onClick={() => onChangeDate(addDays(selectedDate, -1))}
-              className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              aria-label="Ngày trước"
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              aria-label="Ngày trước (Phím ←)"
+              title="Ngày trước (Phím ←)"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => onChangeDate(today)}
-              className="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              title="Về hôm nay (Phím T)"
             >
               Hôm nay
             </button>
             <button
               type="button"
               onClick={() => onChangeDate(addDays(selectedDate, 1))}
-              className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              aria-label="Ngày sau"
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              aria-label="Ngày sau (Phím →)"
+              title="Ngày sau (Phím →)"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => onChangeDate(addDays(selectedDate, 7))}
-              className="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              title="Tiến 1 tuần"
-            >
-              +1T
-            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenTermPlanner}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-violet-200 dark:border-violet-500/30 bg-violet-50/80 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100/80 dark:hover:bg-violet-500/25 transition-colors"
-            title="Cài đặt ngày khai giảng, ngày kết thúc kỳ & phương pháp khoa học để xếp lịch từ hôm nay tới hết kỳ"
-          >
-            <CalendarRange className="w-3.5 h-3.5" />
-            <span>Xếp cả kỳ</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onAutoGenerateWeek(false)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/25 transition-colors"
-            title="AI tự xếp lịch cân bằng cả tuần đang xem theo hồ sơ của bạn"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Xếp tuần</span>
-          </button>
-
-          <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5">
+          <div className="inline-flex items-center rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5 shadow-2xs">
             <button
               type="button"
               onClick={() => setViewMode('day')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 viewMode === 'day'
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-2xs'
                   : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
               }`}
             >
@@ -463,9 +561,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('week')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 viewMode === 'week'
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-2xs'
                   : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
               }`}
             >
@@ -474,185 +572,219 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenFreeSlotMatcher}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-sky-200 dark:border-sky-500/30 bg-sky-50/80 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 hover:bg-sky-100/80 transition-colors"
-            title="Ghép lịch ẩn danh với bạn bè/nhóm để tìm giờ rảnh chung"
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Giờ rảnh chung</span>
-          </button>
-
-          {onOpenFocusPod && (
+          {/* 2. Smart AI Schedule Dropdown (consolidates 5 AI actions into 1 crisp menu) */}
+          <div className="relative">
             <button
               type="button"
-              onClick={onOpenFocusPod}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-violet-200 dark:border-violet-500/30 bg-violet-50/80 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-100/80 transition-colors"
-              title="Mở phòng học & Deep Work nhóm 3–5 người cùng giữ Streak"
+              onClick={() => setOpenMenu((m) => (m === 'ai' ? null : 'ai'))}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-200/90 dark:border-indigo-500/35 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-500/25 shadow-2xs transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Phòng Focus Nhóm</span>
+              <span>AI Xếp lịch</span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
             </button>
-          )}
 
-          {onOpenSanctuary && (
+            {openMenu === 'ai' && (
+              <div className="pf-modal-enter absolute right-0 mt-2 w-72 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onAutoGenerateWeek(false);
+                  }}
+                  className="w-full p-2.5 rounded-xl text-left hover:bg-indigo-50/70 dark:hover:bg-indigo-500/15 flex items-start gap-2.5 transition-colors"
+                >
+                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      AI Tự xếp cân bằng cả tuần
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Đặt môn khó vào giờ đỉnh năng lượng &amp; né ca làm
+                    </p>
+                  </div>
+                </button>
+
+                {onOpenVoiceReplanner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onOpenVoiceReplanner();
+                    }}
+                    className="w-full p-2.5 rounded-xl text-left hover:bg-amber-50/70 dark:hover:bg-amber-500/15 flex items-start gap-2.5 transition-colors"
+                  >
+                    <Mic className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        AI Đổi lịch bằng Giọng nói
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Nói 1 câu để dời việc &amp; xem trước Trước/Sau
+                      </p>
+                    </div>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onOpenHangoutModal();
+                  }}
+                  className="w-full p-2.5 rounded-xl text-left hover:bg-pink-50/70 dark:hover:bg-pink-500/15 flex items-start gap-2.5 transition-colors"
+                >
+                  <Heart className="w-4 h-4 text-pink-600 dark:text-pink-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      Có kèo đi chơi đột xuất
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Chèn buổi đi chơi &amp; tự dời các việc linh hoạt bị trùng
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onOpenTermPlanner();
+                  }}
+                  className="w-full p-2.5 rounded-xl text-left hover:bg-violet-50/70 dark:hover:bg-violet-500/15 flex items-start gap-2.5 transition-colors"
+                >
+                  <CalendarRange className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      Xếp lịch trọn kỳ (3 giai đoạn)
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Chạy đà · Chính khóa · Nước rút ôn thi
+                    </p>
+                  </div>
+                </button>
+
+                {hasMonthlyEvents && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onAutoGenerateWeek(true);
+                    }}
+                    className="w-full p-2.5 rounded-xl text-left hover:bg-rose-50/70 dark:hover:bg-rose-500/15 flex items-start gap-2.5 transition-colors"
+                  >
+                    <CalendarCheck className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        Mô phỏng tuần có sự kiện tháng
+                      </p>
+                    </div>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Clean Utilities Popover (Focus Sanctuary, Group Pod, Free Slot, .ics, Wrapped) */}
+          <div className="relative">
             <button
               type="button"
-              onClick={() => onOpenSanctuary()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/80 transition-colors"
-              title="Phòng Focus Đắm Chìm kèm Bộ trộn nhạc Mưa rơi / Brown Noise & Trồng cây"
+              onClick={() => setOpenMenu((m) => (m === 'tools' ? null : 'tools'))}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shadow-2xs transition-colors"
+              title="Phòng Focus, Tìm giờ rảnh, Đồng bộ lịch .ics & Weekly Wrapped"
+              aria-label="Mở tiện ích lịch"
             >
-              <Trees className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sanctuary</span>
+              <MoreHorizontal className="w-4 h-4" />
+              <span className="hidden sm:inline">Tiện ích</span>
             </button>
-          )}
 
-          {onOpenVoiceReplanner && (
-            <button
-              type="button"
-              onClick={onOpenVoiceReplanner}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-amber-200 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100/80 transition-colors"
-              title="Nói hoặc gõ 1 câu để AI tái cấu trúc cả ngày (có xem trước Trước/Sau)"
-            >
-              <Mic className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">AI Giọng nói</span>
-            </button>
-          )}
+            {openMenu === 'tools' && (
+              <div className="pf-modal-enter absolute right-0 mt-2 w-64 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
+                {onOpenSanctuary && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onOpenSanctuary();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-emerald-50/80 dark:hover:bg-emerald-500/15 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Trees className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Phòng Focus Đắm Chìm</span>
+                  </button>
+                )}
+                {onOpenFocusPod && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onOpenFocusPod();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-violet-50/80 dark:hover:bg-violet-500/15 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                    <span>Phòng Focus Nhóm</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onOpenFreeSlotMatcher();
+                  }}
+                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-sky-50/80 dark:hover:bg-sky-500/15 flex items-center gap-2.5 transition-colors"
+                >
+                  <Users className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <span>Tìm giờ rảnh chung (Ẩn danh)</span>
+                </button>
+                <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onExportCalendarIcs();
+                  }}
+                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                >
+                  <CalendarCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>Đồng bộ Google/Apple (.ics)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onOpenWeeklyWrapped();
+                  }}
+                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                >
+                  <Share2 className="w-4 h-4 text-indigo-500" />
+                  <span>Xuất ảnh Weekly Wrapped</span>
+                </button>
+              </div>
+            )}
+          </div>
 
-          <button
-            type="button"
-            onClick={onOpenHangoutModal}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-pink-200 dark:border-pink-500/30 bg-pink-50/80 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300 hover:bg-pink-100/80 dark:hover:bg-pink-500/25 transition-colors"
-            title="Bạn bè, người yêu hoặc gia đình rủ đi chơi? Thêm nhanh và tự dời việc bị trùng!"
-          >
-            <Heart className="w-3.5 h-3.5" />
-            <span>Có kèo đi chơi</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onExportCalendarIcs}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-            title="Xuất file .ics để đổ lịch trực tiếp sang Google Calendar / Apple Calendar kèm nhắc trước 15 phút"
-          >
-            <CalendarCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span className="hidden sm:inline">Đồng bộ Lịch (.ics)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenWeeklyWrapped}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-            title="Tạo thẻ ảnh Weekly Wrapped tổng kết tuần để lưu hoặc đăng Story"
-          >
-            <Share2 className="w-3.5 h-3.5 text-indigo-500" />
-            <span className="hidden sm:inline">Wrapped</span>
-          </button>
-
-          {hasMonthlyEvents && (
-            <button
-              type="button"
-              onClick={() => onAutoGenerateWeek(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 dark:hover:bg-rose-500/25 transition-colors"
-              title="Mô phỏng tuần có sự kiện định kỳ theo tháng"
-            >
-              <span>Tuần sự kiện tháng</span>
-            </button>
-          )}
-
+          {/* 4. Single Solid Primary Action */}
           <button
             type="button"
             onClick={() => onCreateBlockAt(selectedDate, 9 * 60)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:opacity-90 shadow-xs transition-all active:scale-[0.98]"
+            title="Thêm khung giờ mới (Phím N)"
           >
             <Plus className="w-4 h-4" />
-            <span>Thêm khung giờ</span>
+            <span>Thêm việc</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Term Phase & Science Protocol Banner */}
-      <div
-        className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
-          phaseInfo.phase === 'pre-term'
-            ? 'border-amber-200/80 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200'
-            : phaseInfo.phase === 'exam-sprint'
-            ? 'border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-950/20 text-rose-900 dark:text-rose-200'
-            : 'border-indigo-200/70 dark:border-indigo-500/25 bg-indigo-50/40 dark:bg-indigo-950/15 text-indigo-900 dark:text-indigo-200'
-        }`}
-      >
-        <div className="flex items-start gap-2.5 min-w-0">
-          <Brain className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-semibold">{phaseInfo.label}</span>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-white/80 dark:bg-zinc-900/70 border border-black/5 dark:border-white/10">
-                {protocolMeta.shortLabel}
-              </span>
-              {profile.enableSpacedRepetition !== false && (
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100/80 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-                  Spaced Repetition +24h
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] opacity-85 mt-0.5 leading-snug">{phaseInfo.detail}</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {profile.termConfig?.termStartDate &&
-            selectedDate !== profile.termConfig.termStartDate && (
-              <button
-                type="button"
-                onClick={() => onChangeDate(profile.termConfig!.termStartDate!)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white/90 dark:bg-zinc-900 border border-black/10 dark:border-white/10 hover:bg-white dark:hover:bg-zinc-800 transition-colors"
-              >
-                <span>Tuần khai giảng ({formatShortDateVi(profile.termConfig.termStartDate)})</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            )}
-          {!profile.termConfig?.termStartDate && (
-            <button
-              type="button"
-              onClick={onOpenTermPlanner}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
-            >
-              <span>Đặt ngày bắt đầu kỳ</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* SM-2 Daily Flashcard Queue Banner (when viewing today & cards are due) */}
-      {selectedDate === today && dueFlashcardsCount > 0 && (
-        <div className="rounded-xl border border-violet-200/80 dark:border-violet-500/30 bg-violet-50/60 dark:bg-violet-950/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-violet-900 dark:text-violet-200 flex items-center gap-2">
-            <Brain className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
-            <span>
-              Hôm nay bạn có <strong>{dueFlashcardsCount} thẻ Flashcard SM-2</strong> đến hạn ôn tập củng cố trí nhớ dài hạn.
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={onOpenSrsReview}
-            className="px-3 py-1 rounded-lg text-xs font-semibold bg-violet-600 text-white hover:bg-violet-700 transition-colors"
-          >
-            Ôn ngay (+điểm thưởng)
-          </button>
-        </div>
-      )}
-
-      {/* Conflict Warning + 1-Click Auto-Resolve */}
+      {/* Conflict Auto-Resolve Alert (Only shown when an actual overlap exists!) */}
       {fixedConflictsToday.length > 0 && (
-        <div className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/25 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/75 dark:bg-amber-950/25 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
-              Phát hiện <strong>{fixedConflictsToday.length} khung giờ bị trùng</strong> với lịch cố định (
-              <strong>{fixedConflictsToday[0].flexBlock.title}</strong> trùng với{' '}
-              <strong>{fixedConflictsToday[0].fixedBlock.title}</strong>).
+              Trùng lịch: <strong>{fixedConflictsToday[0].flexBlock.title}</strong> đang chồng lên{' '}
+              <strong>{fixedConflictsToday[0].fixedBlock.title}</strong>.
             </span>
           </div>
           <button
@@ -666,95 +798,136 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         </div>
       )}
 
-      {/* 7-day week selector */}
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-        {weekDates.map((dk) => {
-          const isSelected = dk === selectedDate;
-          const isToday = dk === today;
-          const dayNum = parseDateKey(dk).getDate();
-          const count = blocks.filter((b) => b.date === dk).length;
-
-          return (
-            <button
-              key={dk}
-              type="button"
-              onClick={() => onChangeDate(dk)}
-              className={`py-2 px-1 sm:px-2.5 rounded-xl border text-center transition-all ${
-                isSelected
-                  ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs'
-                  : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
-              }`}
-            >
-              <p
-                className={`text-[11px] font-medium ${
-                  isSelected
-                    ? 'text-zinc-300 dark:text-zinc-600'
-                    : isToday
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-zinc-400 dark:text-zinc-500'
-                }`}
-              >
-                {formatWeekdayShort(dk)}
-              </p>
-              <p className="text-sm font-semibold tabular-nums mt-0.5">{dayNum}</p>
-              <div className="mt-1 flex items-center justify-center gap-1 h-2">
-                {count > 0 && (
-                  <span
-                    className={`text-[10px] tabular-nums leading-none ${
-                      isSelected
-                        ? 'text-zinc-300 dark:text-zinc-600'
-                        : 'text-zinc-400 dark:text-zinc-500'
-                    }`}
-                  >
-                    {count} việc
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Category filters */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* TIIMO / APPLE CALENDAR 7-DAY RIBBON WITH COLOR DOTS */}
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
-          onClick={() => setCategoryFilter('all')}
-          className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
-            categoryFilter === 'all'
-              ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-              : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-          }`}
+          onClick={() => onChangeDate(addDays(selectedDate, -7))}
+          className="hidden sm:flex p-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+          title="Tuần trước"
+          aria-label="Tuần trước"
         >
-          Tất cả ({allDayBlocks.length})
+          <ChevronLeft className="w-4 h-4" />
         </button>
-        {(Object.keys(CATEGORY_STYLES) as BlockCategory[]).map((cat) => {
-          const st = CATEGORY_STYLES[cat];
-          const active = categoryFilter === cat;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
-                active
-                  ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                  : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-              }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${st.dot}`} />
-              <span>{st.label}</span>
-            </button>
-          );
-        })}
+
+        <div className="flex-1 grid grid-cols-7 gap-1.5">
+          {weekDates.map((dk) => {
+            const isSelected = dk === selectedDate;
+            const isToday = dk === today;
+            const dayNum = parseDateKey(dk).getDate();
+            const dkBlocks = blocks.filter((b) => b.date === dk);
+
+            return (
+              <button
+                key={dk}
+                type="button"
+                onClick={() => onChangeDate(dk)}
+                className={`py-2 px-1 sm:px-2 rounded-2xl border text-center transition-all active:scale-[0.98] ${
+                  isSelected
+                    ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm'
+                    : isToday
+                    ? 'border-indigo-300 dark:border-indigo-500/50 bg-indigo-50/50 dark:bg-indigo-500/10 text-zinc-900 dark:text-zinc-100'
+                    : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                }`}
+              >
+                <p
+                  className={`text-[10px] font-semibold uppercase tracking-wide ${
+                    isSelected
+                      ? 'text-zinc-300 dark:text-zinc-600'
+                      : isToday
+                      ? 'text-indigo-600 dark:text-indigo-400'
+                      : 'text-zinc-400 dark:text-zinc-500'
+                  }`}
+                >
+                  {formatWeekdayShort(dk)}
+                </p>
+                <p className="text-sm sm:text-base font-bold tabular-nums mt-0.5">
+                  {dayNum}
+                </p>
+                {/* Visual mini dots for tasks on that day */}
+                <div className="mt-1 flex items-center justify-center gap-0.5 h-1.5">
+                  {dkBlocks.slice(0, 4).map((b) => {
+                    const dotColor = CATEGORY_STYLES[b.category]?.dot || 'bg-indigo-500';
+                    return (
+                      <span
+                        key={b.id}
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isSelected ? 'bg-indigo-300 dark:bg-indigo-600' : dotColor
+                        }`}
+                      />
+                    );
+                  })}
+                  {dkBlocks.length > 4 && (
+                    <span className="text-[8px] leading-none opacity-70">+</span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onChangeDate(addDays(selectedDate, 7))}
+          className="hidden sm:flex p-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+          title="Tuần sau"
+          aria-label="Tuần sau"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
 
-      {/* Main view: 7-Day Week Grid OR Hourly Day Canvas + Pending Backlog */}
+      {/* CLEAN 5-PILL 4-PILLAR FILTER BAR + BACKLOG DRAWER TOGGLE */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {PILLAR_FILTERS.map((pf) => {
+            const active = pillarFilter === pf.id;
+            const count =
+              pf.id === 'all'
+                ? allDayBlocks.length
+                : allDayBlocks.filter((b) => matchesPillarFilter(b.category, pf.id)).length;
+            return (
+              <button
+                key={pf.id}
+                type="button"
+                onClick={() => setPillarFilter(pf.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                  active
+                    ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-2xs'
+                    : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                }`}
+              >
+                {pf.id !== 'all' && <span className={`w-2 h-2 rounded-full ${pf.dot}`} />}
+                <span>{pf.label}</span>
+                <span className="text-[10px] opacity-70 tabular-nums">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {viewMode === 'day' && (
+          <button
+            type="button"
+            onClick={() => setShowBacklog((v) => !v)}
+            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+            title={showBacklog ? 'Thu gọn danh sách bài chờ xếp để xem lịch toàn màn hình' : 'Mở danh sách bài học chờ xếp lịch'}
+          >
+            {showBacklog ? (
+              <PanelRightClose className="w-3.5 h-3.5" />
+            ) : (
+              <PanelRightOpen className="w-3.5 h-3.5" />
+            )}
+            <span>Bài chờ xếp ({pendingLessons.length})</span>
+          </button>
+        )}
+      </div>
+
+      {/* MAIN CALENDAR AREA: 7-Day Drag-and-Drop Board OR Calm Hourly Day Canvas */}
       {viewMode === 'week' ? (
-        <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
+        <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden">
           <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
             <span>
-              Toàn cảnh tuần {formatShortDateVi(weekDates[0])} → {formatShortDateVi(weekDates[6])} · <strong>Kéo thả thẻ sang cột ngày khác</strong> để đổi ngày nhanh, hoặc bấm <strong>Học</strong> để vào phòng Học ngay
+              Tuần {formatShortDateVi(weekDates[0])} → {formatShortDateVi(weekDates[6])} · Kéo thả thẻ sang cột ngày khác để đổi ngày nhanh
             </span>
           </div>
           <div className="overflow-x-auto">
@@ -765,7 +938,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 const isDragOver = dragOverDate === dk;
                 const colBlocks = blocks
                   .filter((b) => b.date === dk)
-                  .filter((b) => (categoryFilter === 'all' ? true : b.category === categoryFilter))
+                  .filter((b) => matchesPillarFilter(b.category, pillarFilter))
                   .sort((a, b) => a.startMinute - b.startMinute);
 
                 return (
@@ -802,7 +975,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                       }}
                       className={`p-2.5 text-center border-b border-zinc-100 dark:border-zinc-800 transition-colors ${
                         isSel
-                          ? 'bg-indigo-50/80 dark:bg-indigo-500/15'
+                          ? 'bg-indigo-50/70 dark:bg-indigo-500/15'
                           : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
                       }`}
                     >
@@ -820,14 +993,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                       </p>
                     </button>
 
-                    <div className="p-1.5 space-y-1.5 flex-1">
+                    <div className="p-2 space-y-2 flex-1">
                       {colBlocks.length === 0 ? (
                         <button
                           type="button"
                           onClick={() => onCreateBlockAt(dk, 9 * 60)}
-                          className="w-full py-6 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors"
+                          className="w-full py-6 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors"
                         >
-                          + Trống
+                          + Thêm
                         </button>
                       ) : (
                         colBlocks.map((b) => {
@@ -846,14 +1019,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                 setDragOverDate(null);
                               }}
                               onClick={() => onEditBlock(b)}
-                              className={`relative rounded-lg border p-2 cursor-grab active:cursor-grabbing transition-shadow hover:shadow-sm ${cat.cardBg} ${cat.cardBorder} ${
-                                b.completed ? 'opacity-60' : ''
+                              className={`relative rounded-xl border p-2.5 cursor-grab active:cursor-grabbing transition-all hover:shadow-sm ${cat.cardBg} ${cat.cardBorder} ${
+                                b.completed ? 'opacity-55' : ''
                               }`}
                             >
                               <div
-                                className={`absolute left-0 top-0 bottom-0 w-1 rounded-l-lg ${cat.accentBar}`}
+                                className={`absolute left-0 top-1.5 bottom-1.5 w-1 rounded-full ${cat.accentBar}`}
                               />
-                              <div className="pl-1.5 space-y-0.5">
+                              <div className="pl-2 space-y-1">
                                 <div className="flex items-start justify-between gap-1">
                                   <p
                                     className={`text-[11px] font-semibold leading-snug line-clamp-2 ${
@@ -883,29 +1056,6 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                   {formatMinutesToTime(b.startMinute)}–
                                   {formatMinutesToTime(b.startMinute + b.durationMinutes)}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                                  {b.scienceTag && (
-                                    <span className="px-1 py-0.2 rounded bg-white/80 dark:bg-zinc-900/80 text-[9px] font-medium text-violet-700 dark:text-violet-300">
-                                      {b.scienceTag}
-                                    </span>
-                                  )}
-                                  {b.linkedRoadmapId && b.linkedMilestoneId && b.linkedLessonId && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onOpenStudyLesson(
-                                          b.linkedRoadmapId!,
-                                          b.linkedMilestoneId!,
-                                          b.linkedLessonId!
-                                        );
-                                      }}
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-semibold hover:bg-indigo-700"
-                                    >
-                                      <Play className="w-2.5 h-2.5" /> Học
-                                    </button>
-                                  )}
-                                </div>
                               </div>
                             </div>
                           );
@@ -919,114 +1069,134 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Hourly Canvas */}
-        <div className="lg:col-span-8 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Nhấp vào khung giờ trống để thêm mới · Kéo thẻ để dời giờ · Kéo mép dưới để đổi thời lượng</span>
-          </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Calm Hourly Canvas */}
+          <div
+            className={`${
+              showBacklog ? 'lg:col-span-8' : 'lg:col-span-12'
+            } rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden transition-all`}
+          >
+            <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span>
+                Bấm ô trống để thêm · Kéo thẻ để dời giờ · Kéo mép dưới để đổi thời lượng
+              </span>
+              <span className="hidden sm:inline font-mono text-[10px] text-zinc-400">
+                ← / → đổi ngày · T hôm nay · N thêm việc
+              </span>
+            </div>
 
-          <div className="overflow-y-auto max-h-[70vh] relative select-none">
             <div
-              className="relative"
-              style={{ height: `${TOTAL_HOURS * HOUR_HEIGHT}px` }}
+              ref={canvasScrollRef}
+              className="overflow-y-auto max-h-[68vh] relative select-none"
             >
-              {/* Background hour rows */}
-              {hours.map((hour, idx) => (
-                <div
-                  key={hour}
-                  onClick={() => onCreateBlockAt(selectedDate, hour * 60)}
-                  className="absolute inset-x-0 flex group cursor-pointer hover:bg-indigo-50/40 dark:hover:bg-indigo-500/5 transition-colors"
-                  style={{
-                    top: `${idx * HOUR_HEIGHT}px`,
-                    height: `${HOUR_HEIGHT}px`,
-                  }}
-                >
-                  <div className="w-16 shrink-0 pr-3 pt-1 text-right text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500 border-r border-zinc-100 dark:border-zinc-800/80">
-                    {String(hour).padStart(2, '0')}:00
+              <div
+                className="relative"
+                style={{ height: `${TOTAL_HOURS * HOUR_HEIGHT}px` }}
+              >
+                {/* Hour Gridlines */}
+                {hours.map((hour, idx) => (
+                  <div
+                    key={hour}
+                    onClick={() => onCreateBlockAt(selectedDate, hour * 60)}
+                    className="absolute inset-x-0 flex group cursor-pointer hover:bg-indigo-50/35 dark:hover:bg-indigo-500/5 transition-colors"
+                    style={{
+                      top: `${idx * HOUR_HEIGHT}px`,
+                      height: `${HOUR_HEIGHT}px`,
+                    }}
+                  >
+                    <div className="w-16 shrink-0 pr-3 pt-1.5 text-right text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500 border-r border-zinc-100 dark:border-zinc-800/80">
+                      {String(hour).padStart(2, '0')}:00
+                    </div>
+                    <div className="flex-1 border-t border-zinc-100/90 dark:border-zinc-800/70 relative">
+                      <div className="absolute inset-x-0 top-1/2 border-t border-dotted border-zinc-100 dark:border-zinc-800/40 pointer-events-none" />
+                      <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute right-3 top-1.5 text-[11px] font-medium text-indigo-500 dark:text-indigo-400 pointer-events-none">
+                        + Thêm lúc {String(hour).padStart(2, '0')}:00
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex-1 border-t border-zinc-100 dark:border-zinc-800/80 relative">
-                    <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-zinc-100/80 dark:border-zinc-800/40 pointer-events-none" />
-                    <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute right-3 top-1.5 text-[11px] text-indigo-500 dark:text-indigo-400 pointer-events-none">
-                      + Thêm lúc {String(hour).padStart(2, '0')}:00
+                ))}
+
+                {/* Glowing Live Current-Time Needle + Time Pill */}
+                {showNowLine && (
+                  <div
+                    className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
+                    style={{
+                      top: `${(nowMinutes - MIN_START_MINUTE) * MINUTE_HEIGHT}px`,
+                    }}
+                  >
+                    <span className="w-16 pr-2 flex justify-end">
+                      <span className="px-1.5 py-0.5 rounded-md bg-rose-500 text-white text-[10px] font-bold tabular-nums shadow-xs">
+                        {formatMinutesToTime(nowMinutes)}
+                      </span>
                     </span>
+                    <span className="w-2 h-2 rounded-full bg-rose-500 -ml-1 shadow-xs" />
+                    <div className="flex-1 h-[2px] bg-gradient-to-r from-rose-500 via-rose-500/70 to-transparent" />
                   </div>
-                </div>
-              ))}
+                )}
 
-              {/* Current time line */}
-              {showNowLine && (
-                <div
-                  className="absolute left-14 right-0 z-20 pointer-events-none flex items-center"
-                  style={{ top: `${(nowMinutes - MIN_START_MINUTE) * MINUTE_HEIGHT}px` }}
-                >
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 -ml-1 shadow-xs" />
-                  <div className="flex-1 h-[1.5px] bg-rose-500" />
-                </div>
-              )}
+                {/* Elevated Time Blocks */}
+                <div className="absolute top-0 bottom-0 left-16 right-2.5 pointer-events-none">
+                  {positionedBlocks.map(({ block, col, totalCols }) => {
+                    const clampedStart = Math.max(MIN_START_MINUTE, block.startMinute);
+                    const topPx = (clampedStart - MIN_START_MINUTE) * MINUTE_HEIGHT;
+                    const heightPx = Math.max(32, block.durationMinutes * MINUTE_HEIGHT - 4);
+                    const widthPercent = 100 / totalCols;
+                    const leftPercent = col * widthPercent;
+                    const cat = CATEGORY_STYLES[block.category] || CATEGORY_STYLES.work;
+                    const isDraggingThis = dragPreview?.blockId === block.id;
+                    const isCompact = block.durationMinutes <= 35;
 
-              {/* Scheduled Time Blocks */}
-              <div className="absolute top-0 bottom-0 left-16 right-2 pointer-events-none">
-                {positionedBlocks.map(({ block, col, totalCols }) => {
-                  const clampedStart = Math.max(MIN_START_MINUTE, block.startMinute);
-                  const topPx = (clampedStart - MIN_START_MINUTE) * MINUTE_HEIGHT;
-                  const heightPx = Math.max(28, block.durationMinutes * MINUTE_HEIGHT - 3);
-                  const widthPercent = 100 / totalCols;
-                  const leftPercent = col * widthPercent;
-                  const cat = CATEGORY_STYLES[block.category] || CATEGORY_STYLES.work;
-                  const isDraggingThis = dragPreview?.blockId === block.id;
-                  const isCompact = block.durationMinutes <= 35;
+                    return (
+                      <div
+                        key={block.id}
+                        style={{
+                          top: `${topPx + 2}px`,
+                          height: `${heightPx}px`,
+                          left: `calc(${leftPercent}% + 4px)`,
+                          width: `calc(${widthPercent}% - 8px)`,
+                        }}
+                        onPointerDown={(e) => startPointerInteraction(e, block, 'move')}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (suppressNextClickRef.current) return;
+                          onEditBlock(block);
+                        }}
+                        className={`group pointer-events-auto absolute rounded-xl border overflow-hidden cursor-grab active:cursor-grabbing transition-all ${
+                          cat.cardBg
+                        } ${cat.cardBorder} ${
+                          isDraggingThis
+                            ? 'z-30 shadow-xl ring-2 ring-indigo-500/40 scale-[1.01]'
+                            : 'z-10 hover:shadow-md'
+                        } ${block.completed ? 'opacity-55' : ''}`}
+                      >
+                        {/* Crisp rounded left color bar */}
+                        <div
+                          className={`absolute left-1 top-1.5 bottom-1.5 w-1 rounded-full ${cat.accentBar}`}
+                        />
 
-                  return (
-                    <div
-                      key={block.id}
-                      style={{
-                        top: `${topPx + 1}px`,
-                        height: `${heightPx}px`,
-                        left: `calc(${leftPercent}% + 3px)`,
-                        width: `calc(${widthPercent}% - 6px)`,
-                      }}
-                      onPointerDown={(e) => startPointerInteraction(e, block, 'move')}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (suppressNextClickRef.current) return;
-                        onEditBlock(block);
-                      }}
-                      className={`group pointer-events-auto absolute rounded-lg border overflow-hidden cursor-grab active:cursor-grabbing transition-shadow ${
-                        cat.cardBg
-                      } ${cat.cardBorder} ${
-                        isDraggingThis
-                          ? 'z-30 shadow-lg ring-2 ring-indigo-500/40 opacity-95'
-                          : 'z-10 hover:shadow-md'
-                      } ${block.completed ? 'opacity-65' : ''}`}
-                    >
-                      {/* Left color indicator bar */}
-                      <div className={`absolute left-0 top-0 bottom-0 w-1 ${cat.accentBar}`} />
+                        <div className="pl-3.5 pr-2.5 py-1.5 h-full flex flex-col justify-between">
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="flex items-start gap-2 min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleBlockComplete(block.id);
+                                }}
+                                className="mt-0.5 text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 shrink-0 transition-colors"
+                                aria-label="Hoàn thành khung giờ"
+                              >
+                                {block.completed ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                ) : (
+                                  <Circle className="w-4 h-4" />
+                                )}
+                              </button>
 
-                      <div className="pl-2.5 pr-2 py-1.5 h-full flex flex-col justify-between">
-                        <div className="flex items-start justify-between gap-1.5 min-w-0">
-                          <div className="flex items-start gap-1.5 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onToggleBlockComplete(block.id);
-                              }}
-                              className="mt-0.5 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 shrink-0"
-                              aria-label="Hoàn thành khung giờ"
-                            >
-                              {block.completed ? (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                              ) : (
-                                <Circle className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
+                              <div className="min-w-0 flex-1">
                                 <p
-                                  className={`text-xs font-semibold truncate ${
+                                  className={`text-xs sm:text-[13px] font-semibold truncate leading-snug ${
                                     block.completed
                                       ? 'line-through text-zinc-500 dark:text-zinc-400'
                                       : 'text-zinc-900 dark:text-zinc-100'
@@ -1034,182 +1204,202 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                 >
                                   {block.title}
                                 </p>
-                              </div>
-                              {!isCompact && (
-                                <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
-                                  <span>
-                                    {formatMinutesToTime(block.startMinute)} –{' '}
-                                    {formatMinutesToTime(
-                                      block.startMinute + block.durationMinutes
+                                {!isCompact && (
+                                  <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
+                                    <span>
+                                      {formatMinutesToTime(block.startMinute)}–
+                                      {formatMinutesToTime(
+                                        block.startMinute + block.durationMinutes
+                                      )}
+                                    </span>
+                                    <span>·</span>
+                                    <span>{formatDurationVi(block.durationMinutes)}</span>
+                                    {block.linkedRoadmapId && (
+                                      <BookOpen className="w-3 h-3 text-indigo-500" />
                                     )}
-                                  </span>
-                                  <span>·</span>
-                                  <span>{formatDurationVi(block.durationMinutes)}</span>
-                                  {block.linkedRoadmapId && (
-                                    <span className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400">
-                                      <BookOpen className="w-3 h-3" />
-                                    </span>
-                                  )}
-                                  {block.scienceTag && (
-                                    <span className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded bg-white/75 dark:bg-zinc-900/75 border border-black/5 dark:border-white/10 text-[10px] font-medium text-violet-700 dark:text-violet-300 truncate max-w-[130px]">
-                                      {block.scienceTag}
-                                    </span>
-                                  )}
-                                </p>
-                              )}
+                                  </p>
+                                )}
+                              </div>
                             </div>
-                          </div>
 
-                          {/* Hover actions */}
-                          <div
-                            onPointerDown={(e) => e.stopPropagation()}
-                            className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0"
-                          >
-                            {block.linkedRoadmapId &&
-                              block.linkedMilestoneId &&
-                              block.linkedLessonId && (
+                            {/* Quiet Hover Actions (1-tap Focus Sanctuary + Linked Lesson + Duplicate + Delete) */}
+                            <div
+                              onPointerDown={(e) => e.stopPropagation()}
+                              className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0"
+                            >
+                              {!block.completed && onOpenSanctuary && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    onOpenStudyLesson(
-                                      block.linkedRoadmapId!,
-                                      block.linkedMilestoneId!,
-                                      block.linkedLessonId!
-                                    );
+                                    onOpenSanctuary(block.title, block.durationMinutes);
                                   }}
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold hover:bg-indigo-700"
-                                  title="Mở ngay phòng Học ngay (Tài liệu, Flashcard & Bài tập của bài này)"
+                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold hover:bg-indigo-700 shadow-2xs"
+                                  title="Vào Phòng Focus Đắm Chìm cho khung giờ này"
                                 >
                                   <Play className="w-2.5 h-2.5" />
-                                  <span>Học</span>
+                                  <span>Focus</span>
                                 </button>
                               )}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDuplicateBlockTomorrow(block);
-                              }}
-                              className="p-1 rounded hover:bg-white/70 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                              title="Nhân bản sang ngày mai"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDeleteBlock(block.id);
-                              }}
-                              className="p-1 rounded hover:bg-white/70 dark:hover:bg-zinc-800 text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400"
-                              title="Xoá khung giờ"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                            <GripVertical className="w-3 h-3 text-zinc-400" />
+                              {block.linkedRoadmapId &&
+                                block.linkedMilestoneId &&
+                                block.linkedLessonId && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onOpenStudyLesson(
+                                        block.linkedRoadmapId!,
+                                        block.linkedMilestoneId!,
+                                        block.linkedLessonId!
+                                      );
+                                    }}
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-white/90 dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold hover:bg-indigo-50"
+                                    title="Mở tài liệu & Flashcard của bài học này"
+                                  >
+                                    <BookOpen className="w-2.5 h-2.5" />
+                                    <span>Bài</span>
+                                  </button>
+                                )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDuplicateBlockTomorrow(block);
+                                }}
+                                className="p-1 rounded-md hover:bg-white/80 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                                title="Nhân bản sang ngày mai"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteBlock(block.id);
+                                }}
+                                className="p-1 rounded-md hover:bg-white/80 dark:hover:bg-zinc-800 text-zinc-500 hover:text-rose-600"
+                                title="Xoá khung giờ"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                              <GripVertical className="w-3 h-3 text-zinc-400 hidden sm:block" />
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      {/* Bottom resize handle */}
-                      <div
-                        onPointerDown={(e) => startPointerInteraction(e, block, 'resize')}
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize flex items-center justify-center hover:bg-zinc-900/10 dark:hover:bg-white/10"
-                        title="Kéo để thay đổi thời lượng"
-                      >
-                        <span className="w-8 h-0.5 rounded-full bg-zinc-400/50 opacity-0 group-hover:opacity-100" />
+                        {/* Bottom Resize Handle */}
+                        <div
+                          onPointerDown={(e) => startPointerInteraction(e, block, 'resize')}
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize flex items-center justify-center hover:bg-zinc-900/10 dark:hover:bg-white/10"
+                          title="Kéo để thay đổi thời lượng"
+                        >
+                          <span className="w-8 h-0.5 rounded-full bg-zinc-400/50 opacity-0 group-hover:opacity-100" />
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Right sidebar: Pending Roadmap Lessons to schedule */}
-        <aside className="lg:col-span-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-zinc-100 dark:border-zinc-800">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              Bài học chờ xếp lịch
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Chọn nhanh bài học từ Lộ trình để gắn vào khung giờ ngày đang xem.
-            </p>
-          </div>
-
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[64vh] overflow-y-auto">
-            {pendingLessons.length === 0 ? (
-              <div className="p-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
-                Tuyệt vời! Tất cả bài học trong các lộ trình đều đã hoàn thành.
+          {/* Collapsible Right Backlog Sidebar */}
+          {showBacklog && (
+            <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden">
+              <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    Bài học chờ xếp lịch
+                  </h2>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Bấm <strong>Xếp</strong> để gắn nhanh vào khe trống ngày này
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 tabular-nums">
+                  {pendingLessons.length}
+                </span>
               </div>
-            ) : (
-              pendingLessons.map(({ roadmap, milestoneId, lesson }) => {
-                const rmAccent = ACCENT_STYLES[roadmap.color] || ACCENT_STYLES.indigo;
-                const alreadyToday = allDayBlocks.some(
-                  (b) => b.linkedLessonId === lesson.id
-                );
 
-                return (
-                  <div
-                    key={lesson.id}
-                    className="p-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/35 transition-colors flex items-start justify-between gap-2.5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${rmAccent.dot}`} />
-                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                          {roadmap.title}
-                        </span>
-                      </div>
-                      <p className="text-xs font-medium text-zinc-800 dark:text-zinc-100 mt-1 leading-snug">
-                        {lesson.title}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[11px] text-zinc-400 dark:text-zinc-500">
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                          <Clock className="w-3 h-3 shrink-0" />
-                          {formatDurationVi(lesson.estimatedMinutes)}
-                        </span>
-                        {alreadyToday && (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-medium whitespace-nowrap">
-                            Đã xếp lịch
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenStudyLesson(roadmap.id, milestoneId, lesson.id)
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
-                        title="Mở phòng Học ngay cho bài học này"
-                      >
-                        <Play className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onScheduleLessonToDate(roadmap, milestoneId, lesson, selectedDate)
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
-                        title="Đưa vào khung giờ ngày đang chọn"
-                      >
-                        <CalendarPlus className="w-3.5 h-3.5" />
-                        <span>Xếp</span>
-                      </button>
-                    </div>
+              <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[64vh] overflow-y-auto">
+                {pendingLessons.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
+                    Tuyệt vời! Tất cả bài học trong lộ trình đều đã hoàn thành.
                   </div>
-                );
-              })
-            )}
-          </div>
-        </aside>
-      </div>
+                ) : (
+                  pendingLessons.map(({ roadmap, milestoneId, lesson }) => {
+                    const rmAccent = ACCENT_STYLES[roadmap.color] || ACCENT_STYLES.indigo;
+                    const alreadyToday = allDayBlocks.some(
+                      (b) => b.linkedLessonId === lesson.id
+                    );
+
+                    return (
+                      <div
+                        key={lesson.id}
+                        className="p-3.5 hover:bg-zinc-50/75 dark:hover:bg-zinc-800/35 transition-colors flex items-start justify-between gap-2.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${rmAccent.dot}`}
+                            />
+                            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                              {roadmap.title}
+                            </span>
+                          </div>
+                          <p className="text-xs font-medium text-zinc-800 dark:text-zinc-100 mt-1 leading-snug line-clamp-2">
+                            {lesson.title}
+                          </p>
+                          <div className="flex items-center gap-2 mt-1 text-[11px] text-zinc-400 dark:text-zinc-500">
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              {formatDurationVi(lesson.estimatedMinutes)}
+                            </span>
+                            {alreadyToday && (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap">
+                                Đã xếp
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenStudyLesson(roadmap.id, milestoneId, lesson.id)
+                            }
+                            className="p-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+                            title="Mở phòng Học ngay cho bài này"
+                          >
+                            <Play className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onScheduleLessonToDate(
+                                roadmap,
+                                milestoneId,
+                                lesson,
+                                selectedDate
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 hover:text-indigo-600 transition-colors"
+                            title="Đưa vào khung giờ ngày đang chọn"
+                          >
+                            <CalendarPlus className="w-3.5 h-3.5" />
+                            <span>Xếp</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
       )}
     </div>
   );

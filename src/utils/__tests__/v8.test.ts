@@ -65,13 +65,18 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
   });
 
   it('parses YouTube Piano & Rain focus URLs cleanly into privacy-enhanced embeds', () => {
-    expect(FOCUS_YOUTUBE_STATIONS[0].videoId).toBe('KZIeCradL0c');
+    expect(FOCUS_YOUTUBE_STATIONS.map((s) => s.videoId)).toEqual([
+      'KZIeCradL0c',
+      'n61ULEU7CO0',
+      'sjkrrmBnpGE',
+      'lTRiuFIWV54',
+    ]);
     expect(
       extractYouTubeVideoId(
         'https://www.youtube.com/watch?v=KZIeCradL0c&list=RDKZIeCradL0c&start_radio=1&t=5978s'
       )
     ).toBe('KZIeCradL0c');
-    expect(extractYouTubeVideoId('https://youtu.be/jfKfPfyJRdk')).toBe('jfKfPfyJRdk');
+    expect(extractYouTubeVideoId('https://youtu.be/n61ULEU7CO0')).toBe('n61ULEU7CO0');
     expect(extractYouTubeVideoId('https://example.com/not-youtube')).toBeNull();
     expect(buildYouTubeEmbedUrl('KZIeCradL0c')).toContain(
       'https://www.youtube-nocookie.com/embed/KZIeCradL0c'

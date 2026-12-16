@@ -2068,6 +2068,7 @@ export function App() {
 
         {/* Main workspace content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
+          <div key={activeTab} className="pf-view-enter">
           <Suspense
             fallback={
               <div className="py-20 flex items-center justify-center gap-2 text-xs text-zinc-400">
@@ -2319,6 +2320,7 @@ export function App() {
             />
           )}
           </Suspense>
+          </div>
         </main>
 
         {/* Mobile Bottom Navigation Bar */}

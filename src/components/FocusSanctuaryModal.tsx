@@ -173,8 +173,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       engineRef.current?.stopAll();
       setVolumes({ rain: 0, brown: 0, alpha40: 0, cafe: 0 });
     } else {
-      updateChannel('rain', 0.45);
-      updateChannel('brown', 0.25);
+      updateChannel('rain', 0.4);
+      updateChannel('alpha40', 0.55);
     }
   };
 
@@ -206,7 +206,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   const activeStation = FOCUS_YOUTUBE_STATIONS.find((s) => s.videoId === activeVideoId);
 
   return (
-    <div className="fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-950 text-white flex flex-col overflow-y-auto overflow-x-hidden">
+    <div className="pf-modal-enter fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-950 text-white flex flex-col overflow-y-auto overflow-x-hidden">
       {/* Subtle Ambient Aura */}
       <div
         aria-hidden="true"
@@ -497,7 +497,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 })}
               </div>
 
-              {/* Embedded Privacy-Enhanced YouTube Player (CSP-approved youtube-nocookie.com) */}
+              {/* Embedded Privacy-Enhanced YouTube Player (Verified Permanent VODs) */}
               <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-white/15 bg-black/50 shadow-inner">
                 <iframe
                   key={activeVideoId}
@@ -507,6 +507,20 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                 />
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                <span className="truncate">
+                  Đang chọn: <strong className="text-indigo-200">{activeStation?.label || 'Video YouTube tuỳ chỉnh'}</strong>
+                </span>
+                <a
+                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(activeVideoId)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-indigo-300 hover:text-white underline shrink-0 ml-2"
+                >
+                  Mở trên YouTube ↗
+                </a>
               </div>
 
               {/* Paste Custom YouTube Link */}
@@ -547,14 +561,14 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    updateChannel('rain', 0.45);
-                    updateChannel('brown', 0.35);
-                    updateChannel('alpha40', 0.2);
+                    updateChannel('rain', 0.4);
+                    updateChannel('alpha40', 0.6);
+                    updateChannel('brown', 0.15);
                     updateChannel('cafe', 0);
                   }}
                   className="text-[11px] text-indigo-300 hover:text-white font-semibold underline"
                 >
-                  Nạp preset "Deep Flow"
+                  Nạp preset "Piano &amp; Mưa êm"
                 </button>
               </div>
 
