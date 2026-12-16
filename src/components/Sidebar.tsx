@@ -18,6 +18,7 @@ import {
   Smartphone,
   Trophy,
   Library,
+  GraduationCap,
 } from 'lucide-react';
 import { AppData, NavTab, Roadmap, UserAccount } from '../types';
 import { ACCENT_STYLES } from '../utils/styles';
@@ -55,20 +56,21 @@ const PRIMARY_NAV_ITEMS: {
   badge?: string;
 }[] = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+  { id: 'study-studio', label: 'Phòng Ôn Thi AI', icon: GraduationCap, badge: 'Mới' },
   { id: 'timeline', label: 'Timeline hằng ngày', icon: CalendarClock },
   { id: 'roadmaps', label: 'Lộ trình & Dự án', icon: Map },
   { id: 'ai-coach', label: 'AI Cố vấn', icon: Sparkles, badge: 'AI' },
 ];
 
-const TOOLS_NAV_ITEMS: {
+const COMPACT_UTILITY_ITEMS: {
   id: NavTab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'library', label: 'Kho dữ liệu', icon: Library },
-  { id: 'import', label: 'Nhập & Chuyển hoá', icon: FileUp },
-  { id: 'rewards', label: 'Tích điểm & Thưởng', icon: Trophy },
-  { id: 'profile', label: 'Hồ sơ & Lịch cố định', icon: UserCog },
+  { id: 'import', label: 'Quét TKB', icon: FileUp },
+  { id: 'library', label: 'Kho mẫu', icon: Library },
+  { id: 'rewards', label: 'Thưởng', icon: Trophy },
+  { id: 'profile', label: 'Hồ sơ', icon: UserCog },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -220,36 +222,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </div>
 
-        <div className="space-y-0.5">
-          <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Công cụ &amp; Hồ sơ
+        <div className="space-y-1.5">
+          <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            Tiện ích nhanh
           </p>
-          {TOOLS_NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  onChangeTab(item.id);
-                  onCloseMobile();
-                }}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13px] font-medium transition-all ${
-                  active
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
-                }`}
-              >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    active ? 'text-indigo-300 dark:text-indigo-600' : ''
+          <div className="grid grid-cols-2 gap-1">
+            {COMPACT_UTILITY_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onChangeTab(item.id);
+                    onCloseMobile();
+                  }}
+                  className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
+                    active
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
+                      : 'text-zinc-600 dark:text-zinc-400 bg-white/60 dark:bg-zinc-950/40 border border-zinc-200/70 dark:border-zinc-800 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
                   }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      active ? 'text-indigo-300 dark:text-indigo-600' : ''
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
 
           {account.role === 'admin' && (
             <button
@@ -258,14 +262,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onChangeTab('admin');
                 onCloseMobile();
               }}
-              className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[13px] font-medium transition-colors ${
+              className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[12px] font-medium transition-colors ${
                 activeTab === 'admin'
                   ? 'bg-rose-600 text-white shadow-2xs'
                   : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10'
               }`}
             >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span className="flex items-center gap-2 min-w-0">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Quản trị Admin</span>
               </span>
               <span

@@ -271,19 +271,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 dark:bg-indigo-500/15 backdrop-blur-sm border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-medium shadow-2xs">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Ultradian 90/20 · Active Recall · Spaced Repetition SM-2</span>
+              <span>Dành cho Sinh viên &amp; GenZ · Phòng Ôn Thi AI kiểu NotebookLM</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-900 dark:text-white leading-[1.12]">
-              Xếp lịch học &amp; công việc{' '}
+              Thả ảnh TKB &amp; Slide PDF —{' '}
               <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 dark:from-indigo-400 dark:via-violet-400 dark:to-emerald-400 bg-clip-text text-transparent">
-                chuẩn khoa học bằng AI
+                AI tự xếp lịch &amp; ôn thi
               </span>{' '}
-              — vẫn trọn vẹn giờ nghỉ &amp; đi chơi.
+              vẫn trọn giờ đi làm, đi chơi.
             </h1>
 
             <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-xl leading-relaxed">
-              Thả ảnh thời khóa biểu, nhiều file PDF/Slide hoặc lịch đi làm vào PathFlow AI. Hệ thống tự tạo lộ trình, xếp <strong>môn khó vào giờ đỉnh năng lượng</strong>, tạo sẵn <strong>Flashcard SM-2</strong> và bảo vệ 30% khoảng thở để bạn không bao giờ burnout.
+              Không cần ngồi kéo tay như Notion. Ném ảnh thời khóa biểu, ca làm thêm và file PDF bài giảng vào <strong>PathFlow AI</strong>: tự tạo <strong>Tóm tắt + Sơ đồ + Đề thi thử + Flashcard SM-2</strong>, chia sẻ 1 link cho cả lớp và rải lịch ôn tự né ca làm thêm. Tặng sẵn <strong>2 lượt Gemini AI thật miễn phí</strong> — Pro Sinh viên chỉ từ <strong>29.000đ/tháng</strong>.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">

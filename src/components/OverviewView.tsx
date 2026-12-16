@@ -10,6 +10,9 @@ import {
   X,
   Command,
   Play,
+  FileUp,
+  Camera,
+  Flame,
 } from 'lucide-react';
 import {
   LessonItem,
@@ -31,6 +34,10 @@ import { getEffectiveHabits } from '../utils/habits';
 import { analyzeWeeklyBurnoutRisk } from '../utils/burnoutRadar';
 import { getDueFlashcards } from '../utils/srs';
 import { getRoadmapStats } from '../utils/storage';
+import {
+  getNearestExamCountdown,
+  loadStudyPacks,
+} from '../services/studyStudioService';
 import {
   ACCENT_STYLES,
   CATEGORY_STYLES,
@@ -89,6 +96,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
 
   const effectiveHabits = useMemo(() => getEffectiveHabits(profile), [profile]);
+
+  const nearestExam = useMemo(
+    () =>
+      getNearestExamCountdown(
+        loadStudyPacks(account.id),
+        profile.termConfig?.examStartDate,
+        today
+      ),
+    [account.id, profile.termConfig?.examStartDate, today]
+  );
 
   const onboardingKey = `pathflow_onboarding_dismissed_${account.id}`;
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
@@ -210,6 +227,74 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </button>
         </div>
       </header>
+
+      {/* V7 Quick Magic Dropzone Strip — 1-Tap Slide/PDF Study Studio, TKB Scan & Exam Countdown */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigateTab('study-studio')}
+          className="group p-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50/80 via-white to-white dark:from-indigo-950/35 dark:via-zinc-900/90 dark:to-zinc-900/90 hover:border-indigo-400 dark:hover:border-indigo-500/60 text-left flex items-center gap-3 shadow-2xs transition-all"
+        >
+          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+            <FileUp className="w-4.5 h-4.5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+              Thả Slide PDF → Phòng Ôn Thi AI
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+              Tóm tắt · Hỏi đáp tài liệu · Đề thi thử &amp; SM-2
+            </p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-indigo-500 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('import')}
+          className="group p-3.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 hover:border-emerald-300 dark:hover:border-emerald-500/40 text-left flex items-center gap-3 shadow-2xs transition-all"
+        >
+          <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <Camera className="w-4.5 h-4.5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+              Quét Ảnh TKB &amp; Ca Làm Thêm
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+              Tự tách giờ học, né ca làm &amp; giữ giờ đi chơi
+            </p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-emerald-600 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('study-studio')}
+          className={`group p-3.5 rounded-2xl border text-left flex items-center gap-3 shadow-2xs transition-all ${
+            nearestExam
+              ? 'border-amber-200/90 dark:border-amber-500/30 bg-gradient-to-r from-amber-50/80 via-white to-white dark:from-amber-950/30 dark:via-zinc-900/90 dark:to-zinc-900/90 hover:border-amber-400'
+              : 'border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 hover:border-amber-300'
+          }`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+            <Flame className="w-4.5 h-4.5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+              {nearestExam
+                ? `Còn ${nearestExam.daysLeft} ngày tới kỳ thi`
+                : 'Đếm ngược Kỳ Thi & Ôn Nước Rút'}
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+              {nearestExam
+                ? `${nearestExam.title} (${nearestExam.examDate})`
+                : 'Đặt ngày thi để AI tự rải lịch ôn lên tuần'}
+            </p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-500 shrink-0" />
+        </button>
+      </div>
 
       {/* BENTO ROW 1: Live Now Aurora Command Card (7 cols) + Apple-Watch 4-Pillar Concentric Rings (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">

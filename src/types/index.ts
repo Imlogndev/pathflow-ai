@@ -43,6 +43,7 @@ export type UserMode = 'student' | 'professional' | 'freelancer';
 
 export type NavTab =
   | 'overview'
+  | 'study-studio'
   | 'roadmaps'
   | 'timeline'
   | 'library'
@@ -154,6 +155,36 @@ export interface PracticeExerciseSet {
   generatedAt: string;
   mcqs: PracticeMcqItem[];
   written: PracticeWrittenItem[];
+}
+
+export interface StudyChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+}
+
+export interface StudyMindmapBranch {
+  topic: string;
+  subpoints: string[];
+}
+
+export interface StudyPack {
+  id: string;
+  title: string;
+  subjectTag: string;
+  sourceName: string;
+  sourceText: string;
+  examDate?: string; // YYYY-MM-DD
+  summaryBullets: string[];
+  keyTerms: { term: string; meaning: string }[];
+  mindmap: StudyMindmapBranch[];
+  flashcards: ActiveRecallCard[];
+  mcqs: PracticeMcqItem[];
+  chatHistory: StudyChatMessage[];
+  generatedBy: 'gemini' | 'local';
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AiUsageTracker {

@@ -12,6 +12,15 @@ export interface DueFlashcardItem {
   card: ActiveRecallCard;
 }
 
+export function createDefaultSrsState(todayKey = getTodayKey()): FlashcardSrsState {
+  return {
+    intervalDays: 0,
+    easeFactor: 2.5,
+    repetitions: 0,
+    nextReviewDate: todayKey,
+  };
+}
+
 /**
  * SuperMemo SM-2 Spaced Repetition algorithm tuned for real study intervals
  * (+1d -> +3d -> +7d -> +14d -> +30d, Cepeda et al., 2006).

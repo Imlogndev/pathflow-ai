@@ -10,9 +10,9 @@ import {
   LayoutDashboard,
   Map,
   CalendarClock,
-  Library,
   Trophy,
   RotateCcw,
+  GraduationCap,
 } from 'lucide-react';
 import {
   AiSettings,
@@ -23,6 +23,7 @@ import {
   NavTab,
   RewardItem,
   Roadmap,
+  StudyPack,
   StudyProtocolId,
   SystemAnnouncement,
   TermScheduleConfig,
@@ -80,11 +81,20 @@ import {
   instantiateCommunityTemplate,
 } from './data/communityTemplates';
 import {
+  buildGuestWorkspaceFromWizard,
   clearGuestSession,
   isGuestAccount,
   loadGuestSession,
   saveGuestSession,
 } from './utils/guestMode';
+import {
+  clearSharedStudyPackFromUrl,
+  extractSharedStudyPackFromWindow,
+} from './utils/studyPackShare';
+import {
+  loadStudyPacks,
+  saveStudyPacks,
+} from './services/studyStudioService';
 import { trackFunnelEvent } from './utils/analytics';
 import {
   syncNativeBlockReminders,
@@ -131,6 +141,9 @@ const BatchCourseModal = lazy(() =>
 
 const RoadmapView = lazy(() =>
   import('./components/RoadmapView').then((m) => ({ default: m.RoadmapView }))
+);
+const StudyStudioView = lazy(() =>
+  import('./components/StudyStudioView').then((m) => ({ default: m.StudyStudioView }))
 );
 const TimelineView = lazy(() =>
   import('./components/TimelineView').then((m) => ({ default: m.TimelineView }))
@@ -279,6 +292,11 @@ export function App() {
     roadmap: Roadmap;
     sharedBy?: string;
   } | null>(() => extractSharedRoadmapFromWindow());
+  const [pendingSharedStudyPack, setPendingSharedStudyPack] = useState<{
+    pack: StudyPack;
+    sharedBy: string;
+  } | null>(() => extractSharedStudyPackFromWindow());
+  const [importedStudyPackId, setImportedStudyPackId] = useState<string | null>(null);
   const [pwaPromptEvent, setPwaPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -669,6 +687,64 @@ export function App() {
             </div>
           }
         >
+          {/* Viral 1-Link Classmate Study Pack Import Strip (zero-friction Guest launch!) */}
+          {pendingSharedStudyPack && (
+            <div className="sticky top-0 z-50 px-4 py-3 bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-center gap-2.5 shadow-md">
+              <div className="flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>
+                  <strong>{pendingSharedStudyPack.sharedBy}</strong> vừa chia sẻ Bộ Ôn Thi:{' '}
+                  <strong>{pendingSharedStudyPack.pack.title}</strong> (
+                  {pendingSharedStudyPack.pack.mcqs.length} câu thi thử ·{' '}
+                  {pendingSharedStudyPack.pack.flashcards.length} Flashcard SM-2)
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const existing = loadGuestSession();
+                    const session =
+                      existing ??
+                      buildGuestWorkspaceFromWizard({
+                        displayName: 'Sinh viên mới',
+                        userMode: 'student',
+                        chronotype: 'day-balanced',
+                        busyPreset: 'morning-classes',
+                      });
+                    saveGuestSession(session.account, session.data);
+                    const curPacks = loadStudyPacks(session.account.id);
+                    const nextPacks = [pendingSharedStudyPack.pack, ...curPacks];
+                    saveStudyPacks(session.account.id, nextPacks);
+                    setActiveAccount(session.account);
+                    setData(session.data);
+                    setSelectedRoadmapId(session.data.roadmaps[0]?.id ?? null);
+                    setImportedStudyPackId(pendingSharedStudyPack.pack.id);
+                    setActiveTab('study-studio');
+                    setPendingSharedStudyPack(null);
+                    clearSharedStudyPackFromUrl();
+                    showToast(
+                      `Đã nhận Bộ Ôn Thi "${pendingSharedStudyPack.pack.title}"! Bắt đầu ôn và làm đề thi thử ngay nhé.`
+                    );
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-xs shadow-xs"
+                >
+                  Nhận bộ ôn thi &amp; Làm đề ngay (Miễn phí) →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingSharedStudyPack(null);
+                    clearSharedStudyPackFromUrl();
+                  }}
+                  className="p-1 rounded hover:bg-white/15"
+                  aria-label="Đóng"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           <LandingPage
             incomingReferralCode={incomingReferralCode}
             onOpenLegalPage={(slug) => navigateLegalPage(slug)}
@@ -1721,6 +1797,64 @@ export function App() {
     );
   };
 
+  const handleImportSharedStudyPackInWorkspace = () => {
+    if (!pendingSharedStudyPack || !activeAccount) return;
+    const curPacks = loadStudyPacks(activeAccount.id);
+    saveStudyPacks(activeAccount.id, [pendingSharedStudyPack.pack, ...curPacks]);
+    setImportedStudyPackId(pendingSharedStudyPack.pack.id);
+    setActiveTab('study-studio');
+    setPendingSharedStudyPack(null);
+    clearSharedStudyPackFromUrl();
+    showToast(
+      `Đã lưu Bộ Ôn Thi "${pendingSharedStudyPack.pack.title}" vào Phòng Ôn Thi AI!`
+    );
+  };
+
+  const handleSaveStudyPackToRoadmap = (pack: StudyPack) => {
+    const now = new Date().toISOString();
+    const newRoadmap: Roadmap = {
+      id: createId('rm'),
+      title: pack.title,
+      category: pack.subjectTag || 'Ôn thi đại học',
+      description: `Khởi tạo từ Phòng Ôn Thi AI (${pack.sourceName})${
+        pack.examDate ? ` · Ngày thi dự kiến: ${pack.examDate}` : ''
+      }`,
+      color: 'indigo',
+      difficulty: 'hard',
+      targetDate: pack.examDate,
+      createdAt: now,
+      milestones: [
+        {
+          id: createId('ms'),
+          title: 'Trọng tâm ôn thi & Đề luyện tập',
+          lessons: [
+            {
+              id: createId('ls'),
+              title: `${pack.title} — Tóm tắt, ${pack.flashcards.length} Flashcard SM-2 & ${pack.mcqs.length} câu thi thử`,
+              estimatedMinutes: 60,
+              priority: 'high',
+              completed: false,
+              notes: pack.summaryBullets.map((b, i) => `${i + 1}. ${b}`).join('\n'),
+              recallCards: pack.flashcards,
+              practiceSet: {
+                id: createId('exset'),
+                title: `Đề thi thử: ${pack.title}`,
+                generatedAt: now,
+                mcqs: pack.mcqs,
+                written: [],
+              },
+              resources: [],
+            },
+          ],
+        },
+      ],
+    };
+    handleCreateRoadmap(newRoadmap);
+    showToast(
+      `Đã lưu "${pack.title}" kèm ${pack.flashcards.length} thẻ SM-2 vào Lộ trình của bạn!`
+    );
+  };
+
   return (
     <div className="min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <Sidebar
@@ -1853,6 +1987,41 @@ export function App() {
             </div>
           )}
 
+        {/* Shared Classmate Study Pack One-Click Import Banner */}
+        {pendingSharedStudyPack && (
+          <div className="px-4 sm:px-6 py-3 bg-gradient-to-r from-indigo-600 to-emerald-600 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-indigo-500">
+            <div className="flex items-center gap-2 min-w-0">
+              <GraduationCap className="w-4 h-4 shrink-0 text-amber-300" />
+              <span className="truncate">
+                <strong>{pendingSharedStudyPack.sharedBy}</strong> chia sẻ Bộ Ôn Thi:{' '}
+                <strong>{pendingSharedStudyPack.pack.title}</strong> (
+                {pendingSharedStudyPack.pack.mcqs.length} câu thi thử ·{' '}
+                {pendingSharedStudyPack.pack.flashcards.length} Flashcard SM-2)
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleImportSharedStudyPackInWorkspace}
+                className="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 hover:bg-indigo-50 transition-colors"
+              >
+                Nhận vào Phòng Ôn Thi AI
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingSharedStudyPack(null);
+                  clearSharedStudyPackFromUrl();
+                }}
+                className="p-1 rounded hover:bg-white/15"
+                aria-label="Đóng"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Shared Public Roadmap One-Click Clone Banner */}
         {pendingSharedRoadmap && (
           <div className="px-4 sm:px-6 py-3 bg-indigo-600 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-indigo-500">
@@ -1929,6 +2098,32 @@ export function App() {
                 setSanctuaryTarget({ open: true, taskTitle, minutes })
               }
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
+            />
+          )}
+
+          {activeTab === 'study-studio' && (
+            <StudyStudioView
+              account={activeAccount}
+              timelineBlocks={data.timelineBlocks}
+              onAddExamBlocks={(blocks) => {
+                setData((prev) =>
+                  prev
+                    ? { ...prev, timelineBlocks: [...prev.timelineBlocks, ...blocks] }
+                    : prev
+                );
+              }}
+              onSavePackToRoadmap={handleSaveStudyPackToRoadmap}
+              onAwardQuizXp={(pts, reason) => {
+                setData((prev) => {
+                  if (!prev) return prev;
+                  const aw = awardPoints(prev.rewards, pts, reason);
+                  return { ...prev, rewards: aw.nextState };
+                });
+                showToast(`+${pts} điểm thưởng! ${reason}`);
+              }}
+              onOpenSmartImport={() => setActiveTab('import')}
+              onNotify={showToast}
+              incomingImportedPackId={importedStudyPackId}
             />
           )}
 
@@ -2134,9 +2329,9 @@ export function App() {
           {(
             [
               { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-              { id: 'roadmaps', label: 'Lộ trình', icon: Map },
+              { id: 'study-studio', label: 'Ôn thi AI', icon: GraduationCap },
               { id: 'timeline', label: 'Timeline', icon: CalendarClock },
-              { id: 'library', label: 'Kho', icon: Library },
+              { id: 'roadmaps', label: 'Lộ trình', icon: Map },
               { id: 'rewards', label: 'Thưởng', icon: Trophy },
             ] as const
           ).map((item) => {

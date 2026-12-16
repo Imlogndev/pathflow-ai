@@ -6,7 +6,9 @@ export interface ServerAiRequest {
     | 'generate-roadmap'
     | 'analyze-import'
     | 'generate-recall'
-    | 'generate-exercises';
+    | 'generate-exercises'
+    | 'study-pack'
+    | 'study-chat';
   model?: string;
   systemInstruction?: string;
   prompt: string;
@@ -47,8 +49,14 @@ export async function checkServerAiStatus(): Promise<{
 export async function callServerAi(
   payload: ServerAiRequest
 ): Promise<
-  | { ok: true; text: string }
-  | { ok: false; error: string; unavailable?: boolean; quotaExceeded?: boolean }
+  | { ok: true; text: string; isGuest?: boolean; guestRemaining?: number }
+  | {
+      ok: false;
+      error: string;
+      unavailable?: boolean;
+      quotaExceeded?: boolean;
+      isGuest?: boolean;
+    }
 > {
   try {
     const token = await getCloudAccessToken();
@@ -70,17 +78,30 @@ export async function callServerAi(
       return { ok: false, error: 'Server AI chưa sẵn sàng ở môi trường cục bộ.', unavailable: true };
     }
 
-    const json = (await res.json()) as { text?: string; error?: string; quotaExceeded?: boolean };
+    const json = (await res.json()) as {
+      text?: string;
+      error?: string;
+      quotaExceeded?: boolean;
+      isGuest?: boolean;
+      guestRemaining?: number;
+    };
     if (!res.ok || !json.text) {
       return {
         ok: false,
         error: json.error || `HTTP ${res.status}`,
         unavailable: res.status === 404 || res.status === 503,
         quotaExceeded: res.status === 429 || Boolean(json.quotaExceeded),
+        isGuest: Boolean(json.isGuest),
       };
     }
 
-    return { ok: true, text: json.text };
+    return {
+      ok: true,
+      text: json.text,
+      isGuest: Boolean(json.isGuest),
+      guestRemaining:
+        typeof json.guestRemaining === 'number' ? json.guestRemaining : undefined,
+    };
   } catch (err) {
     return {
       ok: false,

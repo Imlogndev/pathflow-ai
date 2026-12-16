@@ -1,0 +1,1098 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Sparkles,
+  FileUp,
+  BookOpen,
+  MessageSquare,
+  ClipboardCheck,
+  Brain,
+  Share2,
+  CalendarClock,
+  Plus,
+  Trash2,
+  Send,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  RotateCcw,
+  Flame,
+  Camera,
+  Copy,
+  Check,
+  Layers,
+  Clock,
+} from 'lucide-react';
+import {
+  StudyChatMessage,
+  StudyPack,
+  TimelineBlock,
+  UserAccount,
+} from '../types';
+import {
+  SAMPLE_STUDY_SOURCES,
+  askStudyPackQuestion,
+  buildExamCountdownBlocks,
+  generateStudyPackFromSource,
+  getNearestExamCountdown,
+  loadStudyPacks,
+  saveStudyPacks,
+} from '../services/studyStudioService';
+import { buildStudyPackShareUrl } from '../utils/studyPackShare';
+import { extractTextFromPdfFile } from '../utils/pdfExtractor';
+import { addDays, createId, daysBetween, getTodayKey } from '../utils/date';
+
+interface StudyStudioViewProps {
+  account: UserAccount;
+  timelineBlocks: TimelineBlock[];
+  onAddExamBlocks: (blocks: TimelineBlock[]) => void;
+  onSavePackToRoadmap: (pack: StudyPack) => void;
+  onAwardQuizXp: (points: number, reason: string) => void;
+  onOpenSmartImport: () => void;
+  onNotify: (text: string, type?: 'success' | 'error') => void;
+  initialOpenCreator?: boolean;
+  incomingImportedPackId?: string | null;
+}
+
+type StudioTab = 'summary' | 'chat' | 'quiz' | 'flashcards';
+
+export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
+  account,
+  timelineBlocks,
+  onAddExamBlocks,
+  onSavePackToRoadmap,
+  onAwardQuizXp,
+  onOpenSmartImport,
+  onNotify,
+  initialOpenCreator = false,
+  incomingImportedPackId = null,
+}) => {
+  const [packs, setPacks] = useState<StudyPack[]>(() => loadStudyPacks(account.id));
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const initial = loadStudyPacks(account.id);
+    return incomingImportedPackId || initial[0]?.id || null;
+  });
+  const [creatingNew, setCreatingNew] = useState<boolean>(
+    () => initialOpenCreator || loadStudyPacks(account.id).length === 0
+  );
+  const [studioTab, setStudioTab] = useState<StudioTab>('summary');
+
+  // Creator state
+  const [titleInput, setTitleInput] = useState('');
+  const [subjectInput] = useState('Đại học / Chuyên ngành');
+  const [examDateInput, setExamDateInput] = useState(() => addDays(getTodayKey(), 10));
+  const [sourceName, setSourceName] = useState('');
+  const [sourceText, setSourceText] = useState('');
+  const [extractingPdf, setExtractingPdf] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Grounded Q&A Chat state
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+
+  // Timed Mock Exam state
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [quizSeconds, setQuizSeconds] = useState(0);
+  const [quizRunning, setQuizRunning] = useState(false);
+
+  // Flashcards deck state
+  const [cardIdx, setCardIdx] = useState(0);
+  const [cardFlipped, setCardFlipped] = useState(false);
+
+  // Share button feedback
+  const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
+
+  // Sync if incomingImportedPackId changes or account changes
+  useEffect(() => {
+    const fresh = loadStudyPacks(account.id);
+    setPacks(fresh);
+    if (incomingImportedPackId && fresh.some((p) => p.id === incomingImportedPackId)) {
+      setSelectedId(incomingImportedPackId);
+      setCreatingNew(false);
+    } else if (fresh.length > 0 && !fresh.some((p) => p.id === selectedId)) {
+      setSelectedId(fresh[0].id);
+    }
+  }, [account.id, incomingImportedPackId]);
+
+  const activePack = useMemo(
+    () => packs.find((p) => p.id === selectedId) ?? null,
+    [packs, selectedId]
+  );
+
+  // Reset quiz & flashcard state when switching active pack
+  useEffect(() => {
+    setQuizAnswers({});
+    setQuizSubmitted(false);
+    setQuizSeconds(0);
+    setQuizRunning(false);
+    setCardIdx(0);
+    setCardFlipped(false);
+  }, [selectedId]);
+
+  // Quiz stopwatch
+  useEffect(() => {
+    if (!quizRunning || quizSubmitted) return;
+    const id = setInterval(() => setQuizSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [quizRunning, quizSubmitted]);
+
+  const persistPacks = (next: StudyPack[]) => {
+    setPacks(next);
+    saveStudyPacks(account.id, next);
+  };
+
+  const nearestExam = useMemo(
+    () => getNearestExamCountdown(packs),
+    [packs]
+  );
+
+  const handleUploadFile = async (file: File) => {
+    const lower = file.name.toLowerCase();
+    setSourceName(file.name);
+    if (!titleInput.trim()) {
+      setTitleInput(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+    }
+
+    if (lower.endsWith('.pdf')) {
+      setExtractingPdf(true);
+      try {
+        const res = await extractTextFromPdfFile(file, 25);
+        setSourceText(res.text);
+        onNotify(
+          `Đã trích xuất ${res.pageCount} trang PDF "${file.name}" (${res.text.length.toLocaleString()} ký tự)!`
+        );
+      } catch (err) {
+        onNotify(
+          err instanceof Error
+            ? `Không đọc được file PDF: ${err.message}`
+            : 'Không đọc được nội dung PDF (có thể là PDF dạng ảnh scan).',
+          'error'
+        );
+      } finally {
+        setExtractingPdf(false);
+      }
+      return;
+    }
+
+    try {
+      const txt = await file.text();
+      setSourceText(txt.slice(0, 18000));
+      onNotify(`Đã nạp nội dung tài liệu "${file.name}".`);
+    } catch {
+      onNotify('Không đọc được file văn bản này.', 'error');
+    }
+  };
+
+  const handleGeneratePack = async (override?: {
+    title: string;
+    subjectTag: string;
+    sourceName: string;
+    sourceText: string;
+    examDate?: string;
+  }) => {
+    const payload = override ?? {
+      title: titleInput.trim() || 'Bộ Ôn Thi Mới',
+      subjectTag: subjectInput.trim() || 'Ôn thi đại học',
+      sourceName: sourceName.trim() || 'GhiChu_OnThi.txt',
+      sourceText: sourceText.trim(),
+      examDate: examDateInput || undefined,
+    };
+
+    if (payload.sourceText.length < 30) {
+      onNotify('Hãy tải lên file PDF/Slide hoặc dán ít nhất vài dòng nội dung bài học nhé.', 'error');
+      return;
+    }
+
+    setGenerating(true);
+    try {
+      const res = await generateStudyPackFromSource(payload);
+      const next = [res.pack, ...packs];
+      persistPacks(next);
+      setSelectedId(res.pack.id);
+      setCreatingNew(false);
+      setStudioTab('summary');
+      // Reset inputs
+      setTitleInput('');
+      setSourceName('');
+      setSourceText('');
+      onNotify(
+        res.notice || 'Đã dựng xong Bộ Ôn Thi AI (Tóm tắt + Sơ đồ + Đề thi + Flashcard SM-2)!'
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleDeletePack = (id: string) => {
+    const next = packs.filter((p) => p.id !== id);
+    persistPacks(next);
+    if (selectedId === id) {
+      setSelectedId(next[0]?.id ?? null);
+      if (next.length === 0) setCreatingNew(true);
+    }
+    onNotify('Đã xóa bộ ôn thi.');
+  };
+
+  const handleSendChat = async (questionOverride?: string) => {
+    if (!activePack) return;
+    const q = (questionOverride ?? chatInput).trim();
+    if (!q || chatLoading) return;
+
+    const userMsg: StudyChatMessage = {
+      id: createId('sc'),
+      role: 'user',
+      content: q,
+      createdAt: new Date().toISOString(),
+    };
+    const withUser: StudyPack = {
+      ...activePack,
+      chatHistory: [...activePack.chatHistory, userMsg],
+      updatedAt: new Date().toISOString(),
+    };
+    persistPacks(packs.map((p) => (p.id === activePack.id ? withUser : p)));
+    setChatInput('');
+    setChatLoading(true);
+
+    try {
+      const res = await askStudyPackQuestion(withUser, q);
+      const aiMsg: StudyChatMessage = {
+        id: createId('sc'),
+        role: 'assistant',
+        content: res.answer,
+        createdAt: new Date().toISOString(),
+      };
+      const withAi: StudyPack = {
+        ...withUser,
+        chatHistory: [...withUser.chatHistory, aiMsg],
+        updatedAt: new Date().toISOString(),
+      };
+      persistPacks(packs.map((p) => (p.id === activePack.id ? withAi : p)));
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleScheduleExamBlocks = (pack: StudyPack) => {
+    const blocks = buildExamCountdownBlocks(pack, timelineBlocks);
+    if (blocks.length === 0) {
+      onNotify('Các khung giờ ôn gần đây đã kín — hãy mở Timeline để điều chỉnh thêm.', 'error');
+      return;
+    }
+    onAddExamBlocks(blocks);
+    onNotify(
+      `Đã tự rải ${blocks.length} buổi ôn thi cho "${pack.title}" lên Timeline (tự né ca làm & lịch cố định)!`
+    );
+  };
+
+  const handleCopyShareLink = async (pack: StudyPack) => {
+    const url = buildStudyPackShareUrl(pack, account.displayName);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedShareId(pack.id);
+      setTimeout(() => setCopiedShareId(null), 2500);
+      onNotify('Đã sao chép link Bộ Ôn Thi! Gửi vào nhóm lớp để bạn bè mở là ôn & làm đề thử ngay.');
+    } catch {
+      onNotify(`Link chia sẻ: ${url}`);
+    }
+  };
+
+  const handleSubmitQuiz = () => {
+    if (!activePack || quizSubmitted) return;
+    setQuizSubmitted(true);
+    setQuizRunning(false);
+    const correctCount = activePack.mcqs.filter(
+      (m) => quizAnswers[m.id] === m.correctIndex
+    ).length;
+    const xp = Math.max(15, correctCount * 10);
+    onAwardQuizXp(
+      xp,
+      `Hoàn thành đề thi thử "${activePack.title}" (${correctCount}/${activePack.mcqs.length} câu đúng)`
+    );
+  };
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const quizScore = activePack
+    ? activePack.mcqs.filter((m) => quizAnswers[m.id] === m.correctIndex).length
+    : 0;
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-5">
+      {/* Studio Header + Nearest Exam Countdown Strip */}
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            Phòng Ôn Thi AI · Study Studio (NotebookLM Style)
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 mt-0.5">
+            Thả Slide PDF → Tóm tắt, Hỏi đáp AI, Thi thử &amp; Lịch ôn
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Tự tách kiến thức trọng tâm từ tài liệu thật, chia sẻ 1 link cho cả lớp và rải lịch ôn tự né ca làm thêm.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {nearestExam && (
+            <div className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-amber-500" />
+              <span>
+                Còn <strong>{nearestExam.daysLeft} ngày</strong> thi ·{' '}
+                <span className="max-w-[140px] truncate inline-block align-bottom">
+                  {nearestExam.title}
+                </span>
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onOpenSmartImport}
+            className="px-3 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5"
+          >
+            <Camera className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Quét ảnh TKB</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreatingNew(true)}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Bộ ôn thi mới</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main 2-Panel NotebookLM Studio Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left Shelf: Saved Study Packs */}
+        <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-4 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Bộ tài liệu ôn thi ({packs.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => setCreatingNew(true)}
+              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+            >
+              <Plus className="w-3 h-3" />
+              Thêm mới
+            </button>
+          </div>
+
+          {packs.length === 0 ? (
+            <div className="p-5 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 text-center space-y-2">
+              <BookOpen className="w-6 h-6 text-indigo-400 mx-auto" />
+              <p className="text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                Chưa có bộ ôn thi nào
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Thả file PDF slide môn học bên cạnh hoặc bấm dùng thử Slide mẫu 1 chạm!
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[540px] overflow-y-auto pr-0.5">
+              {packs.map((pack) => {
+                const isSelected = !creatingNew && activePack?.id === pack.id;
+                const dLeft =
+                  pack.examDate && pack.examDate >= getTodayKey()
+                    ? daysBetween(getTodayKey(), pack.examDate)
+                    : null;
+
+                return (
+                  <div
+                    key={pack.id}
+                    className={`group rounded-xl border p-3 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-indigo-400 dark:border-indigo-500/60 bg-indigo-50/70 dark:bg-indigo-500/15 shadow-2xs'
+                        : 'border-zinc-200/75 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 hover:border-zinc-300 dark:hover:border-zinc-700'
+                    }`}
+                    onClick={() => {
+                      setSelectedId(pack.id);
+                      setCreatingNew(false);
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
+                          {pack.title}
+                        </p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
+                          {pack.sourceName} · {pack.mcqs.length} đề · {pack.flashcards.length} thẻ
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeletePack(pack.id);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-zinc-400 hover:text-rose-600 transition-opacity"
+                        aria-label="Xóa bộ ôn thi"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300">
+                        {pack.subjectTag}
+                      </span>
+                      {dLeft !== null && (
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                          Thi sau {dLeft} ngày
+                        </span>
+                      )}
+                      {pack.generatedBy === 'gemini' && (
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                          Gemini AI
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+
+        {/* Right Canvas: Creator Dropzone OR Active Study Pack Workspace */}
+        <section className="lg:col-span-8 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden">
+          {creatingNew || !activePack ? (
+            <div className="p-5 sm:p-6 space-y-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                    Tạo Bộ Ôn Thi AI từ Slide / PDF / Đề cương
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Khách dùng thử được tặng sẵn <strong>2 lượt Gemini AI thật miễn phí/ngày</strong> để trải nghiệm ngay không cần đăng nhập!
+                  </p>
+                </div>
+                {packs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCreatingNew(false)}
+                    className="text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                  >
+                    Quay lại
+                  </button>
+                )}
+              </div>
+
+              {/* 1-Tap Instant Demo Samples (Zero-friction magic moment) */}
+              <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/20 p-3.5 space-y-2">
+                <p className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Chưa có file PDF sẵn trên máy? Thử ngay với Slide môn học mẫu (1 chạm):
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {SAMPLE_STUDY_SOURCES.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      disabled={generating}
+                      onClick={() =>
+                        handleGeneratePack({
+                          title: sample.title,
+                          subjectTag: sample.subjectTag,
+                          sourceName: sample.sourceName,
+                          sourceText: sample.text,
+                          examDate: addDays(getTodayKey(), sample.daysUntilExam),
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white transition-colors disabled:opacity-60"
+                    >
+                      ✨ {sample.title}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Drag & Drop PDF / Slide Upload Zone */}
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) void handleUploadFile(f);
+                }}
+                className="cursor-pointer rounded-2xl border-2 border-dashed border-zinc-200 dark:border-zinc-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-zinc-50/60 dark:bg-zinc-950/40 p-6 text-center transition-colors space-y-2"
+              >
+                <div className="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center mx-auto">
+                  {extractingPdf ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <FileUp className="w-5 h-5" />
+                  )}
+                </div>
+                <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                  {extractingPdf
+                    ? 'Đang tách chữ từ file PDF...'
+                    : sourceName
+                    ? `Đã nạp: ${sourceName}`
+                    : 'Kéo thả file PDF Slide / Đề cương (.pdf, .txt, .md) vào đây'}
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Hỗ trợ đọc nhanh tối đa 25 trang PDF ngay trên trình duyệt — dữ liệu riêng tư tuyệt đối.
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.txt,.md,text/plain,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleUploadFile(f);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+
+              {/* Metadata + Paste Text */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    Tên môn học / Chương ôn thi
+                  </label>
+                  <input
+                    type="text"
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    placeholder="VD: Mạng Máy Tính — Chương 3 TCP/IP"
+                    className="w-full px-3 py-2 rounded-xl text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    Ngày thi dự kiến
+                  </label>
+                  <input
+                    type="date"
+                    value={examDateInput}
+                    onChange={(e) => setExamDateInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                  Nội dung tài liệu / Ghi chú bài giảng (tự điền khi tải PDF hoặc dán trực tiếp)
+                </label>
+                <textarea
+                  rows={5}
+                  value={sourceText}
+                  onChange={(e) => setSourceText(e.target.value)}
+                  placeholder="Dán nội dung slide, đề cương ôn tập hoặc ghi chú bài học của bạn vào đây..."
+                  className="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  AI sẽ tự tạo: <strong>Tóm tắt + Sơ đồ tư duy + Đề thi thử giải thích chi tiết + Flashcard SM-2</strong>.
+                </p>
+                <button
+                  type="button"
+                  disabled={generating || extractingPdf}
+                  onClick={() => void handleGeneratePack()}
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm inline-flex items-center gap-2 disabled:opacity-60"
+                >
+                  {generating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Gemini AI đang phân tích tài liệu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>Tạo Bộ Ôn Thi AI ngay</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col">
+              {/* Active Study Pack Header */}
+              <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                        {activePack.subjectTag}
+                      </span>
+                      {activePack.examDate && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                          Ngày thi: {activePack.examDate}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-zinc-400 truncate">
+                        Nguồn: {activePack.sourceName}
+                      </span>
+                    </div>
+                    <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+                      {activePack.title}
+                    </h2>
+                  </div>
+
+                  {/* Viral & Schedule Action Strip */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleScheduleExamBlocks(activePack)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 inline-flex items-center gap-1.5"
+                      title="Tự rải các buổi ôn vào khe trống trên Timeline, né ca làm thêm & lịch cố định"
+                    >
+                      <CalendarClock className="w-3.5 h-3.5" />
+                      <span>Rải lịch ôn</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyShareLink(activePack)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 inline-flex items-center gap-1.5"
+                      title="Tạo 1 link chia sẻ tóm tắt + đề thi thử + flashcard cho bạn cùng lớp"
+                    >
+                      {copiedShareId === activePack.id ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Đã copy link lớp!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="w-3.5 h-3.5" />
+                          <span>Chia sẻ cả lớp</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4 Studio Mode Tabs */}
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {(
+                    [
+                      { id: 'summary', label: 'Tóm tắt & Sơ đồ', icon: Layers },
+                      { id: 'chat', label: 'Hỏi đáp tài liệu AI', icon: MessageSquare },
+                      {
+                        id: 'quiz',
+                        label: `Thi thử (${activePack.mcqs.length} câu)`,
+                        icon: ClipboardCheck,
+                      },
+                      {
+                        id: 'flashcards',
+                        label: `Flashcard SM-2 (${activePack.flashcards.length})`,
+                        icon: Brain,
+                      },
+                    ] as const
+                  ).map((t) => {
+                    const Icon = t.icon;
+                    const active = studioTab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setStudioTab(t.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                          active
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Studio Body */}
+              <div className="p-4 sm:p-5">
+                {/* TAB 1: SUMMARY & VISUAL MINDMAP */}
+                {studioTab === 'summary' && (
+                  <div className="space-y-5">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Ý trọng tâm cần nhớ
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => onSavePackToRoadmap(activePack)}
+                          className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          <Copy className="w-3 h-3" />
+                          Lưu thành Lộ trình &amp; Kho SM-2
+                        </button>
+                      </div>
+                      <ul className="space-y-2">
+                        {activePack.summaryBullets.map((b, i) => (
+                          <li
+                            key={i}
+                            className="p-3 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800 text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 flex items-start gap-2.5 leading-relaxed"
+                          >
+                            <span className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                              {i + 1}
+                            </span>
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {/* Visual Mindmap Branches */}
+                    {activePack.mindmap.length > 0 && (
+                      <div className="space-y-2.5">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Sơ đồ tư duy hệ thống hóa (Mindmap)
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          {activePack.mindmap.map((branch, idx) => (
+                            <div
+                              key={idx}
+                              className="p-3.5 rounded-xl border border-indigo-200/70 dark:border-indigo-500/25 bg-gradient-to-b from-indigo-50/50 to-white dark:from-indigo-950/25 dark:to-zinc-900/70 space-y-2"
+                            >
+                              <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                                {branch.topic}
+                              </p>
+                              <ul className="space-y-1.5 text-[11px] text-zinc-600 dark:text-zinc-300">
+                                {branch.subpoints.map((sp, j) => (
+                                  <li key={j} className="flex items-start gap-1.5">
+                                    <span className="text-indigo-500 mt-0.5">↳</span>
+                                    <span>{sp}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Key Terms & Formulas */}
+                    {activePack.keyTerms.length > 0 && (
+                      <div className="space-y-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Thuật ngữ &amp; Công thức hay ra thi
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {activePack.keyTerms.map((kt, idx) => (
+                            <div
+                              key={idx}
+                              className="p-3 rounded-xl border border-zinc-200/75 dark:border-zinc-800 bg-white dark:bg-zinc-950/40 space-y-1"
+                            >
+                              <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                                {kt.term}
+                              </p>
+                              <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                                {kt.meaning}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 2: NOTEBOOKLM GROUNDED DOCUMENT CHAT */}
+                {studioTab === 'chat' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        'Giải thích phần khó nhất trong tài liệu thật dễ hiểu',
+                        'Phần nào hay ra thi trắc nghiệm & bẫy dễ nhầm nhất?',
+                        'Cho ví dụ thực tế để nhớ nhanh các khái niệm chính',
+                      ].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          disabled={chatLoading}
+                          onClick={() => void handleSendChat(chip)}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors"
+                        >
+                          ✨ {chip}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="rounded-xl border border-zinc-200/75 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/50 p-4 space-y-3 min-h-[260px] max-h-[380px] overflow-y-auto">
+                      {activePack.chatHistory.length === 0 ? (
+                        <div className="py-10 text-center space-y-1.5">
+                          <MessageSquare className="w-6 h-6 text-indigo-400 mx-auto" />
+                          <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                            Hỏi bất kỳ điều gì về "{activePack.sourceName}"
+                          </p>
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+                            AI chỉ trả lời bám sát nội dung slide/PDF bạn đã nạp và trích dẫn đúng số trang — không bịa ngoài giáo trình.
+                          </p>
+                        </div>
+                      ) : (
+                        activePack.chatHistory.map((m) => (
+                          <div
+                            key={m.id}
+                            className={`flex ${
+                              m.role === 'user' ? 'justify-end' : 'justify-start'
+                            }`}
+                          >
+                            <div
+                              className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed ${
+                                m.role === 'user'
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200'
+                              }`}
+                            >
+                              {m.content}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                      {chatLoading && (
+                        <div className="flex items-center gap-2 text-xs text-indigo-600 dark:text-indigo-400">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Đang tra cứu trong tài liệu của bạn...</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSendChat();
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        placeholder={`Hỏi AI về ${activePack.title}...`}
+                        className="flex-1 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      />
+                      <button
+                        type="submit"
+                        disabled={chatLoading || !chatInput.trim()}
+                        className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Hỏi AI</span>
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {/* TAB 3: TIMED MOCK EXAM WITH DETAILED EXPLANATIONS */}
+                {studioTab === 'quiz' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                        <Clock className="w-4 h-4 text-indigo-500" />
+                        <span className="tabular-nums">
+                          Thời gian làm bài: {formatTimer(quizSeconds)}
+                        </span>
+                        {!quizRunning && !quizSubmitted && (
+                          <button
+                            type="button"
+                            onClick={() => setQuizRunning(true)}
+                            className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px]"
+                          >
+                            Bấm giờ
+                          </button>
+                        )}
+                      </div>
+
+                      {quizSubmitted ? (
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                            Điểm: {quizScore}/{activePack.mcqs.length} câu đúng
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuizAnswers({});
+                              setQuizSubmitted(false);
+                              setQuizSeconds(0);
+                              setQuizRunning(true);
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            Làm lại
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleSubmitQuiz}
+                          disabled={Object.keys(quizAnswers).length === 0}
+                          className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                        >
+                          Chấm điểm ngay ({Object.keys(quizAnswers).length}/
+                          {activePack.mcqs.length})
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      {activePack.mcqs.map((q, qIdx) => {
+                        const chosen = quizAnswers[q.id];
+                        return (
+                          <div
+                            key={q.id}
+                            className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950/40 space-y-2.5"
+                          >
+                            <p className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                              Câu {qIdx + 1}: {q.question}
+                            </p>
+                            <div className="grid grid-cols-1 gap-1.5">
+                              {q.options.map((opt, optIdx) => {
+                                const isPicked = chosen === optIdx;
+                                const isRight = optIdx === q.correctIndex;
+                                let cls =
+                                  'border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-indigo-300';
+                                if (!quizSubmitted && isPicked) {
+                                  cls =
+                                    'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-900 dark:text-indigo-100 font-semibold';
+                                } else if (quizSubmitted && isRight) {
+                                  cls =
+                                    'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-100 font-semibold';
+                                } else if (quizSubmitted && isPicked && !isRight) {
+                                  cls =
+                                    'border-rose-400 bg-rose-50 dark:bg-rose-500/20 text-rose-800 dark:text-rose-200';
+                                }
+
+                                return (
+                                  <button
+                                    key={optIdx}
+                                    type="button"
+                                    disabled={quizSubmitted}
+                                    onClick={() => {
+                                      if (!quizRunning) setQuizRunning(true);
+                                      setQuizAnswers((prev) => ({
+                                        ...prev,
+                                        [q.id]: optIdx,
+                                      }));
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 transition-colors ${cls}`}
+                                  >
+                                    <span>
+                                      <strong className="mr-1.5">
+                                        {String.fromCharCode(65 + optIdx)}.
+                                      </strong>
+                                      {opt}
+                                    </span>
+                                    {quizSubmitted && isRight && (
+                                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    )}
+                                    {quizSubmitted && isPicked && !isRight && (
+                                      <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {quizSubmitted && q.explanation && (
+                              <div className="p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-500/25 text-[11px] text-indigo-900 dark:text-indigo-200 leading-relaxed">
+                                <strong>Giải thích:</strong> {q.explanation}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: ACTIVE RECALL FLASHCARDS SM-2 */}
+                {studioTab === 'flashcards' && activePack.flashcards.length > 0 && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                        Thẻ {cardIdx + 1} / {activePack.flashcards.length} · Bấm vào thẻ để lật đáp án
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onSavePackToRoadmap(activePack)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5"
+                      >
+                        <Brain className="w-3.5 h-3.5" />
+                        <span>Lưu vào Kho ôn SM-2</span>
+                      </button>
+                    </div>
+
+                    {(() => {
+                      const card =
+                        activePack.flashcards[cardIdx] ?? activePack.flashcards[0];
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setCardFlipped((f) => !f)}
+                          className={`w-full min-h-[210px] p-6 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+                            cardFlipped
+                              ? 'border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-br from-emerald-50/80 to-white dark:from-emerald-950/30 dark:to-zinc-900'
+                              : 'border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/60 to-white dark:from-indigo-950/25 dark:to-zinc-900'
+                          }`}
+                        >
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                            {cardFlipped ? 'Đáp án Active Recall' : 'Câu hỏi gợi nhớ'}
+                          </span>
+                          <p className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100 leading-relaxed my-4">
+                            {cardFlipped ? card.answer : card.question}
+                          </p>
+                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {cardFlipped
+                              ? 'Bấm lại để xem câu hỏi'
+                              : card.hint
+                              ? `💡 ${card.hint}`
+                              : 'Tự trả lời trong đầu rồi bấm để kiểm tra'}
+                          </span>
+                        </button>
+                      );
+                    })()}
+
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={cardIdx === 0}
+                        onClick={() => {
+                          setCardIdx((i) => Math.max(0, i - 1));
+                          setCardFlipped(false);
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-800 disabled:opacity-40"
+                      >
+                        ← Thẻ trước
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cardIdx >= activePack.flashcards.length - 1}
+                        onClick={() => {
+                          setCardIdx((i) =>
+                            Math.min(activePack.flashcards.length - 1, i + 1)
+                          );
+                          setCardFlipped(false);
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 disabled:opacity-40"
+                      >
+                        Thẻ tiếp →
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};

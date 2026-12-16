@@ -8,7 +8,9 @@ interface AiRequestBody {
     | 'generate-roadmap'
     | 'analyze-import'
     | 'generate-recall'
-    | 'generate-exercises';
+    | 'generate-exercises'
+    | 'study-pack'
+    | 'study-chat';
   model?: string;
   systemInstruction?: string;
   prompt: string;
@@ -17,15 +19,60 @@ interface AiRequestBody {
 }
 
 const FREE_DAILY_AI_LIMIT = 5;
+const GUEST_DAILY_AI_LIMIT = 2;
 
 const ALLOWED_MODELS = new Set([
   'gemini-3.8-flash',
   'gemini-4-argon',
   'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
 ]);
+
+// Lightweight per-instance IP quota map for Guest 2-try live AI experience
+const guestIpQuotaMap = new Map<string, { date: string; count: number }>();
+
+function getClientIp(req: VercelRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  if (Array.isArray(fwd) && fwd[0]) {
+    return fwd[0].trim();
+  }
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
+  return 'unknown-guest';
+}
+
+function checkGuestIpQuota(req: VercelRequest): {
+  allowed: boolean;
+  remainingAfter: number;
+  record: () => void;
+} {
+  const today = new Date().toISOString().slice(0, 10);
+  const ip = getClientIp(req);
+  const cur = guestIpQuotaMap.get(ip);
+  const used = cur && cur.date === today ? cur.count : 0;
+  if (used >= GUEST_DAILY_AI_LIMIT) {
+    return { allowed: false, remainingAfter: 0, record: () => {} };
+  }
+  return {
+    allowed: true,
+    remainingAfter: Math.max(0, GUEST_DAILY_AI_LIMIT - (used + 1)),
+    record: () => {
+      // Prevent unbounded memory growth across warm serverless invocations
+      if (guestIpQuotaMap.size > 2000) {
+        guestIpQuotaMap.clear();
+      }
+      guestIpQuotaMap.set(ip, { date: today, count: used + 1 });
+    },
+  };
+}
 
 async function verifyAndCheckQuota(req: VercelRequest): Promise<{
   authorized: boolean;
+  isGuest?: boolean;
+  guestRemainingAfter?: number;
   quotaExceeded?: boolean;
   userId?: string;
   isPro?: boolean;
@@ -37,12 +84,32 @@ async function verifyAndCheckQuota(req: VercelRequest): Promise<{
   if (!url || !anonKey) return { authorized: true, isPro: true };
 
   const authHeader = req.headers.authorization;
+  // Allow Guests (no Bearer token) up to GUEST_DAILY_AI_LIMIT (2 live tries/day by IP)
+  // so students experience real Gemini magic before creating an account!
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return { authorized: false };
+    const guestCheck = checkGuestIpQuota(req);
+    if (!guestCheck.allowed) {
+      return {
+        authorized: true,
+        isGuest: true,
+        guestRemainingAfter: 0,
+        quotaExceeded: true,
+      };
+    }
+    return {
+      authorized: true,
+      isGuest: true,
+      guestRemainingAfter: guestCheck.remainingAfter,
+      recordUsage: async () => {
+        guestCheck.record();
+      },
+    };
   }
 
   const token = authHeader.slice(7).trim();
-  if (!token) return { authorized: false };
+  if (!token) {
+    return { authorized: false };
+  }
 
   const sb = createClient(url, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -53,7 +120,6 @@ async function verifyAndCheckQuota(req: VercelRequest): Promise<{
   }
 
   const userId = data.user.id;
-  // Softly inspect plan_tier & daily usage if pro_plan_upgrade.sql has been applied
   try {
     const { data: row, error: rowErr } = await sb
       .from('user_workspaces')
@@ -108,6 +174,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({
       configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
       model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+      guestDailyLimit: GUEST_DAILY_AI_LIMIT,
     });
   }
 
@@ -125,13 +192,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const authState = await verifyAndCheckQuota(req);
   if (!authState.authorized) {
     return res.status(401).json({
-      error: 'Vui lòng đăng nhập tài khoản để sử dụng Gemini AI Cloud.',
+      error: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại để sử dụng Gemini AI Cloud.',
     });
   }
   if (authState.quotaExceeded) {
     return res.status(429).json({
-      error: `Bạn đã dùng hết ${FREE_DAILY_AI_LIMIT} lượt Gemini AI Cloud miễn phí hôm nay. Nâng cấp PathFlow Pro (chỉ từ 29k) hoặc gắn Gemini API Key cá nhân để dùng không giới hạn!`,
+      error: authState.isGuest
+        ? `Bạn đã trải nghiệm đủ ${GUEST_DAILY_AI_LIMIT}/${GUEST_DAILY_AI_LIMIT} lượt Gemini AI thật miễn phí cho khách hôm nay. Tạo tài khoản Cloud miễn phí trong 10 giây để nhận thêm ${FREE_DAILY_AI_LIMIT} lượt/ngày!`
+        : `Bạn đã dùng hết ${FREE_DAILY_AI_LIMIT} lượt Gemini AI Cloud miễn phí hôm nay. Nâng cấp PathFlow Pro Sinh viên (chỉ từ 29k/tháng) hoặc gắn Gemini API Key cá nhân để dùng không giới hạn!`,
       quotaExceeded: true,
+      isGuest: Boolean(authState.isGuest),
     });
   }
 
@@ -145,11 +215,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ? requestedModel
     : 'gemini-3.8-flash';
 
-  // Build resilient failover chain so temporary 503 spikes never break the user experience
+  // Resilient failover chain so temporary 503 spikes never break the user experience
   const candidateModels =
     primaryModel === 'gemini-3.5-flash-lite'
-      ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
-      : [primaryModel, 'gemini-3.5-flash-lite'];
+      ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash']
+      : [primaryModel, 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
   const inputPayload =
     body.imageBase64 && body.imageMimeType
@@ -195,10 +265,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             },
           },
           {
-            timeout_ms: isLast ? 20000 : 6500,
+            timeout_ms: isLast ? 20000 : 7500,
           }
         ),
-        isLast ? 22000 : 7000
+        isLast ? 22000 : 8000
       );
 
       const text = (interaction.output_text ?? '').trim();
@@ -206,7 +276,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (authState.recordUsage) {
           await authState.recordUsage();
         }
-        return res.status(200).json({ text, model });
+        return res.status(200).json({
+          text,
+          model,
+          isGuest: Boolean(authState.isGuest),
+          guestRemaining: authState.guestRemainingAfter,
+        });
       }
       lastError = 'Gemini trả về nội dung trống.';
     } catch (err) {
