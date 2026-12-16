@@ -119,8 +119,8 @@ export function buildLocalStudyPack(params: {
     .filter((l) => l.length > 18);
 
   const sentences = params.sourceText
-    .replace(/\[Trang\s*\d+\]/gi, ' ')
-    .split(/(?<=[.!?])\s+|\r?\n+/)
+    .replace(/\[Trang\s*\d+\]\s*/gi, '')
+    .split(/\r?\n+|(?<!\b\d)(?<=[.!?])\s+(?=[A-ZÀ-Ỹ])/)
     .map((s) => s.trim())
     .filter((s) => s.length >= 24);
 

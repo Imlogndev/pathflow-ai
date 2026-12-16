@@ -25,7 +25,6 @@ const ALLOWED_MODELS = new Set([
   'gemini-3.8-flash',
   'gemini-4-argon',
   'gemini-3.5-flash-lite',
-  'gemini-2.5-flash',
 ]);
 
 // Lightweight per-instance IP quota map for Guest 2-try live AI experience
@@ -210,16 +209,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Thiếu nội dung prompt.' });
   }
 
-  const requestedModel = body.model || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const defaultFastActions = body.action === 'study-pack' || body.action === 'study-chat';
+  const requestedModel =
+    body.model ||
+    (defaultFastActions ? 'gemini-3.5-flash-lite' : process.env.GEMINI_MODEL || 'gemini-3.8-flash');
   const primaryModel = ALLOWED_MODELS.has(requestedModel)
     ? requestedModel
-    : 'gemini-3.8-flash';
+    : 'gemini-3.5-flash-lite';
 
-  // Resilient failover chain so temporary 503 spikes never break the user experience
+  // Fast, current Gemini failover chain (no deprecated models)
   const candidateModels =
     primaryModel === 'gemini-3.5-flash-lite'
-      ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash']
-      : [primaryModel, 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+      ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
+      : [primaryModel, 'gemini-3.5-flash-lite'];
 
   const inputPayload =
     body.imageBase64 && body.imageMimeType
@@ -265,10 +267,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             },
           },
           {
-            timeout_ms: isLast ? 20000 : 7500,
+            timeout_ms: isLast ? 22000 : 14000,
           }
         ),
-        isLast ? 22000 : 8000
+        isLast ? 24000 : 15000
       );
 
       const text = (interaction.output_text ?? '').trim();
