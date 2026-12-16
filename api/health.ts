@@ -31,16 +31,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (supabaseUrl && supabaseAnon) {
     const dbStart = Date.now();
     try {
-      const sb = createClient(supabaseUrl, supabaseAnon);
-      const { error } = await sb
-        .from('user_workspaces')
-        .select('user_id', { count: 'exact', head: true });
+      // Check PostgREST / Supabase gateway health without touching private RLS tables
+      const pingRes = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/`, {
+        method: 'GET',
+        headers: { apikey: supabaseAnon },
+      });
       dbLatencyMs = Date.now() - dbStart;
-      databaseStatus = error ? 'degraded' : 'ok';
+      databaseStatus = pingRes.status < 500 ? 'ok' : 'degraded';
 
-      const { error: v8Err } = await sb
-        .from('study_packs')
-        .select('id', { count: 'exact', head: true });
+      const sb = createClient(supabaseUrl, supabaseAnon);
+      const { error: v8Err } = await sb.from('study_packs').select('id').limit(1);
       v8TablesReady = !v8Err;
     } catch {
       dbLatencyMs = Date.now() - dbStart;
