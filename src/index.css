@@ -9,29 +9,6 @@
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
-  /* Matcha Calm Eye-Friendly Theme */
-  html[data-mood="matcha"] body {
-    background-color: #f2f6ef;
-    color: #1f2a22;
-  }
-
-  html[data-mood="matcha"] .bg-white,
-  html[data-mood="matcha"] .bg-zinc-50\/40,
-  html[data-mood="matcha"] .bg-zinc-50\/70 {
-    background-color: #fbfdf9;
-  }
-
-  html[data-mood="matcha"] .border-zinc-200,
-  html[data-mood="matcha"] .border-zinc-200\/80 {
-    border-color: #dbe6d5;
-  }
-
-  /* Midnight Deep Focus subtle ambient tint */
-  html.dark[data-mood="midnight"] body {
-    background-image: radial-gradient(circle at 20% 0%, rgba(79, 70, 229, 0.14), transparent 45%),
-      radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.08), transparent 40%);
-  }
-
   /* Custom subtle scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
@@ -50,6 +27,113 @@
   ::-webkit-scrollbar-thumb:hover {
     background: rgba(161, 161, 170, 0.55);
   }
+}
+
+/* ==========================================================================
+   🍵 MATCHA CALM EYE-CARE THEME (Unlayered so it cleanly overrides Tailwind v4 utilities)
+   Reduces harsh blue-white glare for long study & deep work sessions
+   ========================================================================== */
+html[data-mood="matcha"] body {
+  background-color: #e7efe2;
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(74, 150, 96, 0.14), transparent 46%),
+    radial-gradient(circle at 86% 12%, rgba(163, 198, 134, 0.16), transparent 42%);
+  color: #16261d;
+}
+
+/* Main workspace shell */
+html[data-mood="matcha"] .bg-zinc-50\/40 {
+  background-color: transparent;
+}
+
+/* Sidebar & mobile topbar */
+html[data-mood="matcha"] .bg-zinc-50\/90 {
+  background-color: #dce7d6;
+}
+
+html[data-mood="matcha"] .bg-white\/90 {
+  background-color: rgba(231, 239, 226, 0.92);
+}
+
+/* Cards & elevated surfaces — warm rice-paper ivory instead of blinding #fff */
+html[data-mood="matcha"] .bg-white {
+  background-color: #f6faf2;
+}
+
+html[data-mood="matcha"] .bg-zinc-50\/50,
+html[data-mood="matcha"] .bg-zinc-50\/70,
+html[data-mood="matcha"] .bg-zinc-50\/80,
+html[data-mood="matcha"] .bg-zinc-100 {
+  background-color: #ebf2e6;
+}
+
+/* Borders — soft sage matcha */
+html[data-mood="matcha"] .border-zinc-200,
+html[data-mood="matcha"] .border-zinc-200\/70,
+html[data-mood="matcha"] .border-zinc-200\/75,
+html[data-mood="matcha"] .border-zinc-200\/80,
+html[data-mood="matcha"] .border-zinc-200\/90,
+html[data-mood="matcha"] .border-zinc-100 {
+  border-color: #c7d9bf;
+}
+
+html[data-mood="matcha"] .divide-zinc-100 > :not(:last-child) {
+  border-color: #d6e4cf;
+}
+
+/* Deep matcha charcoal ink & muted olive secondary text */
+html[data-mood="matcha"] .text-zinc-900,
+html[data-mood="matcha"] .text-zinc-800 {
+  color: #16261d;
+}
+
+html[data-mood="matcha"] .text-zinc-600,
+html[data-mood="matcha"] .text-zinc-500 {
+  color: #4a6151;
+}
+
+/* Harmonize primary dark & indigo accents into ceremonial Matcha forest green */
+html[data-mood="matcha"] .bg-zinc-900 {
+  background-color: #1f4531;
+}
+
+html[data-mood="matcha"] .bg-indigo-600,
+html[data-mood="matcha"] .bg-indigo-500 {
+  background-color: #2f7a50;
+}
+
+html[data-mood="matcha"] .bg-indigo-600:hover,
+html[data-mood="matcha"] .bg-indigo-500:hover {
+  background-color: #256340;
+}
+
+html[data-mood="matcha"] .text-indigo-600,
+html[data-mood="matcha"] .text-indigo-700 {
+  color: #256642;
+}
+
+html[data-mood="matcha"] .bg-indigo-50,
+html[data-mood="matcha"] .bg-indigo-50\/40,
+html[data-mood="matcha"] .bg-indigo-50\/70,
+html[data-mood="matcha"] .bg-indigo-100 {
+  background-color: #dfeee3;
+}
+
+html[data-mood="matcha"] .border-indigo-200\/80 {
+  border-color: #b4d4bd;
+}
+
+/* LiveNowBanner transforms into Lush Deep Forest Matcha */
+html[data-mood="matcha"] section.from-slate-950 {
+  background-image: linear-gradient(135deg, #10261b 0%, #1b3f2d 55%, #122c1f 100%);
+  border-color: rgba(110, 200, 145, 0.3);
+}
+
+/* Midnight Deep Focus subtle ambient tint */
+html.dark[data-mood="midnight"] body {
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(79, 70, 229, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.08), transparent 40%);
 }
 
 @keyframes garden-sway {

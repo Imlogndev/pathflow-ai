@@ -368,9 +368,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
             {(
               [
-                { id: 'light', label: '☀️ Sáng' },
-                { id: 'matcha', label: '🍵 Matcha' },
-                { id: 'midnight', label: '🌌 Tối' },
+                { id: 'light', label: '☀️ Sáng', title: 'Giao diện Sáng tiêu chuẩn' },
+                { id: 'matcha', label: '🍵 Matcha', title: 'Giao diện Matcha dịu mắt — giảm ánh sáng xanh khi học lâu' },
+                { id: 'midnight', label: '🌌 Tối', title: 'Giao diện Tối tập trung ban đêm' },
               ] as const
             ).map((m) => {
               const active = (moodTheme ?? (theme === 'dark' ? 'midnight' : 'light')) === m.id;
@@ -378,10 +378,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   key={m.id}
                   type="button"
+                  title={m.title}
                   onClick={() => onChangeMoodTheme(m.id)}
                   className={`py-1 rounded-lg text-[10px] font-semibold transition-all ${
                     active
-                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                      ? m.id === 'matcha'
+                        ? 'bg-[#2f7a50] text-white shadow-xs'
+                        : 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
                       : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
                   }`}
                 >
