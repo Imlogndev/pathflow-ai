@@ -1,3 +1,5 @@
+import { getCloudAccessToken } from '../services/supabaseClient';
+
 export type FunnelEventName =
   | 'landing_view'
   | 'wizard_start'
@@ -6,7 +8,11 @@ export type FunnelEventName =
   | 'auto_schedule'
   | 'quick_command'
   | 'focus_complete'
-  | 'upgrade_open';
+  | 'upgrade_open'
+  | 'study_pack_created'
+  | 'study_pack_shared'
+  | 'study_pack_published'
+  | 'study_pack_cloned';
 
 export interface FunnelMetricsStore {
   counts: Record<FunnelEventName, number>;
@@ -14,6 +20,7 @@ export interface FunnelMetricsStore {
 }
 
 const FUNNEL_STORAGE_KEY = 'pathflow_funnel_analytics_v1';
+const SESSION_ID_KEY = 'pathflow_anon_session_v1';
 
 export const FUNNEL_STEPS_META: {
   key: FunnelEventName;
@@ -23,6 +30,10 @@ export const FUNNEL_STEPS_META: {
   { key: 'landing_view', label: 'Xem Landing Page', stage: 'Acquisition' },
   { key: 'wizard_start', label: 'Mở Wizard 30s', stage: 'Activation' },
   { key: 'wizard_complete', label: 'Vào Guest Timeline', stage: 'Aha! Moment' },
+  { key: 'study_pack_created', label: 'Tạo Bộ Ôn Thi AI', stage: 'Core AI' },
+  { key: 'study_pack_shared', label: 'Chia sẻ link cả lớp', stage: 'Viral Loop' },
+  { key: 'study_pack_published', label: 'Đăng Kho Cộng Đồng', stage: 'UGC Moat' },
+  { key: 'study_pack_cloned', label: 'Nhận Bộ Ôn Thi Cộng Đồng', stage: 'Network' },
   { key: 'auth_signup', label: 'Đăng ký / Đăng nhập', stage: 'Conversion' },
   { key: 'auto_schedule', label: 'Tự xếp lịch khoa học', stage: 'Core Value' },
   { key: 'quick_command', label: 'Lệnh nhanh Ctrl+K', stage: 'Power User' },
@@ -41,9 +52,25 @@ export function createEmptyFunnelStore(): FunnelMetricsStore {
       quick_command: 0,
       focus_complete: 0,
       upgrade_open: 0,
+      study_pack_created: 0,
+      study_pack_shared: 0,
+      study_pack_published: 0,
+      study_pack_cloned: 0,
     },
     lastUpdatedAt: new Date().toISOString(),
   };
+}
+
+function getOrCreateAnonSessionId(): string {
+  try {
+    const existing = localStorage.getItem(SESSION_ID_KEY);
+    if (existing) return existing;
+    const created = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    localStorage.setItem(SESSION_ID_KEY, created);
+    return created;
+  } catch {
+    return 's_ephemeral';
+  }
 }
 
 export function loadFunnelMetrics(): FunnelMetricsStore {
@@ -63,7 +90,14 @@ export function loadFunnelMetrics(): FunnelMetricsStore {
   }
 }
 
-export function trackFunnelEvent(event: FunnelEventName): FunnelMetricsStore {
+/**
+ * Tracks a product event locally (instant Admin preview) AND dispatches a
+ * non-blocking server telemetry beacon to POST /api/telemetry (Supabase PostgreSQL).
+ */
+export function trackFunnelEvent(
+  event: FunnelEventName,
+  metadata?: Record<string, unknown>
+): FunnelMetricsStore {
   const current = loadFunnelMetrics();
   const next: FunnelMetricsStore = {
     counts: {
@@ -77,6 +111,26 @@ export function trackFunnelEvent(event: FunnelEventName): FunnelMetricsStore {
   } catch {
     // ignore storage quota
   }
+
+  // Fire-and-forget server persistence in real browser runtime (skipped cleanly in Node tests)
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    const sessionId = getOrCreateAnonSessionId();
+    void getCloudAccessToken()
+      .then((token) => {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        return fetch('/api/telemetry', {
+          method: 'POST',
+          headers,
+          keepalive: true,
+          body: JSON.stringify({ event, sessionId, metadata }),
+        });
+      })
+      .catch(() => {
+        // Telemetry must never interrupt user experience
+      });
+  }
+
   return next;
 }
 

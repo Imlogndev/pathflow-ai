@@ -1,13 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createClient } from '@supabase/supabase-js';
 
 /**
- * PathFlow Daily Digest & Telegram Bot Notification Endpoint
+ * PathFlow Daily Digest & Telegram Bot Notification Endpoint (JWT / Cron Hardened)
  * - GET  /api/notify : returns whether TELEGRAM_BOT_TOKEN is configured.
- * - POST /api/notify : sends a formatted Morning Digest message to a user's Telegram Chat ID
- *                      (or returns a clean preview when TELEGRAM_BOT_TOKEN is not yet configured).
- *
- * Optional Vercel Environment Variable:
- *   TELEGRAM_BOT_TOKEN  (from @BotFather)
+ * - POST /api/notify : sends a formatted Morning Digest message to a user's Telegram Chat ID.
+ *   Requires either a valid Supabase Bearer JWT or CRON_SECRET header when live Telegram is enabled.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -32,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   };
 
   const chatId = String(body.chatId || '').trim();
-  const message = String(body.message || '').trim();
+  const message = String(body.message || '').trim().slice(0, 3500);
 
   if (!message) {
     return res.status(400).json({ error: 'Thiếu nội dung bản tin nhắc lịch.' });
@@ -46,6 +44,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         'Hệ thống chưa cấu hình TELEGRAM_BOT_TOKEN trên Vercel. Đã tạo sẵn bản tin xem trước để bạn kiểm tra!',
       previewText: message,
     });
+  }
+
+  // Security: Verify caller identity (Cron Secret OR Supabase Bearer JWT) before sending live Telegram messages
+  const authHeader = String(req.headers.authorization || '').trim();
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  const isCronCaller = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+
+  if (!isCronCaller) {
+    const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+    const supabaseAnon = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseAnon) {
+      if (!authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({
+          error: 'Vui lòng đăng nhập tài khoản để gửi bản tin Telegram trực tiếp.',
+        });
+      }
+      const token = authHeader.slice(7).trim();
+      const sb = createClient(supabaseUrl, supabaseAnon);
+      const { data, error } = await sb.auth.getUser(token);
+      if (error || !data.user) {
+        return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ.' });
+      }
+    }
   }
 
   if (!chatId || !/^-?\d{5,20}$/.test(chatId)) {

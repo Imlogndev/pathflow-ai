@@ -33,7 +33,7 @@ import {
   loadFunnelMetrics,
   resetFunnelMetrics,
 } from '../utils/analytics';
-import { isSupabaseConfigured } from '../services/supabaseClient';
+import { getCloudAccessToken, isSupabaseConfigured } from '../services/supabaseClient';
 import {
   adminDeleteCloudUserWorkspace,
   adminUpdateCloudUser,
@@ -80,6 +80,49 @@ export const AdminView: React.FC<AdminViewProps> = ({
     () => computeFunnelConversionRows(funnelStore),
     [funnelStore]
   );
+
+  // V8 Live System Health (/api/health) & Server Investor Metrics (/api/telemetry)
+  const [sysHealth, setSysHealth] = useState<{
+    status: string;
+    version: string;
+    services?: {
+      database?: { status: string; latencyMs: number | null; v8SchemaReady: boolean };
+      ai?: { status: string; defaultModel: string; cacheEnabled: boolean };
+      payments?: { mode: string };
+      notifications?: { telegram: string };
+    };
+  } | null>(null);
+  const [investorMetrics, setInvestorMetrics] = useState<{
+    totalUsers: number;
+    proUsers: number;
+    dau: number;
+    wau: number;
+    totalStudyPacks: number;
+    publicStudyPacks: number;
+    aiCacheHits: number;
+    paidRevenueVnd: number;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (res?.status) setSysHealth(res);
+      })
+      .catch(() => {});
+
+    void getCloudAccessToken().then((token) => {
+      if (!token) return;
+      fetch('/api/telemetry', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          if (res?.metrics) setInvestorMetrics(res.metrics);
+        })
+        .catch(() => {});
+    });
+  }, []);
 
   useEffect(() => {
     if (!announcement) return;
@@ -332,6 +375,70 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <span>Làm mới dữ liệu</span>
         </button>
       </div>
+
+      {/* V8 System Health & Live Investor Metrics Bar */}
+      {(sysHealth || investorMetrics) && (
+        <section className="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/60 via-white to-emerald-50/40 dark:from-indigo-950/30 dark:via-zinc-900/80 dark:to-emerald-950/20 p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                V8 Production Health &amp; Investor Telemetry
+              </p>
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-0.5">
+                Trạng thái hạ tầng &amp; Chỉ số gọi vốn thời gian thực
+              </h2>
+            </div>
+            {sysHealth && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="px-2 py-0.5 rounded-full font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                  DB: {sysHealth.services?.database?.status ?? 'ok'}
+                  {typeof sysHealth.services?.database?.latencyMs === 'number'
+                    ? ` (${sysHealth.services.database.latencyMs}ms)`
+                    : ''}
+                </span>
+                <span className="px-2 py-0.5 rounded-full font-semibold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                  AI Cache: {sysHealth.services?.ai?.cacheEnabled ? 'ON' : 'OFF'}
+                </span>
+                <span className="px-2 py-0.5 rounded-full font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                  V8 SQL: {sysHealth.services?.database?.v8SchemaReady ? 'Ready' : 'Chưa chạy SQL V8'}
+                </span>
+                <span className="px-2 py-0.5 rounded-full font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  Pay: {sysHealth.services?.payments?.mode ?? 'sandbox'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {investorMetrics && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-3 rounded-xl bg-white/90 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800">
+                <p className="text-[11px] text-zinc-500">DAU / WAU thật</p>
+                <p className="text-lg font-bold tabular-nums text-zinc-900 dark:text-zinc-100 mt-0.5">
+                  {investorMetrics.dau} / {investorMetrics.wau}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-white/90 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800">
+                <p className="text-[11px] text-zinc-500">Bộ Ôn Thi (Công khai)</p>
+                <p className="text-lg font-bold tabular-nums text-indigo-600 dark:text-indigo-400 mt-0.5">
+                  {investorMetrics.totalStudyPacks} ({investorMetrics.publicStudyPacks})
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-white/90 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800">
+                <p className="text-[11px] text-zinc-500">Lượt AI Cache tiết kiệm</p>
+                <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
+                  {investorMetrics.aiCacheHits}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-white/90 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800">
+                <p className="text-[11px] text-zinc-500">Doanh thu đã xác thực</p>
+                <p className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                  {investorMetrics.paidRevenueVnd.toLocaleString('vi-VN')}đ
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* System KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

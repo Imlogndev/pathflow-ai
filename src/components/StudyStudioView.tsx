@@ -21,6 +21,9 @@ import {
   Check,
   Layers,
   Clock,
+  Globe,
+  Search,
+  Download,
 } from 'lucide-react';
 import {
   StudyChatMessage,
@@ -29,14 +32,22 @@ import {
   UserAccount,
 } from '../types';
 import {
+  CommunityStudyPackItem,
   SAMPLE_STUDY_SOURCES,
   askStudyPackQuestion,
   buildExamCountdownBlocks,
+  deleteStudyPackFromCloud,
+  fetchCommunityStudyPacks,
   generateStudyPackFromSource,
   getNearestExamCountdown,
   loadStudyPacks,
+  publishStudyPackToCommunity,
+  recordCommunityPackClone,
   saveStudyPacks,
+  syncStudyPacksFromCloud,
+  upsertStudyPackToCloud,
 } from '../services/studyStudioService';
+import { trackFunnelEvent } from '../utils/analytics';
 import { buildStudyPackShareUrl } from '../utils/studyPackShare';
 import { extractTextFromPdfFile } from '../utils/pdfExtractor';
 import { addDays, createId, daysBetween, getTodayKey } from '../utils/date';
@@ -102,8 +113,15 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
 
   // Share button feedback
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
 
-  // Sync if incomingImportedPackId changes or account changes
+  // V8 Community UGC Marketplace state
+  const [viewMode, setViewMode] = useState<'mine' | 'community'>('mine');
+  const [communityPacks, setCommunityPacks] = useState<CommunityStudyPackItem[]>([]);
+  const [communityQuery, setCommunityQuery] = useState('');
+  const [communityLoading, setCommunityLoading] = useState(false);
+
+  // Sync local + Supabase Cloud Study Packs on mount / account switch
   useEffect(() => {
     const fresh = loadStudyPacks(account.id);
     setPacks(fresh);
@@ -113,7 +131,35 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     } else if (fresh.length > 0 && !fresh.some((p) => p.id === selectedId)) {
       setSelectedId(fresh[0].id);
     }
+
+    let cancelled = false;
+    void syncStudyPacksFromCloud(account.id).then((merged) => {
+      if (cancelled || !merged) return;
+      setPacks(merged);
+      if (!selectedId && merged.length > 0) {
+        setSelectedId(merged[0].id);
+        setCreatingNew(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [account.id, incomingImportedPackId]);
+
+  // Load Community UGC packs when user switches to Community Hub
+  useEffect(() => {
+    if (viewMode !== 'community') return;
+    let cancelled = false;
+    setCommunityLoading(true);
+    void fetchCommunityStudyPacks(communityQuery).then((items) => {
+      if (cancelled) return;
+      setCommunityPacks(items);
+      setCommunityLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMode, communityQuery]);
 
   const activePack = useMemo(
     () => packs.find((p) => p.id === selectedId) ?? null,
@@ -209,8 +255,11 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
       const res = await generateStudyPackFromSource(payload);
       const next = [res.pack, ...packs];
       persistPacks(next);
+      void upsertStudyPackToCloud(account.id, res.pack, account.displayName);
+      trackFunnelEvent('study_pack_created');
       setSelectedId(res.pack.id);
       setCreatingNew(false);
+      setViewMode('mine');
       setStudioTab('summary');
       // Reset inputs
       setTitleInput('');
@@ -227,11 +276,46 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   const handleDeletePack = (id: string) => {
     const next = packs.filter((p) => p.id !== id);
     persistPacks(next);
+    void deleteStudyPackFromCloud(account.id, id);
     if (selectedId === id) {
       setSelectedId(next[0]?.id ?? null);
       if (next.length === 0) setCreatingNew(true);
     }
     onNotify('Đã xóa bộ ôn thi.');
+  };
+
+  const handlePublishToCommunity = async (pack: StudyPack) => {
+    setPublishingId(pack.id);
+    try {
+      const res = await publishStudyPackToCommunity(pack, account.displayName);
+      if (res.ok) {
+        trackFunnelEvent('study_pack_published');
+      }
+      onNotify(res.message, res.ok ? 'success' : 'error');
+    } finally {
+      setPublishingId(null);
+    }
+  };
+
+  const handleCloneCommunityPack = (item: CommunityStudyPackItem) => {
+    const cloned: StudyPack = {
+      ...item.pack,
+      id: createId('pack'),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const next = [cloned, ...packs];
+    persistPacks(next);
+    void upsertStudyPackToCloud(account.id, cloned, account.displayName);
+    if (item.isFromCloud) {
+      void recordCommunityPackClone(item.id);
+    }
+    trackFunnelEvent('study_pack_cloned');
+    setSelectedId(cloned.id);
+    setCreatingNew(false);
+    setViewMode('mine');
+    setStudioTab('summary');
+    onNotify(`Đã nhân bản "${item.title}" vào Phòng Ôn Thi của bạn!`);
   };
 
   const handleSendChat = async (questionOverride?: string) => {
@@ -287,6 +371,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
 
   const handleCopyShareLink = async (pack: StudyPack) => {
     const url = buildStudyPackShareUrl(pack, account.displayName);
+    trackFunnelEvent('study_pack_shared');
     try {
       await navigator.clipboard.writeText(url);
       setCopiedShareId(pack.id);
@@ -360,7 +445,24 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setCreatingNew(true)}
+            onClick={() =>
+              setViewMode((m) => (m === 'community' ? 'mine' : 'community'))
+            }
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
+              viewMode === 'community'
+                ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
+                : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>{viewMode === 'community' ? 'Về Bộ của tôi' : 'Kho Cộng Đồng'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('mine');
+              setCreatingNew(true);
+            }}
             className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -369,7 +471,79 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
         </div>
       </header>
 
-      {/* Main 2-Panel NotebookLM Studio Grid */}
+      {/* V8 Community UGC Study Packs Hub */}
+      {viewMode === 'community' ? (
+        <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-5 sm:p-6 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <Globe className="w-4 h-4 text-emerald-500" />
+                Kho Bộ Ôn Thi Cộng Đồng (UGC Marketplace)
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Tìm tóm tắt, đề thi thử &amp; Flashcard SM-2 do sinh viên chia sẻ — nhân bản về phòng học của bạn chỉ với 1 chạm.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={communityQuery}
+                onChange={(e) => setCommunityQuery(e.target.value)}
+                placeholder="Tìm tên môn, ngành học..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl text-xs border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+            </div>
+          </div>
+
+          {communityLoading ? (
+            <div className="py-12 flex items-center justify-center gap-2 text-xs text-zinc-500">
+              <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+              <span>Đang tải kho ôn thi cộng đồng...</span>
+            </div>
+          ) : communityPacks.length === 0 ? (
+            <div className="py-10 text-center text-xs text-zinc-500">
+              Không tìm thấy bộ ôn thi phù hợp. Hãy thử từ khóa khác hoặc công khai bộ ôn thi đầu tiên của bạn!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {communityPacks.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/50 p-4 flex flex-col justify-between gap-3 hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-colors"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                        {item.subjectTag}
+                      </span>
+                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        {item.cloneCount} lượt nhận
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Tác giả: <strong>{item.authorName}</strong> · {item.pack.mcqs.length} đề thi ·{' '}
+                      {item.pack.flashcards.length} Flashcard SM-2
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCloneCommunityPack(item)}
+                    className="w-full py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Nhận về học &amp; thi thử ngay</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+      /* Main 2-Panel NotebookLM Studio Grid */
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Shelf: Saved Study Packs */}
         <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-4 space-y-3 shadow-xs">
@@ -673,6 +847,20 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                           <span>Chia sẻ cả lớp</span>
                         </>
                       )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={publishingId === activePack.id}
+                      onClick={() => void handlePublishToCommunity(activePack)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-200 dark:border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 inline-flex items-center gap-1.5 disabled:opacity-60"
+                      title="Đăng Bộ Ôn Thi này lên Kho Cộng Đồng để sinh viên khác tìm & học chung"
+                    >
+                      {publishingId === activePack.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Globe className="w-3.5 h-3.5" />
+                      )}
+                      <span>Công khai</span>
                     </button>
                   </div>
                 </div>
@@ -1093,6 +1281,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
           )}
         </section>
       </div>
+      )}
     </div>
   );
 };

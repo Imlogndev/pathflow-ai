@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createHash } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
 
@@ -20,6 +21,20 @@ interface AiRequestBody {
 
 const FREE_DAILY_AI_LIMIT = 5;
 const GUEST_DAILY_AI_LIMIT = 2;
+const MAX_PROMPT_CHARS = 28000;
+const MAX_IMAGE_BASE64_CHARS = 8_000_000; // ~6MB binary
+
+const ALLOWED_ACTIONS = new Set([
+  'coach',
+  'generate-roadmap',
+  'analyze-import',
+  'generate-recall',
+  'generate-exercises',
+  'study-pack',
+  'study-chat',
+]);
+
+const CACHEABLE_ACTIONS = new Set(['study-pack', 'generate-recall', 'generate-exercises']);
 
 const ALLOWED_MODELS = new Set([
   'gemini-3.8-flash',
@@ -27,45 +42,164 @@ const ALLOWED_MODELS = new Set([
   'gemini-3.5-flash-lite',
 ]);
 
-// Lightweight per-instance IP quota map for Guest 2-try live AI experience
+// Fast warm-instance caches (backed by PostgreSQL when SUPABASE_SERVICE_ROLE_KEY + V8 tables exist)
 const guestIpQuotaMap = new Map<string, { date: string; count: number }>();
+const memoryResponseCache = new Map<string, { text: string; model: string; savedAt: number }>();
 
-function getClientIp(req: VercelRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0].trim();
-  }
-  if (Array.isArray(fwd) && fwd[0]) {
-    return fwd[0].trim();
-  }
-  const realIp = req.headers['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
-  return 'unknown-guest';
+function sha256Hex(input: string): string {
+  return createHash('sha256').update(input).digest('hex');
 }
 
-function checkGuestIpQuota(req: VercelRequest): {
+function getHashedClientIp(req: VercelRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const rawIp =
+    typeof fwd === 'string' && fwd.trim()
+      ? fwd.split(',')[0].trim()
+      : Array.isArray(fwd) && fwd[0]
+      ? fwd[0].trim()
+      : typeof req.headers['x-real-ip'] === 'string' && req.headers['x-real-ip'].trim()
+      ? req.headers['x-real-ip'].trim()
+      : 'unknown-guest';
+  // Privacy-safe: never store raw IP addresses, only salted SHA-256 hash
+  return sha256Hex(`pf_ip_v8:${rawIp}`).slice(0, 32);
+}
+
+function getServiceSupabase() {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey);
+}
+
+async function checkGuestIpQuota(req: VercelRequest): Promise<{
   allowed: boolean;
   remainingAfter: number;
-  record: () => void;
-} {
+  record: () => Promise<void>;
+}> {
   const today = new Date().toISOString().slice(0, 10);
-  const ip = getClientIp(req);
-  const cur = guestIpQuotaMap.get(ip);
+  const ipHash = getHashedClientIp(req);
+  const sbService = getServiceSupabase();
+
+  // 1. Try persistent PostgreSQL rate-limit table first (survives Vercel cold starts!)
+  if (sbService) {
+    try {
+      const { data, error } = await sbService
+        .from('guest_rate_limits')
+        .select('request_count')
+        .eq('ip_hash', ipHash)
+        .eq('usage_date', today)
+        .maybeSingle();
+
+      if (!error) {
+        const used = Number(data?.request_count || 0);
+        if (used >= GUEST_DAILY_AI_LIMIT) {
+          return { allowed: false, remainingAfter: 0, record: async () => {} };
+        }
+        return {
+          allowed: true,
+          remainingAfter: Math.max(0, GUEST_DAILY_AI_LIMIT - (used + 1)),
+          record: async () => {
+            await sbService.from('guest_rate_limits').upsert(
+              {
+                ip_hash: ipHash,
+                usage_date: today,
+                request_count: used + 1,
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'ip_hash,usage_date' }
+            );
+          },
+        };
+      }
+    } catch {
+      // Fall through to in-memory limiter if V8 table not yet migrated
+    }
+  }
+
+  // 2. Fallback: warm-instance in-memory limiter
+  const cur = guestIpQuotaMap.get(ipHash);
   const used = cur && cur.date === today ? cur.count : 0;
   if (used >= GUEST_DAILY_AI_LIMIT) {
-    return { allowed: false, remainingAfter: 0, record: () => {} };
+    return { allowed: false, remainingAfter: 0, record: async () => {} };
   }
   return {
     allowed: true,
     remainingAfter: Math.max(0, GUEST_DAILY_AI_LIMIT - (used + 1)),
-    record: () => {
-      // Prevent unbounded memory growth across warm serverless invocations
-      if (guestIpQuotaMap.size > 2000) {
-        guestIpQuotaMap.clear();
-      }
-      guestIpQuotaMap.set(ip, { date: today, count: used + 1 });
+    record: async () => {
+      if (guestIpQuotaMap.size > 2000) guestIpQuotaMap.clear();
+      guestIpQuotaMap.set(ipHash, { date: today, count: used + 1 });
     },
   };
+}
+
+async function lookupCachedResponse(
+  contentHash: string
+): Promise<{ text: string; model: string } | null> {
+  const memHit = memoryResponseCache.get(contentHash);
+  if (memHit && Date.now() - memHit.savedAt < 6 * 60 * 60 * 1000) {
+    return { text: memHit.text, model: memHit.model };
+  }
+
+  const sbService = getServiceSupabase();
+  if (!sbService) return null;
+
+  try {
+    const { data, error } = await sbService
+      .from('ai_response_cache')
+      .select('response_text, model, hit_count, expires_at')
+      .eq('content_hash', contentHash)
+      .maybeSingle();
+
+    if (error || !data?.response_text) return null;
+    if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) return null;
+
+    // Increment hit count asynchronously (best-effort)
+    void sbService
+      .from('ai_response_cache')
+      .update({ hit_count: Number(data.hit_count || 0) + 1 })
+      .eq('content_hash', contentHash);
+
+    memoryResponseCache.set(contentHash, {
+      text: data.response_text,
+      model: data.model || 'gemini-3.5-flash-lite',
+      savedAt: Date.now(),
+    });
+    return { text: data.response_text, model: data.model || 'gemini-3.5-flash-lite' };
+  } catch {
+    return null;
+  }
+}
+
+async function storeCachedResponse(
+  contentHash: string,
+  action: string,
+  model: string,
+  responseText: string
+): Promise<void> {
+  if (memoryResponseCache.size > 400) memoryResponseCache.clear();
+  memoryResponseCache.set(contentHash, {
+    text: responseText,
+    model,
+    savedAt: Date.now(),
+  });
+
+  const sbService = getServiceSupabase();
+  if (!sbService) return;
+  try {
+    await sbService.from('ai_response_cache').upsert(
+      {
+        content_hash: contentHash,
+        action,
+        model,
+        response_text: responseText,
+        hit_count: 0,
+        expires_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      { onConflict: 'content_hash' }
+    );
+  } catch {
+    // Ignore if V8 table not yet applied
+  }
 }
 
 async function verifyAndCheckQuota(req: VercelRequest): Promise<{
@@ -83,10 +217,8 @@ async function verifyAndCheckQuota(req: VercelRequest): Promise<{
   if (!url || !anonKey) return { authorized: true, isPro: true };
 
   const authHeader = req.headers.authorization;
-  // Allow Guests (no Bearer token) up to GUEST_DAILY_AI_LIMIT (2 live tries/day by IP)
-  // so students experience real Gemini magic before creating an account!
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    const guestCheck = checkGuestIpQuota(req);
+    const guestCheck = await checkGuestIpQuota(req);
     if (!guestCheck.allowed) {
       return {
         authorized: true,
@@ -99,16 +231,12 @@ async function verifyAndCheckQuota(req: VercelRequest): Promise<{
       authorized: true,
       isGuest: true,
       guestRemainingAfter: guestCheck.remainingAfter,
-      recordUsage: async () => {
-        guestCheck.record();
-      },
+      recordUsage: guestCheck.record,
     };
   }
 
   const token = authHeader.slice(7).trim();
-  if (!token) {
-    return { authorized: false };
-  }
+  if (!token) return { authorized: false };
 
   const sb = createClient(url, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -174,6 +302,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
       model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
       guestDailyLimit: GUEST_DAILY_AI_LIMIT,
+      cacheEnabled: true,
     });
   }
 
@@ -188,6 +317,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
+  const body = (req.body ?? {}) as Partial<AiRequestBody>;
+  if (!body.prompt || typeof body.prompt !== 'string') {
+    return res.status(400).json({ error: 'Thiếu nội dung prompt.' });
+  }
+  if (body.action && !ALLOWED_ACTIONS.has(body.action)) {
+    return res.status(400).json({ error: 'Tác vụ AI không hợp lệ.' });
+  }
+  if (body.prompt.length > MAX_PROMPT_CHARS) {
+    return res.status(413).json({
+      error: `Nội dung vượt quá giới hạn ${MAX_PROMPT_CHARS.toLocaleString()} ký tự.`,
+    });
+  }
+  if (body.imageBase64 && body.imageBase64.length > MAX_IMAGE_BASE64_CHARS) {
+    return res.status(413).json({ error: 'Ảnh tải lên vượt quá giới hạn 6MB.' });
+  }
+
+  // 1. Check SHA-256 Content-Hash Cache BEFORE consuming AI tokens (saves ~80% inference cost!)
+  const isCacheable =
+    Boolean(body.action && CACHEABLE_ACTIONS.has(body.action)) && !body.imageBase64;
+  const contentHash = isCacheable
+    ? sha256Hex(`${body.action}::${body.prompt.trim().toLowerCase().replace(/\s+/g, ' ')}`)
+    : null;
+
+  if (contentHash) {
+    const cached = await lookupCachedResponse(contentHash);
+    if (cached) {
+      return res.status(200).json({
+        text: cached.text,
+        model: cached.model,
+        cached: true,
+      });
+    }
+  }
+
+  // 2. Verify Auth & Quota
   const authState = await verifyAndCheckQuota(req);
   if (!authState.authorized) {
     return res.status(401).json({
@@ -204,11 +368,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  const body = (req.body ?? {}) as Partial<AiRequestBody>;
-  if (!body.prompt || typeof body.prompt !== 'string') {
-    return res.status(400).json({ error: 'Thiếu nội dung prompt.' });
-  }
-
   const defaultFastActions = body.action === 'study-pack' || body.action === 'study-chat';
   const requestedModel =
     body.model ||
@@ -217,13 +376,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ? requestedModel
     : 'gemini-3.5-flash-lite';
 
-  // Fast, current Gemini failover chain tuned to stay well within Vercel maxDuration (30s)
-  const candidateModels =
-    defaultFastActions
-      ? ['gemini-3.5-flash-lite']
-      : primaryModel === 'gemini-3.5-flash-lite'
-      ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
-      : [primaryModel, 'gemini-3.5-flash-lite'];
+  const candidateModels = defaultFastActions
+    ? ['gemini-3.5-flash-lite']
+    : primaryModel === 'gemini-3.5-flash-lite'
+    ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
+    : [primaryModel, 'gemini-3.5-flash-lite'];
 
   const inputPayload =
     body.imageBase64 && body.imageMimeType
@@ -281,9 +438,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (authState.recordUsage) {
           await authState.recordUsage();
         }
+        if (contentHash && body.action) {
+          await storeCachedResponse(contentHash, body.action, model, text);
+        }
         return res.status(200).json({
           text,
           model,
+          cached: false,
           isGuest: Boolean(authState.isGuest),
           guestRemaining: authState.guestRemainingAfter,
         });

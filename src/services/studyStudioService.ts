@@ -6,6 +6,7 @@ import {
   TimelineBlock,
 } from '../types';
 import { callServerAi } from './serverAiClient';
+import { getCloudAccessToken, isSupabaseConfigured, supabase } from './supabaseClient';
 import { addDays, createId, daysBetween, getTodayKey } from '../utils/date';
 import { createDefaultSrsState } from '../utils/srs';
 
@@ -299,12 +300,19 @@ ${excerpt}`;
           summaryBullets?: string[];
           keyTerms?: { term: string; meaning: string }[];
           mindmap?: StudyMindmapBranch[];
-          flashcards?: { question: string; answer: string; hint?: string }[];
+          flashcards?: {
+            question?: string;
+            answer?: string;
+            front?: string;
+            back?: string;
+            hint?: string;
+          }[];
           mcqs?: {
-            question: string;
-            options: string[];
-            correctIndex: number;
-            explanation: string;
+            question?: string;
+            options?: string[];
+            correctIndex?: number;
+            answer?: string | number;
+            explanation?: string;
           }[];
         };
 
@@ -312,15 +320,38 @@ ${excerpt}`;
         const now = new Date().toISOString();
 
         const validFlashcards: ActiveRecallCard[] = (parsed.flashcards ?? [])
-          .filter((f) => f && f.question && f.answer)
+          .map((f) => ({
+            q: String(f?.question || f?.front || '').trim(),
+            a: String(f?.answer || f?.back || '').trim(),
+            h: f?.hint ? String(f.hint).trim() : undefined,
+          }))
+          .filter((f) => f.q && f.a)
           .slice(0, 10)
           .map((f) => ({
             id: createId('sfc'),
-            question: String(f.question).trim(),
-            answer: String(f.answer).trim(),
-            hint: f.hint ? String(f.hint).trim() : undefined,
+            question: f.q,
+            answer: f.a,
+            hint: f.h,
             srs: createDefaultSrsState(today),
           }));
+
+        const parseCorrectIdx = (m: {
+          correctIndex?: number;
+          answer?: string | number;
+        }): number => {
+          if (typeof m.correctIndex === 'number' && !Number.isNaN(m.correctIndex)) {
+            return Math.min(3, Math.max(0, Math.round(m.correctIndex)));
+          }
+          if (typeof m.answer === 'number') {
+            return Math.min(3, Math.max(0, Math.round(m.answer)));
+          }
+          const letter = String(m.answer || '')
+            .trim()
+            .toUpperCase()
+            .charAt(0);
+          const idx = ['A', 'B', 'C', 'D'].indexOf(letter);
+          return idx >= 0 ? idx : 0;
+        };
 
         const validMcqs: PracticeMcqItem[] = (parsed.mcqs ?? [])
           .filter(
@@ -328,16 +359,17 @@ ${excerpt}`;
               m &&
               m.question &&
               Array.isArray(m.options) &&
-              m.options.length >= 4 &&
-              typeof m.correctIndex === 'number'
+              m.options.length >= 4
           )
           .slice(0, 10)
           .map((m) => ({
             id: createId('smcq'),
             question: String(m.question).trim(),
-            options: m.options.slice(0, 4).map((o) => String(o).trim()),
-            correctIndex: Math.min(3, Math.max(0, Math.round(m.correctIndex))),
-            explanation: String(m.explanation || 'Đối chiếu lại ý trọng tâm trong tài liệu.').trim(),
+            options: (m.options ?? []).slice(0, 4).map((o) => String(o).trim()),
+            correctIndex: parseCorrectIdx(m),
+            explanation: String(
+              m.explanation || 'Đối chiếu lại ý trọng tâm trong tài liệu.'
+            ).trim(),
           }));
 
         if (validFlashcards.length >= 2 && validMcqs.length >= 2) {
@@ -367,10 +399,11 @@ ${excerpt}`;
             pack,
             usedGemini: true,
             guestRemaining: res.guestRemaining,
-            notice:
-              res.isGuest && typeof res.guestRemaining === 'number'
-                ? `Gemini AI vừa phân tích xong tài liệu thật! (Còn ${res.guestRemaining} lượt dùng thử AI miễn phí cho khách hôm nay).`
-                : 'Gemini AI đã phân tích xong tài liệu — sẵn sàng tóm tắt, hỏi đáp và thi thử!',
+            notice: res.cached
+              ? '⚡ Đã tải tức thì từ bộ nhớ đệm AI (tiết kiệm 100% lượt gọi) — sẵn sàng ôn thi ngay!'
+              : res.isGuest && typeof res.guestRemaining === 'number'
+              ? `Gemini AI vừa phân tích xong tài liệu thật! (Còn ${res.guestRemaining} lượt dùng thử AI miễn phí cho khách hôm nay).`
+              : 'Gemini AI đã phân tích xong tài liệu — sẵn sàng tóm tắt, hỏi đáp và thi thử!',
           };
         }
       } catch {
@@ -554,4 +587,307 @@ export function buildExamCountdownBlocks(
   }
 
   return created;
+}
+
+// =========================================================================
+// V8 Cloud Sync (Supabase public.study_packs) & Community UGC Marketplace
+// =========================================================================
+
+export interface CommunityStudyPackItem {
+  id: string;
+  title: string;
+  subjectTag: string;
+  sourceName: string;
+  examDate?: string;
+  authorName: string;
+  cloneCount: number;
+  isFromCloud: boolean;
+  pack: StudyPack;
+}
+
+export function getCuratedStarterCommunityPacks(): CommunityStudyPackItem[] {
+  const starters: {
+    id: string;
+    authorName: string;
+    cloneCount: number;
+    title: string;
+    subjectTag: string;
+    sourceName: string;
+    text: string;
+  }[] = [
+    {
+      id: 'ugc_starter_networks',
+      authorName: 'Cộng đồng CNTT',
+      cloneCount: 148,
+      title: SAMPLE_STUDY_SOURCES[0].title,
+      subjectTag: SAMPLE_STUDY_SOURCES[0].subjectTag,
+      sourceName: SAMPLE_STUDY_SOURCES[0].sourceName,
+      text: SAMPLE_STUDY_SOURCES[0].text,
+    },
+    {
+      id: 'ugc_starter_econ',
+      authorName: 'Cộng đồng Kinh tế',
+      cloneCount: 112,
+      title: SAMPLE_STUDY_SOURCES[1].title,
+      subjectTag: SAMPLE_STUDY_SOURCES[1].subjectTag,
+      sourceName: SAMPLE_STUDY_SOURCES[1].sourceName,
+      text: SAMPLE_STUDY_SOURCES[1].text,
+    },
+    {
+      id: 'ugc_starter_ielts_wt2',
+      authorName: 'Cộng đồng Ngoại ngữ',
+      cloneCount: 196,
+      title: 'IELTS Writing Task 2 — Cấu trúc 4 đoạn & Band 7.5+ Cohesion',
+      subjectTag: 'Ngoại ngữ & Chứng chỉ',
+      sourceName: 'IELTS_Task2_Framework_Summary.pdf',
+      text: `Cấu trúc bài viết IELTS Writing Task 2 chuẩn gồm 4 đoạn: Introduction (Paraphrase đề + Thesis Statement nêu rõ quan điểm), Body 1 (Topic Sentence + Explanation + Example), Body 2 (Luận điểm đối lập hoặc bổ sung + Chứng minh cụ thể), Conclusion (Tóm tắt luận điểm, tuyệt đối không đưa ý mới).
+Tiêu chí Task Response (25%): Trả lời đầy đủ mọi vế của câu hỏi, quan điểm nhất quán từ đầu đến cuối bài, phát triển ý sâu thay vì liệt kê lan man.
+Tiêu chí Coherence & Cohesion (25%): Sử dụng từ nối tự nhiên (However, Consequently, In contrast), tham chiếu đại từ chính xác (This trend, Such policies) và chia đoạn mạch lạc.
+Tiêu chí Lexical Resource (25%): Ưu tiên Collocations tự nhiên (alleviate traffic congestion, foster sustainable growth) thay vì nhồi từ vựng hiếm nhưng sai ngữ cảnh.`,
+    },
+  ];
+
+  return starters.map((s) => {
+    const built = buildLocalStudyPack({
+      title: s.title,
+      subjectTag: s.subjectTag,
+      sourceName: s.sourceName,
+      sourceText: s.text,
+    });
+    return {
+      id: s.id,
+      title: s.title,
+      subjectTag: s.subjectTag,
+      sourceName: s.sourceName,
+      authorName: s.authorName,
+      cloneCount: s.cloneCount,
+      isFromCloud: false,
+      pack: { ...built, id: s.id, generatedBy: 'gemini' },
+    };
+  });
+}
+
+export async function syncStudyPacksFromCloud(userId: string): Promise<StudyPack[] | null> {
+  if (!isSupabaseConfigured || !supabase || userId === 'guest_local_sandbox') return null;
+  try {
+    const { data, error } = await supabase
+      .from('study_packs')
+      .select('*')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false })
+      .limit(20);
+    if (error || !Array.isArray(data)) return null;
+
+    const remotePacks: StudyPack[] = data.map((row) => ({
+      id: String(row.id),
+      title: String(row.title || 'Bộ Ôn Thi'),
+      subjectTag: String(row.subject_tag || 'Ôn thi đại học'),
+      sourceName: String(row.source_name || 'TaiLieu.pdf'),
+      sourceText: String(row.source_text || ''),
+      examDate: row.exam_date ? String(row.exam_date) : undefined,
+      summaryBullets: Array.isArray(row.summary_bullets) ? row.summary_bullets : [],
+      keyTerms: Array.isArray(row.key_terms) ? row.key_terms : [],
+      mindmap: Array.isArray(row.mindmap) ? row.mindmap : [],
+      flashcards: Array.isArray(row.flashcards) ? row.flashcards : [],
+      mcqs: Array.isArray(row.mcqs) ? row.mcqs : [],
+      chatHistory: Array.isArray(row.chat_history) ? row.chat_history : [],
+      generatedBy: row.generated_by === 'gemini' ? 'gemini' : 'local',
+      createdAt: String(row.created_at || new Date().toISOString()),
+      updatedAt: String(row.updated_at || new Date().toISOString()),
+    }));
+
+    // Merge local + remote cleanly by id (prefer newer updatedAt)
+    const local = loadStudyPacks(userId);
+    const mergedMap = new Map<string, StudyPack>();
+    for (const p of local) mergedMap.set(p.id, p);
+    for (const rp of remotePacks) {
+      const existing = mergedMap.get(rp.id);
+      if (!existing || rp.updatedAt >= existing.updatedAt) {
+        mergedMap.set(rp.id, rp);
+      }
+    }
+    const merged = Array.from(mergedMap.values()).sort((a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt)
+    );
+    saveStudyPacks(userId, merged);
+    return merged;
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertStudyPackToCloud(
+  userId: string,
+  pack: StudyPack,
+  authorName?: string
+): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase || userId === 'guest_local_sandbox') return false;
+  try {
+    const { error } = await supabase.from('study_packs').upsert(
+      {
+        id: pack.id,
+        user_id: userId,
+        title: pack.title,
+        subject_tag: pack.subjectTag,
+        source_name: pack.sourceName,
+        source_text: pack.sourceText.slice(0, 12000),
+        exam_date: pack.examDate || null,
+        summary_bullets: pack.summaryBullets,
+        key_terms: pack.keyTerms,
+        mindmap: pack.mindmap,
+        flashcards: pack.flashcards,
+        mcqs: pack.mcqs,
+        chat_history: pack.chatHistory.slice(-20),
+        generated_by: pack.generatedBy,
+        author_name: authorName || 'Sinh viên PathFlow',
+      },
+      { onConflict: 'id' }
+    );
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteStudyPackFromCloud(
+  userId: string,
+  packId: string
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || userId === 'guest_local_sandbox') return;
+  try {
+    await supabase.from('study_packs').delete().eq('id', packId).eq('user_id', userId);
+  } catch {
+    // ignore offline/migration-pending
+  }
+}
+
+export async function fetchCommunityStudyPacks(
+  q = '',
+  subject = 'Tất cả'
+): Promise<CommunityStudyPackItem[]> {
+  const starters = getCuratedStarterCommunityPacks();
+  let cloudItems: CommunityStudyPackItem[] = [];
+
+  try {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (subject && subject !== 'Tất cả') params.set('subject', subject);
+    const res = await fetch(`/api/community-packs?${params.toString()}`);
+    if (res.ok) {
+      const json = (await res.json()) as {
+        packs?: Array<Record<string, unknown>>;
+      };
+      cloudItems = (json.packs ?? []).map((row) => {
+        const now = new Date().toISOString();
+        const pack: StudyPack = {
+          id: String(row.id),
+          title: String(row.title || 'Bộ Ôn Thi'),
+          subjectTag: String(row.subject_tag || 'Ôn thi đại học'),
+          sourceName: String(row.source_name || 'TaiLieu.pdf'),
+          sourceText: Array.isArray(row.summary_bullets)
+            ? (row.summary_bullets as string[]).join('\n')
+            : '',
+          examDate: row.exam_date ? String(row.exam_date) : undefined,
+          summaryBullets: Array.isArray(row.summary_bullets)
+            ? (row.summary_bullets as string[])
+            : [],
+          keyTerms: Array.isArray(row.key_terms)
+            ? (row.key_terms as { term: string; meaning: string }[])
+            : [],
+          mindmap: Array.isArray(row.mindmap)
+            ? (row.mindmap as StudyMindmapBranch[])
+            : [],
+          flashcards: Array.isArray(row.flashcards)
+            ? (row.flashcards as ActiveRecallCard[])
+            : [],
+          mcqs: Array.isArray(row.mcqs) ? (row.mcqs as PracticeMcqItem[]) : [],
+          chatHistory: [],
+          generatedBy: 'gemini',
+          createdAt: String(row.created_at || now),
+          updatedAt: String(row.updated_at || now),
+        };
+        return {
+          id: pack.id,
+          title: pack.title,
+          subjectTag: pack.subjectTag,
+          sourceName: pack.sourceName,
+          examDate: pack.examDate,
+          authorName: String(row.author_name || 'Sinh viên PathFlow'),
+          cloneCount: Number(row.clone_count || 0),
+          isFromCloud: true,
+          pack,
+        };
+      });
+    }
+  } catch {
+    // Graceful fallback to curated starters
+  }
+
+  const seenIds = new Set(cloudItems.map((c) => c.id));
+  const filteredStarters = starters.filter((s) => {
+    if (seenIds.has(s.id)) return false;
+    const matchSub = subject === 'Tất cả' || s.subjectTag === subject;
+    const ql = q.trim().toLowerCase();
+    const matchQ =
+      !ql ||
+      s.title.toLowerCase().includes(ql) ||
+      s.subjectTag.toLowerCase().includes(ql) ||
+      s.authorName.toLowerCase().includes(ql);
+    return matchSub && matchQ;
+  });
+
+  return [...cloudItems, ...filteredStarters];
+}
+
+export async function publishStudyPackToCommunity(
+  pack: StudyPack,
+  authorName: string
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const token = await getCloudAccessToken();
+    if (!token) {
+      return {
+        ok: false,
+        message:
+          'Vui lòng đăng ký / đăng nhập tài khoản Cloud (10 giây miễn phí) để công khai Bộ Ôn Thi lên Kho Cộng Đồng!',
+      };
+    }
+    const res = await fetch('/api/community-packs', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        action: 'publish',
+        pack,
+        authorName,
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!res.ok || !json.ok) {
+      return {
+        ok: false,
+        message: json.error || 'Chưa thể công khai lên Kho Cộng Đồng lúc này.',
+      };
+    }
+    return {
+      ok: true,
+      message: `Đã công khai "${pack.title}" lên Kho Ôn Thi Cộng Đồng! Sinh viên khác đã có thể tìm & nhân bản.`,
+    };
+  } catch {
+    return { ok: false, message: 'Không kết nối được máy chủ Kho Cộng Đồng.' };
+  }
+}
+
+export async function recordCommunityPackClone(packId: string): Promise<void> {
+  try {
+    await fetch('/api/community-packs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'clone', packId }),
+    });
+  } catch {
+    // non-critical
+  }
 }

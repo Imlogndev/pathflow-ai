@@ -49,7 +49,7 @@ export async function checkServerAiStatus(): Promise<{
 export async function callServerAi(
   payload: ServerAiRequest
 ): Promise<
-  | { ok: true; text: string; isGuest?: boolean; guestRemaining?: number }
+  | { ok: true; text: string; cached?: boolean; isGuest?: boolean; guestRemaining?: number }
   | {
       ok: false;
       error: string;
@@ -82,6 +82,7 @@ export async function callServerAi(
       text?: string;
       error?: string;
       quotaExceeded?: boolean;
+      cached?: boolean;
       isGuest?: boolean;
       guestRemaining?: number;
     };
@@ -98,6 +99,7 @@ export async function callServerAi(
     return {
       ok: true,
       text: json.text,
+      cached: Boolean(json.cached),
       isGuest: Boolean(json.isGuest),
       guestRemaining:
         typeof json.guestRemaining === 'number' ? json.guestRemaining : undefined,
