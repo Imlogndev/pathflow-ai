@@ -1104,8 +1104,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                       height: `${HOUR_HEIGHT}px`,
                     }}
                   >
-                    <div className="w-16 shrink-0 pr-3 pt-1.5 text-right text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500 border-r border-zinc-100 dark:border-zinc-800/80">
-                      {String(hour).padStart(2, '0')}:00
+                    <div className="w-16 shrink-0 pr-3 text-right text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500 border-r border-zinc-100 dark:border-zinc-800/80 relative">
+                      <span className={idx === 0 ? 'inline-block pt-1' : 'inline-block -translate-y-1/2'}>
+                        {String(hour).padStart(2, '0')}:00
+                      </span>
                     </div>
                     <div className="flex-1 border-t border-zinc-100/90 dark:border-zinc-800/70 relative">
                       <div className="absolute inset-x-0 top-1/2 border-t border-dotted border-zinc-100 dark:border-zinc-800/40 pointer-events-none" />
@@ -1134,17 +1136,19 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                   </div>
                 )}
 
-                {/* Elevated Time Blocks */}
+                {/* Elevated Time Blocks — Crisp Notion Calendar / Tiimo card craft */}
                 <div className="absolute top-0 bottom-0 left-16 right-2.5 pointer-events-none">
                   {positionedBlocks.map(({ block, col, totalCols }) => {
                     const clampedStart = Math.max(MIN_START_MINUTE, block.startMinute);
                     const topPx = (clampedStart - MIN_START_MINUTE) * MINUTE_HEIGHT;
-                    const heightPx = Math.max(32, block.durationMinutes * MINUTE_HEIGHT - 4);
+                    const heightPx = Math.max(34, block.durationMinutes * MINUTE_HEIGHT - 4);
                     const widthPercent = 100 / totalCols;
                     const leftPercent = col * widthPercent;
                     const cat = CATEGORY_STYLES[block.category] || CATEGORY_STYLES.work;
                     const isDraggingThis = dragPreview?.blockId === block.id;
                     const isCompact = block.durationMinutes <= 35;
+                    const isMedium = block.durationMinutes > 35 && block.durationMinutes < 65;
+                    const isTall = block.durationMinutes >= 65;
 
                     return (
                       <div
@@ -1169,12 +1173,20 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                             : 'z-10 hover:shadow-md'
                         } ${block.completed ? 'opacity-55' : ''}`}
                       >
-                        {/* Crisp rounded left color bar */}
+                        {/* Flush full-height left accent stripe (zero awkward inner gap) */}
                         <div
-                          className={`absolute left-1 top-1.5 bottom-1.5 w-1 rounded-full ${cat.accentBar}`}
+                          className={`absolute left-0 top-0 bottom-0 w-1 ${cat.accentBar}`}
                         />
 
-                        <div className="pl-3.5 pr-2.5 py-1.5 h-full flex flex-col justify-between">
+                        <div
+                          className={`pl-3.5 pr-2.5 h-full flex flex-col ${
+                            isTall
+                              ? 'py-2.5 justify-between'
+                              : isMedium
+                              ? 'py-1.5 justify-center'
+                              : 'py-1 justify-center'
+                          }`}
+                        >
                           <div className="flex items-start justify-between gap-2 min-w-0">
                             <div className="flex items-start gap-2 min-w-0 flex-1">
                               <button
@@ -1184,7 +1196,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                   e.stopPropagation();
                                   onToggleBlockComplete(block.id);
                                 }}
-                                className="mt-0.5 text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 shrink-0 transition-colors"
+                                className={`${
+                                  isCompact ? 'mt-0' : 'mt-0.5'
+                                } text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 shrink-0 transition-colors`}
                                 aria-label="Hoàn thành khung giờ"
                               >
                                 {block.completed ? (
@@ -1195,17 +1209,28 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                               </button>
 
                               <div className="min-w-0 flex-1">
-                                <p
-                                  className={`text-xs sm:text-[13px] font-semibold truncate leading-snug ${
-                                    block.completed
-                                      ? 'line-through text-zinc-500 dark:text-zinc-400'
-                                      : 'text-zinc-900 dark:text-zinc-100'
-                                  }`}
-                                >
-                                  {block.title}
-                                </p>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <p
+                                    className={`text-xs sm:text-[13px] font-semibold leading-snug ${
+                                      isTall ? 'line-clamp-2' : 'truncate'
+                                    } ${
+                                      block.completed
+                                        ? 'line-through text-zinc-500 dark:text-zinc-400'
+                                        : 'text-zinc-900 dark:text-zinc-100'
+                                    }`}
+                                  >
+                                    {block.title}
+                                  </p>
+                                  {isCompact && (
+                                    <span className="shrink-0 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                      {formatMinutesToTime(block.startMinute)} ·{' '}
+                                      {formatDurationVi(block.durationMinutes)}
+                                    </span>
+                                  )}
+                                </div>
+
                                 {!isCompact && (
-                                  <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
+                                  <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5 leading-none">
                                     <span>
                                       {formatMinutesToTime(block.startMinute)}–
                                       {formatMinutesToTime(
@@ -1222,7 +1247,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                               </div>
                             </div>
 
-                            {/* Quiet Hover Actions (1-tap Focus Sanctuary + Linked Lesson + Duplicate + Delete) */}
+                            {/* Quiet Hover Actions */}
                             <div
                               onPointerDown={(e) => e.stopPropagation()}
                               className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0"
@@ -1286,6 +1311,28 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                               <GripVertical className="w-3 h-3 text-zinc-400 hidden sm:block" />
                             </div>
                           </div>
+
+                          {/* Balanced Footer Metadata for Tall Blocks (>= 65m) so cards never look hollow */}
+                          {isTall && (
+                            <div className="pl-6 flex flex-wrap items-center gap-1.5 pt-1">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white/80 dark:bg-zinc-950/60 border border-black/5 dark:border-white/10 ${cat.badge}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${cat.dot}`} />
+                                {cat.label}
+                              </span>
+                              {block.scienceTag && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-white/75 dark:bg-zinc-950/50 border border-black/5 dark:border-white/10 text-zinc-600 dark:text-zinc-300 truncate max-w-[200px]">
+                                  {block.scienceTag}
+                                </span>
+                              )}
+                              {block.description && (
+                                <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate max-w-[280px]">
+                                  {block.description}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {/* Bottom Resize Handle */}
