@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PathFlow AI</string>
+    <string name="title_activity_main">PathFlow AI</string>
+    <string name="package_name">app.pathflow.ai</string>
+    <string name="custom_url_scheme">app.pathflow.ai</string>
+</resources>

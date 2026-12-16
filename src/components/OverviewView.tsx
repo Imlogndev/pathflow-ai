@@ -12,6 +12,8 @@ import {
   Scale,
   Brain,
   X,
+  Activity,
+  Command,
 } from 'lucide-react';
 import {
   LessonItem,
@@ -29,6 +31,7 @@ import {
   getWeekDates,
 } from '../utils/date';
 import { calculatePillarBreakdown } from '../utils/scheduler';
+import { analyzeWeeklyBurnoutRisk } from '../utils/burnoutRadar';
 import { getDueFlashcards } from '../utils/srs';
 import { getRoadmapStats } from '../utils/storage';
 import {
@@ -52,6 +55,8 @@ interface OverviewViewProps {
     lesson: LessonItem
   ) => void;
   onOpenSrsReview: () => void;
+  onOpenCommandPalette?: () => void;
+  onRebalanceWeek?: () => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -64,12 +69,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenRoadmap,
   onQuickScheduleLesson,
   onOpenSrsReview,
+  onOpenCommandPalette,
+  onRebalanceWeek,
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
   const dueFlashcardsCount = useMemo(
     () => getDueFlashcards(roadmaps, today).length,
     [roadmaps, today]
+  );
+
+  const burnout = useMemo(
+    () => analyzeWeeklyBurnoutRisk(timelineBlocks, roadmaps, profile, today),
+    [timelineBlocks, roadmaps, profile, today]
   );
 
   const onboardingKey = `pathflow_onboarding_dismissed_${account.id}`;
@@ -164,6 +176,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              className="px-3 py-2 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors flex items-center gap-1.5"
+              title="Mở bảng lệnh & thêm việc nhanh bằng tiếng Việt tự nhiên (Ctrl+K)"
+            >
+              <Command className="w-3.5 h-3.5 text-indigo-500" />
+              <span>Lệnh nhanh</span>
+              <kbd className="hidden sm:inline px-1 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px] font-mono text-zinc-400">
+                Ctrl+K
+              </kbd>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenSrsReview}
@@ -192,6 +218,47 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Cognitive Burnout Radar (AI Weekly Health Monitor) */}
+      <section
+        className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          burnout.level === 'overload'
+            ? 'border-rose-200 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-950/20'
+            : burnout.level === 'watch'
+            ? 'border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20'
+            : 'border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/15'
+        }`}
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <Activity
+              className={`w-4 h-4 shrink-0 ${
+                burnout.level === 'overload'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : burnout.level === 'watch'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              }`}
+            />
+            <span>Radar Quá tải Nhận thức: {burnout.headline}</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-zinc-900/80 border border-black/5">
+              Rủi ro {burnout.riskScore}%
+            </span>
+          </div>
+          <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
+            {burnout.reasons.length > 0 ? burnout.reasons.join(' · ') : burnout.suggestion}
+          </p>
+        </div>
+        {burnout.level !== 'healthy' && onRebalanceWeek && (
+          <button
+            type="button"
+            onClick={onRebalanceWeek}
+            className="shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 transition-opacity"
+          >
+            Tự cân bằng lại tuần
+          </button>
+        )}
+      </section>
 
       {/* 3-Step First-Run Onboarding Checklist (Auto-hides once completed or dismissed) */}
       {showOnboarding && (

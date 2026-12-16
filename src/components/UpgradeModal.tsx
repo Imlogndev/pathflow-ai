@@ -15,6 +15,7 @@ import { DemoPaymentOrder, ProPlanCode, UserAccount } from '../types';
 import { PRICING_TIERS, isAccountPro } from '../utils/planLimits';
 import { addDays, createId, getTodayKey } from '../utils/date';
 import { buildReferralInviteUrl, generateReferralCode } from '../utils/referral';
+import { canShowExternalWebCheckout } from '../utils/platform';
 import { Modal } from './Modal';
 
 export const DEMO_ORDERS_STORAGE_KEY = 'pathflow_demo_payment_orders_v1';
@@ -44,6 +45,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   onNotify,
 }) => {
   const isPro = isAccountPro(account);
+  const allowExternalWebCheckout = canShowExternalWebCheckout();
   const [selectedPlanId, setSelectedPlanId] = useState<ProPlanCode>('pro-semester');
   const [copiedMemo, setCopiedMemo] = useState(false);
   const [simulatingPay, setSimulatingPay] = useState(false);
@@ -244,7 +246,8 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           </button>
         </div>
 
-        {/* VietQR / Instant Activation Instructions */}
+        {/* VietQR / Instant Activation Instructions (Web/PWA only — strictly hidden on Native Google Play / Apple Store builds for 100% policy compliance) */}
+        {allowExternalWebCheckout ? (
         <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
@@ -363,6 +366,17 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             </span>
           </p>
         </div>
+        ) : (
+        <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-950/20 space-y-2 text-xs text-zinc-700 dark:text-zinc-300">
+          <p className="font-semibold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-indigo-500" />
+            Đồng bộ gói PathFlow Pro tự động qua tài khoản
+          </p>
+          <p className="leading-relaxed">
+            Phiên bản ứng dụng di động tự động đồng bộ trạng thái gói Free / Pro theo tài khoản PathFlow của bạn. Bạn cũng có thể nhận 7 ngày dùng thử Pro miễn phí bằng cách chia sẻ mã giới thiệu cho bạn bè ở trên.
+          </p>
+        </div>
+        )}
 
         <div className="flex justify-end">
           <button

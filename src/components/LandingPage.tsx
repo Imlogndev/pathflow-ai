@@ -26,6 +26,8 @@ import { Chronotype } from '../types';
 
 interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register', preselectTemplateId?: string) => void;
+  onStartGuestWizard?: () => void;
+  onOpenLegalPage?: (slug: 'privacy' | 'terms' | 'delete-account') => void;
   incomingReferralCode?: string | null;
 }
 
@@ -120,6 +122,8 @@ const FAQ_ITEMS = [
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenAuth,
+  onStartGuestWizard,
+  onOpenLegalPage,
   incomingReferralCode,
 }) => {
   const [toolTab, setToolTab] = useState<MiniToolTab>(() => {
@@ -280,19 +284,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
+              {onStartGuestWizard && (
+                <button
+                  type="button"
+                  onClick={onStartGuestWizard}
+                  className="px-6 py-3 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors shadow-md shadow-indigo-500/20 inline-flex items-center gap-2"
+                >
+                  <Zap className="w-4 h-4" />
+                  Trải nghiệm ngay 30s (Không cần đăng nhập)
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onOpenAuth('register')}
-                className="px-6 py-3 rounded-xl text-sm font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 transition-opacity shadow-sm inline-flex items-center gap-2"
+                className="px-5 py-3 rounded-xl text-sm font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 transition-opacity shadow-sm inline-flex items-center gap-2"
               >
-                Tạo không gian miễn phí ngay
+                Tạo tài khoản Cloud
                 <ArrowRight className="w-4 h-4" />
               </button>
               <a
                 href="#free-tools"
-                className="px-5 py-3 rounded-xl text-sm font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
+                className="px-4 py-3 rounded-xl text-sm font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
               >
-                Thử công cụ miễn phí ↓
+                Công cụ miễn phí ↓
               </a>
             </div>
 
@@ -893,7 +907,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </span>
             <span>· Học thông minh, làm hiệu quả, sống cân bằng.</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => onOpenLegalPage?.('privacy')}
+              className="hover:text-zinc-900 dark:hover:text-white"
+            >
+              Quyền riêng tư (Privacy)
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenLegalPage?.('terms')}
+              className="hover:text-zinc-900 dark:hover:text-white"
+            >
+              Điều khoản (Terms)
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenLegalPage?.('delete-account')}
+              className="hover:text-zinc-900 dark:hover:text-white"
+            >
+              Xóa tài khoản
+            </button>
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
@@ -904,7 +939,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => onOpenAuth('register')}
-              className="hover:text-zinc-900 dark:hover:text-white"
+              className="hover:text-zinc-900 dark:hover:text-white font-medium"
             >
               Đăng ký miễn phí
             </button>

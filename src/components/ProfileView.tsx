@@ -64,6 +64,7 @@ interface ProfileViewProps {
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
   onExportCalendarIcs?: () => void;
   onGoToSmartImport?: () => void;
+  onOpenLegalPage?: (slug: 'privacy' | 'terms' | 'delete-account') => void;
   onNotify?: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -94,6 +95,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onAutoGenerateWeek,
   onExportCalendarIcs,
   onGoToSmartImport,
+  onOpenLegalPage,
   onNotify,
 }) => {
   const [sendingDigest, setSendingDigest] = useState(false);
@@ -1537,6 +1539,44 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Store & GDPR Privacy Compliance / Account Deletion */}
+      {onOpenLegalPage && (
+        <section className="p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              Quyền riêng tư, Pháp lý &amp; Xóa tài khoản (GDPR / Store Policy)
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Dữ liệu của bạn được bảo vệ riêng tư theo chuẩn RLS. Bạn có thể xem chính sách bảo mật hoặc yêu cầu xóa toàn bộ tài khoản bất cứ lúc nào.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenLegalPage('privacy')}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            >
+              Chính sách quyền riêng tư
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenLegalPage('terms')}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            >
+              Điều khoản
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenLegalPage('delete-account')}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+            >
+              Xóa tài khoản &amp; dữ liệu
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

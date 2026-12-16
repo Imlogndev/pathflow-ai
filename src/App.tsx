@@ -41,6 +41,7 @@ import {
 } from './utils/accounts';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import {
+  deleteCurrentCloudAccount,
   fetchActiveCloudSession,
   fetchCloudAnnouncement,
   saveCloudWorkspace,
@@ -78,6 +79,18 @@ import {
   COMMUNITY_ROADMAP_TEMPLATES,
   instantiateCommunityTemplate,
 } from './data/communityTemplates';
+import {
+  clearGuestSession,
+  isGuestAccount,
+  loadGuestSession,
+  saveGuestSession,
+} from './utils/guestMode';
+import { trackFunnelEvent } from './utils/analytics';
+import {
+  syncNativeBlockReminders,
+  syncNativeStatusBar,
+} from './utils/nativeBridge';
+import { getLegalSlugFromPath, LegalPageSlug } from './utils/legalRoutes';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { OverviewView } from './components/OverviewView';
@@ -86,6 +99,17 @@ import type { ImportScheduleScope } from './components/SmartImportView';
 
 const LandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const LegalPagesView = lazy(() =>
+  import('./components/LegalPagesView').then((m) => ({ default: m.LegalPagesView }))
+);
+const GuestWizardModal = lazy(() =>
+  import('./components/GuestWizardModal').then((m) => ({ default: m.GuestWizardModal }))
+);
+const CommandPaletteModal = lazy(() =>
+  import('./components/CommandPaletteModal').then((m) => ({
+    default: m.CommandPaletteModal,
+  }))
 );
 const FocusPodModal = lazy(() =>
   import('./components/FocusPodModal').then((m) => ({ default: m.FocusPodModal }))
@@ -202,6 +226,12 @@ export function App() {
   const [authGateView, setAuthGateView] = useState<'landing' | 'auth'>('landing');
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const [guestWizardOpen, setGuestWizardOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [legalPage, setLegalPage] = useState<LegalPageSlug | null>(() =>
+    typeof window !== 'undefined' ? getLegalSlugFromPath(window.location.pathname) : null
+  );
+  const guestCarryoverDataRef = useRef<AppData | null>(null);
   const [passwordRecoveryOpen, setPasswordRecoveryOpen] = useState(false);
   const [newRecoveryPassword, setNewRecoveryPassword] = useState('');
   const [savingRecoveryPass, setSavingRecoveryPass] = useState(false);
@@ -230,6 +260,42 @@ export function App() {
     isCloud ? null : loadLocalAnnouncement()
   );
   const [dismissedAnnAt, setDismissedAnnAt] = useState<string>('');
+
+  // Track landing page views & listen to browser back/forward for legal pages + Ctrl+K global shortcut
+  useEffect(() => {
+    const onPopState = () => {
+      setLegalPage(getLegalSlugFromPath(window.location.pathname));
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activeAccount && !legalPage && authGateView === 'landing') {
+      trackFunnelEvent('landing_view');
+    }
+  }, [activeAccount, legalPage, authGateView]);
+
+  const navigateLegalPage = (slug: LegalPageSlug | null) => {
+    setLegalPage(slug);
+    if (typeof window !== 'undefined') {
+      const targetPath = slug ? `/${slug}` : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   // Capture PWA install prompt when supported
   useEffect(() => {
@@ -316,6 +382,10 @@ export function App() {
     if (!activeAccount || !data) return;
 
     // Always cache locally for offline safety
+    if (isGuestAccount(activeAccount)) {
+      saveGuestSession(activeAccount, data);
+      return;
+    }
     saveAccountWorkspace(activeAccount.id, data);
 
     if (!isCloud) {
@@ -371,20 +441,47 @@ export function App() {
     return () => window.removeEventListener('online', handleOnline);
   }, [isCloud]);
 
-  // Sync dark mode class on <html>
+  // Sync dark mode class on <html> & Native Android/iOS Status Bar
   useEffect(() => {
     const root = document.documentElement;
-    if (data?.theme === 'dark') {
+    const nextTheme = data?.theme === 'dark' ? 'dark' : 'light';
+    if (nextTheme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
+    void syncNativeStatusBar(nextTheme);
   }, [data?.theme]);
+
+  // Schedule upcoming Native Android/iOS local block reminders when running as Store App
+  useEffect(() => {
+    if (!data?.timelineBlocks) return;
+    void syncNativeBlockReminders(data.timelineBlocks);
+  }, [data?.timelineBlocks]);
 
   const handleAuthenticated = (account: UserAccount, cloudData?: AppData) => {
     let nextAccount = account;
     let nextWs: AppData =
       isCloud && cloudData ? cloudData : loadAccountWorkspace(account);
+
+    // Carry over Guest Wizard workspace seamlessly when Guest registers/signs in!
+    let carriedGuest = false;
+    if (guestCarryoverDataRef.current) {
+      const g = guestCarryoverDataRef.current;
+      nextWs = {
+        ...nextWs,
+        profile: { ...nextWs.profile, ...g.profile },
+        roadmaps: [
+          ...g.roadmaps,
+          ...nextWs.roadmaps.filter((r) => !g.roadmaps.some((gr) => gr.title === r.title)),
+        ],
+        timelineBlocks:
+          g.timelineBlocks.length > 0 ? g.timelineBlocks : nextWs.timelineBlocks,
+      };
+      guestCarryoverDataRef.current = null;
+      clearGuestSession();
+      carriedGuest = true;
+    }
 
     // Auto-clone preselected community template if user clicked one on Landing Page
     if (pendingTemplateId) {
@@ -423,8 +520,10 @@ export function App() {
       }
     }
 
+    trackFunnelEvent('auth_signup');
+
     if (isCloud) {
-      skipNextCloudSaveRef.current = !refBonusMsg && !pendingTemplateId;
+      skipNextCloudSaveRef.current = !refBonusMsg && !pendingTemplateId && !carriedGuest;
       setActiveAccount(nextAccount);
       setData(nextWs);
       setSelectedRoadmapId(nextWs.roadmaps[0]?.id ?? null);
@@ -435,12 +534,23 @@ export function App() {
       setData(nextWs);
       setSelectedRoadmapId(nextWs.roadmaps[0]?.id ?? null);
     }
-    setActiveTab(pendingTemplateId ? 'roadmaps' : 'overview');
+    setActiveTab(carriedGuest ? 'timeline' : pendingTemplateId ? 'roadmaps' : 'overview');
     setSelectedDate(getTodayKey());
-    showToast(`Chào mừng ${nextAccount.displayName}!${refBonusMsg}`);
+    showToast(
+      carriedGuest
+        ? `Đã lưu toàn bộ lịch Trải nghiệm vào tài khoản ${nextAccount.displayName}!${refBonusMsg}`
+        : `Chào mừng ${nextAccount.displayName}!${refBonusMsg}`
+    );
   };
 
   const handleLogout = async () => {
+    if (isGuestAccount(activeAccount)) {
+      clearGuestSession();
+      setActiveAccount(null);
+      setData(null);
+      setAuthGateView('landing');
+      return;
+    }
     if (isCloud) {
       await signOutCloudAccount();
     } else {
@@ -452,6 +562,60 @@ export function App() {
     setAuthGateView('auth');
     setAuthInitialMode('login');
   };
+
+  const handleDeleteCurrentAccount = async (): Promise<{
+    ok: boolean;
+    message: string;
+  }> => {
+    if (!activeAccount) {
+      return { ok: false, message: 'Chưa có tài khoản đang đăng nhập.' };
+    }
+    if (isGuestAccount(activeAccount)) {
+      clearGuestSession();
+      setActiveAccount(null);
+      setData(null);
+      return { ok: true, message: 'Đã xóa sạch dữ liệu chế độ Trải nghiệm cục bộ.' };
+    }
+    if (isCloud) {
+      const res = await deleteCurrentCloudAccount();
+      if (res.ok) {
+        setActiveAccount(null);
+        setData(null);
+      }
+      return res;
+    }
+    setActiveSession(null);
+    setActiveAccount(null);
+    setData(null);
+    return { ok: true, message: 'Đã đăng xuất và xóa phiên cục bộ.' };
+  };
+
+  if (legalPage) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+            <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
+          </div>
+        }
+      >
+        <LegalPagesView
+          page={legalPage}
+          activeAccount={activeAccount}
+          onNavigateLegal={(slug) => navigateLegalPage(slug)}
+          onBackHome={() => navigateLegalPage(null)}
+          onDeleteAccountConfirmed={handleDeleteCurrentAccount}
+          onWipeLocalGuestData={() => {
+            clearGuestSession();
+            if (isGuestAccount(activeAccount)) {
+              setActiveAccount(null);
+              setData(null);
+            }
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   if (bootingCloud) {
     return (
@@ -476,12 +640,41 @@ export function App() {
         >
           <LandingPage
             incomingReferralCode={incomingReferralCode}
+            onOpenLegalPage={(slug) => navigateLegalPage(slug)}
+            onStartGuestWizard={() => {
+              const existingGuest = loadGuestSession();
+              if (existingGuest) {
+                setActiveAccount(existingGuest.account);
+                setData(existingGuest.data);
+                setSelectedRoadmapId(existingGuest.data.roadmaps[0]?.id ?? null);
+                setActiveTab('timeline');
+                showToast('Đã mở lại không gian Trải nghiệm trên máy của bạn!');
+                return;
+              }
+              trackFunnelEvent('wizard_start');
+              setGuestWizardOpen(true);
+            }}
             onOpenAuth={(mode, preselectTplId) => {
               if (preselectTplId) setPendingTemplateId(preselectTplId);
               setAuthInitialMode(mode);
               setAuthGateView('auth');
             }}
           />
+          {guestWizardOpen && (
+            <GuestWizardModal
+              open={guestWizardOpen}
+              onClose={() => setGuestWizardOpen(false)}
+              onCompleteGuest={(guestAcc, guestData, summaryText) => {
+                trackFunnelEvent('wizard_complete');
+                setActiveAccount(guestAcc);
+                setData(guestData);
+                setSelectedRoadmapId(guestData.roadmaps[0]?.id ?? null);
+                setActiveTab('timeline');
+                setSelectedDate(getTodayKey());
+                showToast(summaryText);
+              }}
+            />
+          )}
         </Suspense>
       );
     }
@@ -546,6 +739,7 @@ export function App() {
 
   // --- Auto-generate Balanced Week (preserving manual blocks) ---
   const handleAutoGenerateWeek = (forceMonthlyEvent: boolean) => {
+    trackFunnelEvent('auto_schedule');
     const snapshotBlocks = data.timelineBlocks;
     const weekDates = getWeekDates(selectedDate);
     const weekSet = new Set(weekDates);
@@ -1330,6 +1524,7 @@ export function App() {
   };
 
   const handleFocusSessionCompleted = (minutes: number, lessonTitle: string) => {
+    trackFunnelEvent('focus_complete');
     const earned = Math.max(15, Math.round(minutes * 0.5));
     setData((prev) => {
       if (!prev) return prev;
@@ -1551,6 +1746,31 @@ export function App() {
           </div>
         </header>
 
+        {/* Guest Sandbox Mode Conversion Banner (Carry entire timeline into new Cloud Account!) */}
+        {isGuestAccount(activeAccount) && (
+          <div className="px-4 sm:px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-500">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="truncate">
+                Bạn đang dùng thử ở <strong>Chế độ Trải nghiệm (lưu trên máy)</strong> — Đăng ký miễn phí 10s để giữ nguyên lịch này &amp; đồng bộ điện thoại!
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                guestCarryoverDataRef.current = data;
+                setActiveAccount(null);
+                setData(null);
+                setAuthInitialMode('register');
+                setAuthGateView('auth');
+              }}
+              className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-white text-indigo-700 hover:bg-indigo-50 font-semibold text-xs shrink-0 transition-colors"
+            >
+              Lưu lịch này lên Cloud miễn phí →
+            </button>
+          </div>
+        )}
+
         {/* Global Admin Broadcast Announcement Banner */}
         {announcement?.active &&
           announcement.message.trim() &&
@@ -1649,6 +1869,8 @@ export function App() {
                 handleScheduleLesson(rm, msId, ls, getTodayKey())
               }
               onOpenSrsReview={() => setSrsReviewOpen(true)}
+              onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+              onRebalanceWeek={() => handleAutoGenerateWeek(false)}
             />
           )}
 
@@ -1823,6 +2045,7 @@ export function App() {
               onAutoGenerateWeek={handleAutoGenerateWeek}
               onExportCalendarIcs={handleExportCalendarIcs}
               onGoToSmartImport={() => setActiveTab('import')}
+              onOpenLegalPage={(slug) => navigateLegalPage(slug)}
               onNotify={showToast}
             />
           )}
@@ -1953,6 +2176,32 @@ export function App() {
             blocks={data.timelineBlocks}
             selectedDate={selectedDate}
             onNotify={showToast}
+          />
+        )}
+
+        {commandPaletteOpen && (
+          <CommandPaletteModal
+            open={commandPaletteOpen}
+            onClose={() => setCommandPaletteOpen(false)}
+            selectedDate={selectedDate}
+            roadmaps={data.roadmaps}
+            theme={data.theme}
+            onQuickCreateBlock={(blk) => {
+              trackFunnelEvent('quick_command');
+              handleSaveBlock(blk, true);
+              setActiveTab('timeline');
+            }}
+            onNavigateTab={setActiveTab}
+            onOpenRoadmap={(rmId) => {
+              setSelectedRoadmapId(rmId);
+              setActiveTab('roadmaps');
+            }}
+            onTriggerAutoWeek={() => handleAutoGenerateWeek(false)}
+            onOpenHangout={() => setHangoutModalOpen(true)}
+            onOpenFocusPod={() => setFocusPodOpen(true)}
+            onOpenSrsReview={() => setSrsReviewOpen(true)}
+            onOpenBatchCourse={() => setBatchCourseOpen(true)}
+            onToggleTheme={handleToggleTheme}
           />
         )}
 

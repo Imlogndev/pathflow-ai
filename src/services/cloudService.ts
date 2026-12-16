@@ -324,6 +324,53 @@ export async function updateAccountPassword(
   return { ok: true };
 }
 
+export async function deleteCurrentCloudAccount(): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  if (!supabase) {
+    return { ok: false, message: 'Chưa kết nối Supabase Cloud.' };
+  }
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (!token) {
+    return {
+      ok: false,
+      message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để xóa tài khoản.',
+    };
+  }
+  try {
+    const res = await fetch('/api/account', {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok || !json.ok) {
+      return {
+        ok: false,
+        message: json.error || 'Không thể xóa tài khoản lúc này. Vui lòng thử lại.',
+      };
+    }
+    await supabase.auth.signOut();
+    return {
+      ok: true,
+      message: json.message || 'Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu trên Cloud.',
+    };
+  } catch {
+    return {
+      ok: false,
+      message: 'Lỗi kết nối máy chủ khi yêu cầu xóa tài khoản.',
+    };
+  }
+}
+
 export async function signUpCloudAccount(
   payload: CloudRegisterPayload
 ): Promise<

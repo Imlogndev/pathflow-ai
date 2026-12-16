@@ -9,3 +9,8 @@ dist
 .vercel
 
 private-backup/
+
+dist-store/
+android/.gradle/
+android/app/build/
+android/local.properties

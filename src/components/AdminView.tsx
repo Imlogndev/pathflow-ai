@@ -28,6 +28,11 @@ import {
 } from '../types';
 import { addDays, getTodayKey } from '../utils/date';
 import { loadDemoOrders } from './UpgradeModal';
+import {
+  computeFunnelConversionRows,
+  loadFunnelMetrics,
+  resetFunnelMetrics,
+} from '../utils/analytics';
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import {
   adminDeleteCloudUserWorkspace,
@@ -70,6 +75,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
   );
   const [annActive, setAnnActive] = useState(Boolean(announcement?.active));
   const [savingAnn, setSavingAnn] = useState(false);
+  const [funnelStore, setFunnelStore] = useState(() => loadFunnelMetrics());
+  const funnelRows = useMemo(
+    () => computeFunnelConversionRows(funnelStore),
+    [funnelStore]
+  );
 
   useEffect(() => {
     if (!announcement) return;
@@ -437,6 +447,68 @@ export const AdminView: React.FC<AdminViewProps> = ({
             ))}
           </div>
         )}
+      </section>
+
+      {/* Growth & Store Funnel Analytics (Privacy-Safe, Zero PII) */}
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-indigo-500" />
+              Phễu chuyển đổi sản phẩm (Growth Funnel · Zero PII)
+            </h2>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Theo dõi hành trình từ Landing → Wizard 30s → Guest Timeline → Đăng ký → Giữ chân → Nâng cấp Pro.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFunnelStore(loadFunnelMetrics())}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            >
+              Làm mới
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetFunnelMetrics();
+                setFunnelStore(loadFunnelMetrics());
+                onNotify('Đã đặt lại bộ đếm phễu chuyển đổi cục bộ.');
+              }}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+            >
+              Đặt lại
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {funnelRows.map((row) => (
+            <div
+              key={row.key}
+              className="p-3 rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-1 text-[10px]">
+                <span className="font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  {row.stage}
+                </span>
+                <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100 tabular-nums">
+                  {row.count}
+                </span>
+              </div>
+              <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                {row.label}
+              </p>
+              <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-indigo-500 transition-all"
+                  style={{ width: `${Math.max(4, row.percentOfMax)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Global Announcement Control */}
