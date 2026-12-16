@@ -16,13 +16,22 @@ export interface FocusPodCheer {
 export interface FocusPodState {
   code: string;
   name: string;
-  durationMinutes: 25 | 50 | 90;
+  durationMinutes: number;
   groupStreakDays: number;
   members: FocusPodMember[];
   cheers: FocusPodCheer[];
+  timerRunning?: boolean;
+  timerEndsAt?: number | null;
+  timerSecondsLeft?: number;
 }
 
 const POD_STORAGE_PREFIX = 'pathflow_focus_pod_v1_';
+const PENDING_POD_SESSION_KEY = 'pathflow_pending_pod_code';
+
+export function clampPodDuration(minutes: number): number {
+  if (!Number.isFinite(minutes)) return 50;
+  return Math.min(180, Math.max(5, Math.round(minutes)));
+}
 
 export function generateFocusPodCode(roomName?: string): string {
   const clean = (roomName || 'FLOW')
@@ -35,6 +44,23 @@ export function generateFocusPodCode(roomName?: string): string {
   return `POD-${clean || 'FLOW'}${rand}`;
 }
 
+export function parseFocusPodInput(input: string): string | null {
+  const raw = input.trim().toUpperCase();
+  if (!raw) return null;
+
+  const urlMatch = raw.match(/(?:POD|ROOM)=([A-Z0-9-]{4,24})/i);
+  let candidate = urlMatch ? urlMatch[1].toUpperCase() : raw;
+  candidate = candidate.replace(/[^A-Z0-9-]/g, '');
+
+  if (/^POD-[A-Z0-9]{4,16}$/.test(candidate)) {
+    return candidate;
+  }
+  if (/^[A-Z0-9]{4,16}$/.test(candidate)) {
+    return `POD-${candidate}`;
+  }
+  return null;
+}
+
 export function buildFocusPodInviteUrl(code: string): string {
   const origin =
     typeof window !== 'undefined' && window.location.origin.startsWith('http')
@@ -45,9 +71,31 @@ export function buildFocusPodInviteUrl(code: string): string {
 
 export function extractFocusPodCodeFromWindow(): string | null {
   if (typeof window === 'undefined') return null;
-  const raw = new URLSearchParams(window.location.search).get('pod')?.trim().toUpperCase();
-  if (raw && /^POD-[A-Z0-9]{4,16}$/.test(raw)) return raw;
-  return null;
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('pod') || params.get('room');
+  const parsed = raw ? parseFocusPodInput(raw) : null;
+  if (parsed) {
+    try {
+      sessionStorage.setItem(PENDING_POD_SESSION_KEY, parsed);
+    } catch {
+      // ignore
+    }
+    return parsed;
+  }
+  try {
+    const saved = sessionStorage.getItem(PENDING_POD_SESSION_KEY);
+    return saved ? parseFocusPodInput(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingFocusPodCode(): void {
+  try {
+    sessionStorage.removeItem(PENDING_POD_SESSION_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export function loadLocalFocusPod(code: string): FocusPodState | null {
@@ -72,14 +120,18 @@ export function createInitialFocusPod(
   name: string,
   hostId: string,
   hostName: string,
-  durationMinutes: 25 | 50 | 90 = 50
+  durationMinutes = 50
 ): FocusPodState {
+  const safeDuration = clampPodDuration(durationMinutes);
   const now = new Date().toISOString();
   return {
     code: code.trim().toUpperCase(),
-    name: name.trim() || 'Phòng Focus Nhóm',
-    durationMinutes,
+    name: name.trim() || 'Phòng học chung',
+    durationMinutes: safeDuration,
     groupStreakDays: 1,
+    timerRunning: false,
+    timerEndsAt: null,
+    timerSecondsLeft: safeDuration * 60,
     members: [
       {
         id: hostId,
@@ -93,7 +145,7 @@ export function createInitialFocusPod(
       {
         id: `ch_${Date.now()}`,
         from: hostName,
-        text: 'đã mở Phòng Focus — mời bạn bè cùng vào giữ Streak!',
+        text: 'đã mở Phòng học chung — gửi link hoặc mã phòng để bạn bè ghép học ngay!',
         at: now,
       },
     ],
@@ -107,7 +159,7 @@ export function upsertPodMember(
   const exists = pod.members.some((m) => m.id === member.id);
   const members = exists
     ? pod.members.map((m) => (m.id === member.id ? member : m))
-    : [...pod.members, member].slice(0, 8);
+    : [...pod.members, member].slice(0, 12);
   return { ...pod, members };
 }
 
@@ -125,5 +177,39 @@ export function addPodCheer(
   return {
     ...pod,
     cheers: [nextCheer, ...pod.cheers].slice(0, 20),
+  };
+}
+
+export function mergeFocusPodStates(
+  current: FocusPodState,
+  incoming: FocusPodState
+): FocusPodState {
+  const memberMap = new Map<string, FocusPodMember>();
+  for (const m of current.members) memberMap.set(m.id, m);
+  for (const m of incoming.members) {
+    const prev = memberMap.get(m.id);
+    if (!prev || m.lastActiveAt >= prev.lastActiveAt) {
+      memberMap.set(m.id, m);
+    }
+  }
+
+  const cheerMap = new Map<string, FocusPodCheer>();
+  for (const c of [...incoming.cheers, ...current.cheers]) {
+    if (!cheerMap.has(c.id)) cheerMap.set(c.id, c);
+  }
+  const mergedCheers = Array.from(cheerMap.values())
+    .sort((a, b) => (b.at > a.at ? 1 : -1))
+    .slice(0, 20);
+
+  return {
+    ...current,
+    ...incoming,
+    name:
+      incoming.name && !incoming.name.startsWith('Phòng học chung POD-') && !incoming.name.startsWith('Phòng Focus POD-')
+        ? incoming.name
+        : current.name,
+    groupStreakDays: Math.max(current.groupStreakDays, incoming.groupStreakDays),
+    members: Array.from(memberMap.values()).slice(0, 12),
+    cheers: mergedCheers,
   };
 }

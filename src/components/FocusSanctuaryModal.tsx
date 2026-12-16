@@ -13,6 +13,10 @@ import {
   Music,
   Sliders,
   Link2,
+  Clock,
+  Minus,
+  Plus,
+  Users,
 } from 'lucide-react';
 import {
   AMBIENT_CHANNELS,
@@ -41,9 +45,13 @@ interface FocusSanctuaryModalProps {
   initialTaskTitle?: string;
   initialMinutes?: number;
   onSessionCompleted: (minutes: number, taskTitle: string) => void;
+  onOpenFocusPod?: () => void;
 }
 
-const DURATION_PRESETS = [25, 50, 90] as const;
+const DURATION_PRESETS = [15, 25, 50, 90] as const;
+const CUSTOM_QUICK_PICKS = [20, 40, 45, 60, 120] as const;
+const MIN_CUSTOM_MINUTES = 5;
+const MAX_CUSTOM_MINUTES = 180;
 
 export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   open,
@@ -52,12 +60,26 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   initialTaskTitle,
   initialMinutes = 50,
   onSessionCompleted,
+  onOpenFocusPod,
 }) => {
+  const clampMinutes = (m: number) =>
+    Math.min(MAX_CUSTOM_MINUTES, Math.max(MIN_CUSTOM_MINUTES, Math.round(m || 25)));
+
   const [taskTitle, setTaskTitle] = useState(
     initialTaskTitle || 'Phiên Tập trung Sâu (Ultradian Flow)'
   );
   const [totalMinutes, setTotalMinutes] = useState(
-    initialMinutes >= 15 && initialMinutes <= 120 ? initialMinutes : 50
+    initialMinutes >= MIN_CUSTOM_MINUTES && initialMinutes <= MAX_CUSTOM_MINUTES
+      ? initialMinutes
+      : 50
+  );
+  const [customTimeOpen, setCustomTimeOpen] = useState(false);
+  const [customMinutesInput, setCustomMinutesInput] = useState(
+    String(
+      initialMinutes >= MIN_CUSTOM_MINUTES && initialMinutes <= MAX_CUSTOM_MINUTES
+        ? initialMinutes
+        : 50
+    )
   );
   const [focusedSeconds, setFocusedSeconds] = useState(0);
   const [running, setRunning] = useState(false);
@@ -87,10 +109,14 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     if (open) {
       if (initialTaskTitle) setTaskTitle(initialTaskTitle);
       const mins =
-        initialMinutes && initialMinutes >= 15 && initialMinutes <= 120
+        initialMinutes &&
+        initialMinutes >= MIN_CUSTOM_MINUTES &&
+        initialMinutes <= MAX_CUSTOM_MINUTES
           ? initialMinutes
           : 50;
       setTotalMinutes(mins);
+      setCustomMinutesInput(String(mins));
+      setCustomTimeOpen(false);
       setFocusedSeconds(0);
       setRunning(false);
       setCompletedNow(false);
@@ -236,6 +262,21 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenFocusPod && (
+            <button
+              type="button"
+              onClick={() => {
+                engineRef.current?.stopAll();
+                onClose();
+                onOpenFocusPod();
+              }}
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              title="Mở Phòng học chung với bạn bè qua link hoặc mã phòng"
+            >
+              <Users className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span className="hidden sm:inline">Phòng học chung</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleMuteAll}
@@ -330,45 +371,181 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
             </div>
           </div>
 
-          {/* Species + Duration Presets */}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {DURATION_PRESETS.map((m) => (
+          {/* Species + Duration Presets + Custom Time Picker */}
+          <div className="w-full max-w-md space-y-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {DURATION_PRESETS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={running || focusedSeconds > 0}
+                  onClick={() => {
+                    setTotalMinutes(m);
+                    setCustomMinutesInput(String(m));
+                    setCustomTimeOpen(false);
+                    setFocusedSeconds(0);
+                    setCompletedNow(false);
+                    hasClaimedRef.current = false;
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors disabled:opacity-45 ${
+                    totalMinutes === m && !customTimeOpen
+                      ? 'bg-white text-zinc-950 border-white shadow-xs'
+                      : 'bg-white/5 text-zinc-300 border-white/15 hover:bg-white/10'
+                  }`}
+                  title={focusedSeconds > 0 ? 'Bấm đặt lại đồng hồ để đổi thời lượng' : undefined}
+                >
+                  {m}p
+                </button>
+              ))}
+
               <button
-                key={m}
                 type="button"
                 disabled={running || focusedSeconds > 0}
                 onClick={() => {
-                  setTotalMinutes(m);
-                  setFocusedSeconds(0);
-                  setCompletedNow(false);
-                  hasClaimedRef.current = false;
+                  setCustomMinutesInput(String(totalMinutes));
+                  setCustomTimeOpen((v) => !v);
                 }}
-                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors disabled:opacity-45 ${
-                  totalMinutes === m
-                    ? 'bg-white text-zinc-950 border-white'
-                    : 'bg-white/5 text-zinc-300 border-white/15 hover:bg-white/10'
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1 transition-colors disabled:opacity-45 ${
+                  customTimeOpen || !(DURATION_PRESETS as readonly number[]).includes(totalMinutes)
+                    ? 'bg-indigo-500 text-white border-indigo-400 shadow-xs'
+                    : 'bg-white/5 text-indigo-200 border-indigo-400/30 hover:bg-white/10'
                 }`}
-                title={focusedSeconds > 0 ? 'Bấm đặt lại đồng hồ để đổi thời lượng' : undefined}
+                title="Tự chỉnh số phút tập trung (5 – 180 phút)"
               >
-                {m} phút
+                <Clock className="w-3 h-3 shrink-0" />
+                <span>
+                  {!(DURATION_PRESETS as readonly number[]).includes(totalMinutes)
+                    ? `Tự chọn (${totalMinutes}p)`
+                    : 'Tự chọn'}
+                </span>
               </button>
-            ))}
-            <span className="text-white/20">|</span>
-            {(Object.keys(TREE_SPECIES_META) as FocusGardenTree['species'][]).map((sp) => (
-              <button
-                key={sp}
-                type="button"
-                onClick={() => setSpecies(sp)}
-                className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${
-                  species === sp
-                    ? 'bg-indigo-500/30 border-indigo-400 text-white'
-                    : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
-                }`}
-                title={TREE_SPECIES_META[sp].label}
-              >
-                {TREE_SPECIES_META[sp].emoji}
-              </button>
-            ))}
+
+              <span className="text-white/20 px-0.5">|</span>
+
+              {(Object.keys(TREE_SPECIES_META) as FocusGardenTree['species'][]).map((sp) => (
+                <button
+                  key={sp}
+                  type="button"
+                  onClick={() => setSpecies(sp)}
+                  className={`px-2.5 py-1.5 rounded-full text-xs border transition-colors ${
+                    species === sp
+                      ? 'bg-indigo-500/30 border-indigo-400 text-white'
+                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                  }`}
+                  title={TREE_SPECIES_META[sp].label}
+                >
+                  {TREE_SPECIES_META[sp].emoji}
+                </button>
+              ))}
+            </div>
+
+            {customTimeOpen && !running && focusedSeconds === 0 && (
+              <div className="p-3.5 rounded-2xl bg-white/[0.07] border border-white/15 backdrop-blur-md space-y-3 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-indigo-200">
+                    Chỉnh thời lượng tự chọn ({MIN_CUSTOM_MINUTES} – {MAX_CUSTOM_MINUTES} phút)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = clampMinutes(totalMinutes - 5);
+                        setTotalMinutes(next);
+                        setCustomMinutesInput(String(next));
+                      }}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white"
+                      aria-label="Giảm 5 phút"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <div className="flex items-center gap-1 bg-black/30 border border-white/15 rounded-lg px-2 py-1">
+                      <input
+                        type="number"
+                        min={MIN_CUSTOM_MINUTES}
+                        max={MAX_CUSTOM_MINUTES}
+                        value={customMinutesInput}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setCustomMinutesInput(raw);
+                          const parsed = Number(raw);
+                          if (
+                            Number.isFinite(parsed) &&
+                            parsed >= MIN_CUSTOM_MINUTES &&
+                            parsed <= MAX_CUSTOM_MINUTES
+                          ) {
+                            setTotalMinutes(Math.round(parsed));
+                          }
+                        }}
+                        onBlur={() => {
+                          const clamped = clampMinutes(Number(customMinutesInput));
+                          setTotalMinutes(clamped);
+                          setCustomMinutesInput(String(clamped));
+                        }}
+                        aria-label="Nhập số phút tập trung"
+                        className="w-12 bg-transparent text-center text-xs font-bold text-white focus:outline-none tabular-nums"
+                      />
+                      <span className="text-[11px] text-indigo-200/80">phút</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = clampMinutes(totalMinutes + 5);
+                        setTotalMinutes(next);
+                        setCustomMinutesInput(String(next));
+                      }}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white"
+                      aria-label="Tăng 5 phút"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  type="range"
+                  min={MIN_CUSTOM_MINUTES}
+                  max={MAX_CUSTOM_MINUTES}
+                  step={5}
+                  value={totalMinutes}
+                  onChange={(e) => {
+                    const val = clampMinutes(Number(e.target.value));
+                    setTotalMinutes(val);
+                    setCustomMinutesInput(String(val));
+                  }}
+                  aria-label="Thanh trượt chọn thời lượng phút"
+                  className="w-full accent-indigo-400 cursor-pointer"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {CUSTOM_QUICK_PICKS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setTotalMinutes(m);
+                          setCustomMinutesInput(String(m));
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors ${
+                          totalMinutes === m
+                            ? 'bg-indigo-500 text-white'
+                            : 'bg-white/10 text-zinc-300 hover:bg-white/20'
+                        }`}
+                      >
+                        {m}p
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCustomTimeOpen(false)}
+                    className="text-[11px] font-semibold text-emerald-300 hover:text-emerald-200"
+                  >
+                    Xong ✓
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Main Controls + Anti-Cheat Reward Lock */}

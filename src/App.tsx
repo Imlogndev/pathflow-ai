@@ -1873,6 +1873,7 @@ export function App() {
         onImportJson={handleImportJson}
         onLogout={handleLogout}
         onOpenUpgrade={() => setUpgradeModalOpen(true)}
+        onOpenFocusPod={() => setFocusPodOpen(true)}
         canInstallPwa={Boolean(pwaPromptEvent)}
         onInstallPwa={handleInstallPwa}
         mobileOpen={mobileMenuOpen}
@@ -2474,6 +2475,7 @@ export function App() {
             onSessionCompleted={(mins, title) =>
               handleFocusSessionCompleted(mins, title)
             }
+            onOpenFocusPod={() => setFocusPodOpen(true)}
           />
         )}
 

@@ -12,6 +12,12 @@ import {
   evaluateFocusClaimEligibility,
   extractYouTubeVideoId,
 } from '../focusSanctuaryRules';
+import {
+  clampPodDuration,
+  createInitialFocusPod,
+  mergeFocusPodStates,
+  parseFocusPodInput,
+} from '../focusPod';
 
 describe('V8 Full-Stack Investor & Production Readiness', () => {
   it('provides curated neutral UGC Community Study Packs with valid MCQs and SM-2 flashcards', () => {
@@ -81,5 +87,23 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
     expect(buildYouTubeEmbedUrl('KZIeCradL0c')).toContain(
       'https://www.youtube-nocookie.com/embed/KZIeCradL0c'
     );
+  });
+
+  it('parses shared Focus Pod invite URLs and short room codes and clamps custom durations', () => {
+    expect(parseFocusPodInput('https://pathflower.vercel.app/?pod=POD-FLOW1234')).toBe('POD-FLOW1234');
+    expect(parseFocusPodInput('https://pathflower.vercel.app/?room=TEAM9988')).toBe('POD-TEAM9988');
+    expect(parseFocusPodInput('pod-study2026')).toBe('POD-STUDY2026');
+    expect(parseFocusPodInput('FLOW8899')).toBe('POD-FLOW8899');
+    expect(parseFocusPodInput('xx')).toBeNull();
+
+    expect(clampPodDuration(2)).toBe(5);
+    expect(clampPodDuration(45)).toBe(45);
+    expect(clampPodDuration(300)).toBe(180);
+
+    const hostPod = createInitialFocusPod('POD-TEST1234', 'Nhóm ôn thi', 'u1', 'An', 45);
+    const joinerPod = createInitialFocusPod('POD-TEST1234', 'Phòng học chung POD-TEST1234', 'u2', 'Bình', 45);
+    const merged = mergeFocusPodStates(hostPod, joinerPod);
+    expect(merged.name).toBe('Nhóm ôn thi');
+    expect(merged.members.map((m) => m.id).sort()).toEqual(['u1', 'u2']);
   });
 });

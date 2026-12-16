@@ -1316,75 +1316,91 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           })}
         </div>
 
-        {/* Add fixed weekly event form */}
+        {/* Add fixed weekly event form — clean 2-row responsive grid (never overlaps time inputs) */}
         <form
           onSubmit={handleAddFixed}
-          className="pt-3 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+          className="pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3"
         >
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] text-zinc-500 mb-1">Thứ</label>
-            <select
-              value={newFixedDay}
-              onChange={(e) => setNewFixedDay(Number(e.target.value))}
-              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
-            >
-              {DAY_OPTIONS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div className="md:col-span-3 min-w-0">
+              <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                Thứ
+              </label>
+              <select
+                value={newFixedDay}
+                onChange={(e) => setNewFixedDay(Number(e.target.value))}
+                className="w-full h-9 px-2.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+              >
+                {DAY_OPTIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="md:col-span-5 min-w-0">
+              <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                Tên môn / Lịch cố định *
+              </label>
+              <input
+                type="text"
+                required
+                value={newFixedTitle}
+                onChange={(e) => setNewFixedTitle(e.target.value)}
+                placeholder={
+                  userMode === 'student'
+                    ? 'VD: Lập trình Web, Tiếng Anh chuyên ngành...'
+                    : 'VD: Họp giao ban đầu tuần, 1-on-1, Review Sprint...'
+                }
+                className="w-full h-9 px-2.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+              />
+            </div>
+            <div className="md:col-span-4 min-w-0">
+              <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                Địa điểm / Ghi chú
+              </label>
+              <input
+                type="text"
+                value={newFixedSub}
+                onChange={(e) => setNewFixedSub(e.target.value)}
+                placeholder="VD: Phòng học / Online Google Meet"
+                className="w-full h-9 px-2.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100"
+              />
+            </div>
           </div>
-          <div className="sm:col-span-3">
-            <label className="block text-[11px] text-zinc-500 mb-1">Tên môn / Lịch cố định *</label>
-            <input
-              type="text"
-              required
-              value={newFixedTitle}
-              onChange={(e) => setNewFixedTitle(e.target.value)}
-              placeholder={
-                userMode === 'student'
-                  ? 'VD: Lập trình Web, Tiếng Anh chuyên ngành...'
-                  : 'VD: Họp giao ban đầu tuần, 1-on-1, Review Sprint...'
-              }
-              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className="block text-[11px] text-zinc-500 mb-1">Địa điểm / Ghi chú</label>
-            <input
-              type="text"
-              value={newFixedSub}
-              onChange={(e) => setNewFixedSub(e.target.value)}
-              placeholder="VD: Phòng họp tầng 3 / Online Google Meet"
-              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] text-zinc-500 mb-1">Bắt đầu – Kết thúc</label>
-            <div className="flex items-center gap-1">
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className="sm:col-span-4 min-w-0">
+              <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                Giờ bắt đầu
+              </label>
               <input
                 type="time"
                 value={newFixedStart}
                 onChange={(e) => setNewFixedStart(e.target.value)}
-                className="w-full px-1.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                className="w-full h-9 px-2.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 dark:[color-scheme:dark]"
               />
+            </div>
+            <div className="sm:col-span-4 min-w-0">
+              <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                Giờ kết thúc
+              </label>
               <input
                 type="time"
                 value={newFixedEnd}
                 onChange={(e) => setNewFixedEnd(e.target.value)}
-                className="w-full px-1.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                className="w-full h-9 px-2.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 dark:[color-scheme:dark]"
               />
             </div>
-          </div>
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              className="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Thêm lịch
-            </button>
+            <div className="sm:col-span-4 min-w-0">
+              <button
+                type="submit"
+                className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-lg text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>Thêm lịch</span>
+              </button>
+            </div>
           </div>
         </form>
       </section>

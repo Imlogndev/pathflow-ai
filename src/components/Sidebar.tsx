@@ -19,6 +19,7 @@ import {
   Trophy,
   Library,
   GraduationCap,
+  Users,
 } from 'lucide-react';
 import { AppData, NavTab, Roadmap, UserAccount } from '../types';
 import { ACCENT_STYLES } from '../utils/styles';
@@ -41,6 +42,7 @@ interface SidebarProps {
   onImportJson: (file: File) => void;
   onLogout: () => void;
   onOpenUpgrade: () => void;
+  onOpenFocusPod?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   mobileOpen: boolean;
@@ -89,6 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onImportJson,
   onLogout,
   onOpenUpgrade,
+  onOpenFocusPod,
   canInstallPwa,
   onInstallPwa,
   mobileOpen,
@@ -226,6 +229,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             Tiện ích nhanh
           </p>
+          {onOpenFocusPod && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenFocusPod();
+                onCloseMobile();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50/90 to-violet-50/70 dark:from-indigo-500/15 dark:to-violet-500/10 text-indigo-700 dark:text-indigo-200 hover:from-indigo-100/90 hover:to-violet-100/80 dark:hover:from-indigo-500/25 dark:hover:to-violet-500/20 transition-all"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
+                <span className="truncate">Phòng học chung</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Link / Mã
+              </span>
+            </button>
+          )}
           <div className="grid grid-cols-2 gap-1">
             {COMPACT_UTILITY_ITEMS.map((item) => {
               const Icon = item.icon;
