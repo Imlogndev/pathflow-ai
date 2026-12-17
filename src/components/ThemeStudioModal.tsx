@@ -1,0 +1,678 @@
+import React, { useState } from 'react';
+import {
+  Palette,
+  Plus,
+  Check,
+  Trash2,
+  Share2,
+  Download,
+  Sparkles,
+  Sun,
+  Moon,
+} from 'lucide-react';
+import {
+  AppThemeDefinition,
+  BUILT_IN_THEMES,
+  decodeThemeShareCode,
+  deleteCustomTheme,
+  encodeThemeShareCode,
+  loadCustomThemes,
+  saveCustomTheme,
+  ThemeCardStyleId,
+  ThemePatternId,
+} from '../utils/themeEngine';
+import { Modal } from './Modal';
+
+interface ThemeStudioModalProps {
+  open: boolean;
+  onClose: () => void;
+  activeThemeId: string;
+  onSelectTheme: (theme: AppThemeDefinition) => void;
+  onNotify: (text: string, type?: 'success' | 'error') => void;
+}
+
+const EMOJI_CHOICES = ['🎨', '🧋', '🍓', '🌊', '🌙', '🦋', '🍋', '🧸', '✨', '🌿'];
+
+const QUICK_CUSTOM_RECIPES: {
+  label: string;
+  emoji: string;
+  isDark: boolean;
+  pattern: ThemePatternId;
+  cardStyle: ThemeCardStyleId;
+  bg: string;
+  sidebar: string;
+  card: string;
+  border: string;
+  accent: string;
+  accentSoft: string;
+}[] = [
+  {
+    label: 'Trà Sữa Kem',
+    emoji: '🧋',
+    isDark: false,
+    pattern: 'dots',
+    cardStyle: 'washi',
+    bg: '#F8F1E7',
+    sidebar: '#F2E7D8',
+    card: '#FFFDF9',
+    border: '#E4D4BE',
+    accent: '#B57B50',
+    accentSoft: '#F6E8D7',
+  },
+  {
+    label: 'Bầu Trời Mây',
+    emoji: '☁️',
+    isDark: false,
+    pattern: 'dots',
+    cardStyle: 'washi',
+    bg: '#EFF6FF',
+    sidebar: '#E5F0FE',
+    card: '#FFFFFF',
+    border: '#CBE0FA',
+    accent: '#2563EB',
+    accentSoft: '#DBEAFE',
+  },
+  {
+    label: 'Tím Lavender',
+    emoji: '🦋',
+    isDark: false,
+    pattern: 'grid',
+    cardStyle: 'washi',
+    bg: '#F5F3FF',
+    sidebar: '#EDE9FE',
+    card: '#FEFDFF',
+    border: '#DDD6FE',
+    accent: '#7C3AED',
+    accentSoft: '#EDE9FE',
+  },
+  {
+    label: 'Đêm Xanh Biển',
+    emoji: '🌊',
+    isDark: true,
+    pattern: 'aurora',
+    cardStyle: 'glass',
+    bg: '#08131E',
+    sidebar: '#0D1C2C',
+    card: '#112438',
+    border: '#1E3A56',
+    accent: '#38BDF8',
+    accentSoft: '#0C4A6E',
+  },
+];
+
+export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
+  open,
+  onClose,
+  activeThemeId,
+  onSelectTheme,
+  onNotify,
+}) => {
+  const [tab, setTab] = useState<'gallery' | 'builder'>('gallery');
+  const [customThemes, setCustomThemes] = useState<AppThemeDefinition[]>(() => loadCustomThemes());
+  const [importCode, setImportCode] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Builder state
+  const [name, setName] = useState('Trà Sữa Học Bài');
+  const [emoji, setEmoji] = useState('🧋');
+  const [isDark, setIsDark] = useState(false);
+  const [pattern, setPattern] = useState<ThemePatternId>('dots');
+  const [cardStyle, setCardStyle] = useState<ThemeCardStyleId>('washi');
+  const [bgColor, setBgColor] = useState('#F8F1E7');
+  const [sidebarColor, setSidebarColor] = useState('#F2E7D8');
+  const [cardColor, setCardColor] = useState('#FFFDF9');
+  const [borderColor, setBorderColor] = useState('#E4D4BE');
+  const [accentColor, setAccentColor] = useState('#B57B50');
+  const [accentSoftColor, setAccentSoftColor] = useState('#F6E8D7');
+
+  const applyRecipe = (r: (typeof QUICK_CUSTOM_RECIPES)[number]) => {
+    setName(r.label);
+    setEmoji(r.emoji);
+    setIsDark(r.isDark);
+    setPattern(r.pattern);
+    setCardStyle(r.cardStyle);
+    setBgColor(r.bg);
+    setSidebarColor(r.sidebar);
+    setCardColor(r.card);
+    setBorderColor(r.border);
+    setAccentColor(r.accent);
+    setAccentSoftColor(r.accentSoft);
+  };
+
+  const handleSaveCustom = () => {
+    const cleanName = name.trim() || 'Theme của tôi';
+    const created: AppThemeDefinition = {
+      id: `custom_${Date.now()}`,
+      name: cleanName,
+      emoji,
+      description: 'Theme tự thiết kế cá nhân',
+      isDark,
+      isCustom: true,
+      moodKey: 'custom',
+      pattern,
+      cardStyle,
+      colors: {
+        bg: bgColor,
+        sidebar: sidebarColor,
+        card: cardColor,
+        border: borderColor,
+        accent: accentColor,
+        accentSoft: accentSoftColor,
+        text: isDark ? '#F4F4F5' : '#241E18',
+        muted: isDark ? '#94A3B8' : '#716558',
+      },
+    };
+    const nextList = saveCustomTheme(created);
+    setCustomThemes(nextList);
+    onSelectTheme(created);
+    onNotify(`Đã tạo & áp dụng theme "${created.name}"!`);
+    setTab('gallery');
+  };
+
+  const handleDeleteCustom = (id: string) => {
+    const next = deleteCustomTheme(id);
+    setCustomThemes(next);
+    if (activeThemeId === id) {
+      onSelectTheme(BUILT_IN_THEMES[0]);
+    }
+    onNotify('Đã xóa theme tùy chỉnh.');
+  };
+
+  const handleCopyShareCode = async (theme: AppThemeDefinition) => {
+    const code = encodeThemeShareCode(theme);
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(theme.id);
+      onNotify(`Đã sao chép mã chia sẻ theme "${theme.name}"! Gửi cho bạn bè dán vào là dùng ngay.`);
+      setTimeout(() => setCopiedId((prev) => (prev === theme.id ? null : prev)), 2200);
+    } catch {
+      onNotify('Không sao chép tự động được.', 'error');
+    }
+  };
+
+  const handleImportCode = () => {
+    const decoded = decodeThemeShareCode(importCode);
+    if (!decoded) {
+      onNotify('Mã theme chưa hợp lệ (phải bắt đầu bằng PF-THEME-...).', 'error');
+      return;
+    }
+    const nextList = saveCustomTheme(decoded);
+    setCustomThemes(nextList);
+    onSelectTheme(decoded);
+    setImportCode('');
+    onNotify(`Đã nhập & áp dụng theme "${decoded.name}"!`);
+  };
+
+  const allThemes = [...BUILT_IN_THEMES, ...customThemes];
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Kho Theme & Tự Tạo Giao Diện (GenZ Studio)"
+      subtitle="Đổi giao diện Sổ Tay Pastel, Matcha, Sakura, Cyber Neon hoặc tự phối màu tạo theme riêng không giới hạn"
+      maxWidthClass="max-w-3xl"
+    >
+      <div className="space-y-5">
+        {/* Mode Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setTab('gallery')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                tab === 'gallery'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span>Kho Theme ({allThemes.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('builder')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                tab === 'builder'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tự tạo Theme mới</span>
+            </button>
+          </div>
+        </div>
+
+        {tab === 'gallery' ? (
+          <div className="space-y-5">
+            {/* Theme Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {allThemes.map((t) => {
+                const isSelected = activeThemeId === t.id;
+                return (
+                  <div
+                    key={t.id}
+                    className={`rounded-2xl border p-3 transition-all flex flex-col justify-between gap-3 ${
+                      isSelected
+                        ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/40 dark:bg-indigo-500/10'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 hover:border-zinc-300 dark:hover:border-zinc-700'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectTheme(t)}
+                      className="text-left space-y-2.5 w-full"
+                    >
+                      {/* Visual Mini UI Mockup Swatch */}
+                      <div
+                        className="h-20 rounded-xl border overflow-hidden flex p-1.5 gap-1.5 relative"
+                        style={{
+                          backgroundColor: t.colors.bg,
+                          borderColor: t.colors.border,
+                        }}
+                      >
+                        <div
+                          className="w-8 rounded-lg h-full shrink-0 border"
+                          style={{
+                            backgroundColor: t.colors.sidebar,
+                            borderColor: t.colors.border,
+                          }}
+                        />
+                        <div className="flex-1 grid grid-cols-2 gap-1.5">
+                          <div
+                            className="rounded-lg border p-1.5 flex flex-col justify-between"
+                            style={{
+                              backgroundColor: t.colors.card,
+                              borderColor: t.colors.border,
+                            }}
+                          >
+                            <span
+                              className="w-6 h-1.5 rounded-full"
+                              style={{ backgroundColor: t.colors.accent }}
+                            />
+                            <span
+                              className="w-full h-2 rounded"
+                              style={{ backgroundColor: t.colors.accentSoft }}
+                            />
+                          </div>
+                          <div
+                            className="rounded-lg border p-1.5 flex flex-col justify-between"
+                            style={{
+                              backgroundColor: t.colors.card,
+                              borderColor: t.colors.border,
+                            }}
+                          >
+                            <span
+                              className="w-8 h-1.5 rounded-full opacity-40"
+                              style={{ backgroundColor: t.colors.text }}
+                            />
+                            <span
+                              className="w-5 h-5 rounded-full ml-auto"
+                              style={{ backgroundColor: t.colors.accent }}
+                            />
+                          </div>
+                        </div>
+                        {isSelected && (
+                          <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                            {t.emoji} {t.name}
+                          </p>
+                          {t.isCustom && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 shrink-0">
+                              Tự tạo
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5">
+                          {t.description}
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyShareCode(t)}
+                        className="text-[10px] font-semibold text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-300 inline-flex items-center gap-1"
+                      >
+                        {copiedId === t.id ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-500" />
+                            <span>Đã chép mã</span>
+                          </>
+                        ) : (
+                          <>
+                            <Share2 className="w-3 h-3" />
+                            <span>Chia sẻ mã</span>
+                          </>
+                        )}
+                      </button>
+
+                      {t.isCustom ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustom(t.id)}
+                          className="text-[10px] font-semibold text-rose-500 hover:text-rose-600 inline-flex items-center gap-0.5"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Xóa
+                        </button>
+                      ) : (
+                        <span className="text-[10px] text-zinc-400">
+                          {t.cardStyle === 'washi'
+                            ? 'Washi Pastel'
+                            : t.isDark
+                            ? 'Dark'
+                            : 'Light'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Add New Theme Card */}
+              <button
+                type="button"
+                onClick={() => setTab('builder')}
+                className="rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 dark:hover:border-indigo-500 p-4 flex flex-col items-center justify-center gap-2 text-center min-h-[175px] transition-colors group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                  Thêm Theme mới của bạn
+                </p>
+                <p className="text-[11px] text-zinc-500">
+                  Tự chọn màu nền, màu nhấn &amp; họa tiết sổ tay
+                </p>
+              </button>
+            </div>
+
+            {/* Import Friend Theme Code */}
+            <div className="p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                  <Download className="w-3.5 h-3.5 text-indigo-500" />
+                  Nhập Theme từ mã chia sẻ của bạn bè
+                </p>
+                <input
+                  type="text"
+                  value={importCode}
+                  onChange={(e) => setImportCode(e.target.value)}
+                  placeholder="Dán mã PF-THEME-... vào đây"
+                  className="mt-1.5 w-full px-3 py-1.5 rounded-xl text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleImportCode}
+                className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold shrink-0 self-end"
+              >
+                Cài Theme
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* CUSTOM THEME BUILDER */
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+            <div className="md:col-span-7 space-y-4">
+              {/* Quick Recipe Starters */}
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-zinc-500">Gợi ý phối màu nhanh:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_CUSTOM_RECIPES.map((r) => (
+                    <button
+                      key={r.label}
+                      type="button"
+                      onClick={() => applyRecipe(r)}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-zinc-200 dark:border-zinc-700 hover:border-indigo-400 inline-flex items-center gap-1.5"
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: r.accent }}
+                      />
+                      <span>
+                        {r.emoji} {r.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Name & Emoji */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    Tên Theme của bạn
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="VD: Trà Sữa Trân Châu..."
+                    className="w-full px-3 py-2 rounded-xl text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    Chế độ nền
+                  </label>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => setIsDark(false)}
+                      className={`py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 ${
+                        !isDark ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500'
+                      }`}
+                    >
+                      <Sun className="w-3 h-3" /> Sáng
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsDark(true)}
+                      className={`py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 ${
+                        isDark ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-500'
+                      }`}
+                    >
+                      <Moon className="w-3 h-3" /> Tối
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Emoji Picker */}
+              <div className="flex flex-wrap gap-1.5">
+                {EMOJI_CHOICES.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => setEmoji(em)}
+                    className={`w-8 h-8 rounded-lg border text-sm flex items-center justify-center ${
+                      emoji === em
+                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20'
+                        : 'border-zinc-200 dark:border-zinc-800'
+                    }`}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+
+              {/* Color Pickers */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {[
+                  { label: 'Nền trang', val: bgColor, set: setBgColor },
+                  { label: 'Thanh menu', val: sidebarColor, set: setSidebarColor },
+                  { label: 'Màu thẻ Card', val: cardColor, set: setCardColor },
+                  { label: 'Màu viền', val: borderColor, set: setBorderColor },
+                  { label: 'Màu nhấn chính', val: accentColor, set: setAccentColor },
+                  { label: 'Màu nhấn nhẹ', val: accentSoftColor, set: setAccentSoftColor },
+                ].map((c) => (
+                  <label
+                    key={c.label}
+                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 cursor-pointer"
+                  >
+                    <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">
+                      {c.label}
+                    </span>
+                    <input
+                      type="color"
+                      value={c.val}
+                      onChange={(e) => c.set(e.target.value)}
+                      className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer shrink-0"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {/* Pattern & Card Style */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    Họa tiết nền
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'dots', label: 'Chấm sổ tay' },
+                        { id: 'grid', label: 'Lưới vở' },
+                        { id: 'aurora', label: 'Cực quang' },
+                        { id: 'none', label: 'Trơn' },
+                      ] as const
+                    ).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setPattern(p.id)}
+                        className={`py-1.5 rounded-lg text-[11px] font-semibold border ${
+                          pattern === p.id
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
+                            : 'border-zinc-200 dark:border-zinc-800 text-zinc-500'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    Phong cách thẻ
+                  </label>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'washi', label: 'Washi' },
+                        { id: 'clean', label: 'Tối giản' },
+                        { id: 'glass', label: 'Kính mờ' },
+                      ] as const
+                    ).map((cs) => (
+                      <button
+                        key={cs.id}
+                        type="button"
+                        onClick={() => setCardStyle(cs.id)}
+                        className={`py-1.5 rounded-lg text-[11px] font-semibold border ${
+                          cardStyle === cs.id
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
+                            : 'border-zinc-200 dark:border-zinc-800 text-zinc-500'
+                        }`}
+                      >
+                        {cs.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Preview Card */}
+            <div className="md:col-span-5 flex flex-col justify-between gap-4">
+              <div
+                className="rounded-2xl border p-4 space-y-3 flex-1 flex flex-col justify-between"
+                style={{
+                  backgroundColor: bgColor,
+                  borderColor,
+                  color: isDark ? '#F4F4F5' : '#241E18',
+                  backgroundImage:
+                    pattern === 'dots'
+                      ? `radial-gradient(${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(120,107,93,0.18)'} 1px, transparent 1px)`
+                      : pattern === 'grid'
+                      ? `linear-gradient(to right, ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(120,107,93,0.08)'} 1px, transparent 1px), linear-gradient(to bottom, ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(120,107,93,0.08)'} 1px, transparent 1px)`
+                      : undefined,
+                  backgroundSize: pattern === 'dots' ? '16px 16px' : '22px 22px',
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">
+                    {emoji} {name || 'Theme của bạn'}
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                    style={{ backgroundColor: accentSoftColor, color: accentColor }}
+                  >
+                    Live Preview
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div
+                    className="relative rounded-xl border p-3 space-y-1.5"
+                    style={{ backgroundColor: cardColor, borderColor }}
+                  >
+                    {cardStyle === 'washi' && (
+                      <span
+                        className="pf-washi-tape"
+                        style={{ backgroundColor: accentColor, width: '38px', height: '10px' }}
+                      />
+                    )}
+                    <p className="text-[11px] font-bold">Focus Room</p>
+                    <p className="text-[10px] opacity-65">Học chung cực chill</p>
+                  </div>
+                  <div
+                    className="relative rounded-xl border p-3 space-y-1.5"
+                    style={{ backgroundColor: cardColor, borderColor }}
+                  >
+                    {cardStyle === 'washi' && (
+                      <span
+                        className="pf-washi-tape"
+                        style={{ backgroundColor: '#60A5FA', width: '38px', height: '10px' }}
+                      />
+                    )}
+                    <p className="text-[11px] font-bold">Ôn Thi AI</p>
+                    <p className="text-[10px] opacity-65">PDF → Đề &amp; Thẻ</p>
+                  </div>
+                </div>
+
+                <div
+                  className="px-3 py-2 rounded-xl text-[11px] font-bold text-white text-center"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  Nút hành động chính
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveCustom}
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Lưu &amp; Áp dụng Theme này</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+};

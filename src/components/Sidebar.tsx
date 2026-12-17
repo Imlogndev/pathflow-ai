@@ -20,8 +20,11 @@ import {
   Library,
   GraduationCap,
   Users,
+  Trees,
+  Palette,
 } from 'lucide-react';
 import { AppData, NavTab, Roadmap, UserAccount } from '../types';
+import { AppThemeDefinition, BUILT_IN_THEMES } from '../utils/themeEngine';
 import { ACCENT_STYLES } from '../utils/styles';
 import { getRoadmapStats } from '../utils/storage';
 import { getAiQuotaStatus } from '../utils/planLimits';
@@ -35,14 +38,14 @@ interface SidebarProps {
   selectedRoadmapId: string | null;
   onSelectRoadmap: (id: string) => void;
   theme: 'light' | 'dark';
-  moodTheme?: 'light' | 'matcha' | 'midnight';
-  onChangeMoodTheme?: (mood: 'light' | 'matcha' | 'midnight') => void;
+  activeTheme?: AppThemeDefinition;
+  onSelectTheme?: (theme: AppThemeDefinition) => void;
+  onOpenThemeStudio?: () => void;
   onToggleTheme: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onLogout: () => void;
   onOpenUpgrade: () => void;
-  onOpenFocusPod?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   mobileOpen: boolean;
@@ -58,6 +61,8 @@ const PRIMARY_NAV_ITEMS: {
   badge?: string;
 }[] = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+  { id: 'focus-rooms', label: 'Focus Room', icon: Users, badge: 'Live' },
+  { id: 'tree-studio', label: 'Trồng cây của tôi', icon: Trees },
   { id: 'study-studio', label: 'Phòng Ôn Thi AI', icon: GraduationCap, badge: 'Mới' },
   { id: 'timeline', label: 'Timeline hằng ngày', icon: CalendarClock },
   { id: 'roadmaps', label: 'Lộ trình & Dự án', icon: Map },
@@ -84,14 +89,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   selectedRoadmapId,
   onSelectRoadmap,
   theme,
-  moodTheme,
-  onChangeMoodTheme,
+  activeTheme,
+  onSelectTheme,
+  onOpenThemeStudio,
   onToggleTheme,
   onExportJson,
   onImportJson,
   onLogout,
   onOpenUpgrade,
-  onOpenFocusPod,
   canInstallPwa,
   onInstallPwa,
   mobileOpen,
@@ -229,25 +234,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             Tiện ích nhanh
           </p>
-          {onOpenFocusPod && (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenFocusPod();
-                onCloseMobile();
-              }}
-              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50/90 to-violet-50/70 dark:from-indigo-500/15 dark:to-violet-500/10 text-indigo-700 dark:text-indigo-200 hover:from-indigo-100/90 hover:to-violet-100/80 dark:hover:from-indigo-500/25 dark:hover:to-violet-500/20 transition-all"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
-                <span className="truncate">Phòng học chung</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Link / Mã
-              </span>
-            </button>
-          )}
           <div className="grid grid-cols-2 gap-1">
             {COMPACT_UTILITY_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -390,34 +376,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        {onChangeMoodTheme ? (
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
-            {(
-              [
-                { id: 'light', label: '☀️ Sáng', title: 'Giao diện Sáng tiêu chuẩn' },
-                { id: 'matcha', label: '🍵 Matcha', title: 'Giao diện Matcha dịu mắt — giảm ánh sáng xanh khi học lâu' },
-                { id: 'midnight', label: '🌌 Tối', title: 'Giao diện Tối tập trung ban đêm' },
-              ] as const
-            ).map((m) => {
-              const active = (moodTheme ?? (theme === 'dark' ? 'midnight' : 'light')) === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  title={m.title}
-                  onClick={() => onChangeMoodTheme(m.id)}
-                  className={`py-1 rounded-lg text-[10px] font-semibold transition-all ${
-                    active
-                      ? m.id === 'matcha'
-                        ? 'bg-[#2f7a50] text-white shadow-xs'
-                        : 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              );
-            })}
+        {onSelectTheme && onOpenThemeStudio ? (
+          <div className="p-1.5 rounded-xl bg-zinc-100/90 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 truncate">
+                {activeTheme ? `${activeTheme.emoji} ${activeTheme.name}` : 'Giao diện'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenThemeStudio();
+                  onCloseMobile();
+                }}
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+              >
+                <Palette className="w-3 h-3" />
+                <span>+ Thêm theme</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {BUILT_IN_THEMES.map((t) => {
+                const isSelected = activeTheme?.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    title={`${t.emoji} ${t.name}`}
+                    onClick={() => onSelectTheme(t)}
+                    className={`h-6 rounded-lg border flex items-center justify-center text-[11px] transition-all ${
+                      isSelected
+                        ? 'ring-2 ring-indigo-500 scale-105 border-indigo-400'
+                        : 'border-zinc-300/80 dark:border-zinc-700 opacity-85 hover:opacity-100'
+                    }`}
+                    style={{ backgroundColor: t.colors.bg }}
+                  >
+                    <span>{t.emoji}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : (
           <button

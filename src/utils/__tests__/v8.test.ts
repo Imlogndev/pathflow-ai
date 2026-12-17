@@ -18,6 +18,11 @@ import {
   mergeFocusPodStates,
   parseFocusPodInput,
 } from '../focusPod';
+import {
+  BUILT_IN_THEMES,
+  decodeThemeShareCode,
+  encodeThemeShareCode,
+} from '../themeEngine';
 
 describe('V8 Full-Stack Investor & Production Readiness', () => {
   it('provides curated neutral UGC Community Study Packs with valid MCQs and SM-2 flashcards', () => {
@@ -105,5 +110,18 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
     const merged = mergeFocusPodStates(hostPod, joinerPod);
     expect(merged.name).toBe('Nhóm ôn thi');
     expect(merged.members.map((m) => m.id).sort()).toEqual(['u1', 'u2']);
+  });
+
+  it('provides 6 built-in themes including Scrapbook Pastel and round-trips custom theme share codes', () => {
+    expect(BUILT_IN_THEMES.length).toBe(6);
+    const scrapbook = BUILT_IN_THEMES.find((t) => t.id === 'scrapbook');
+    expect(scrapbook?.cardStyle).toBe('washi');
+
+    const code = encodeThemeShareCode(scrapbook!);
+    expect(code.startsWith('PF-THEME-')).toBe(true);
+    const decoded = decodeThemeShareCode(code);
+    expect(decoded?.name).toBe(scrapbook?.name);
+    expect(decoded?.colors.bg).toBe(scrapbook?.colors.bg);
+    expect(decodeThemeShareCode('invalid-code')).toBeNull();
   });
 });

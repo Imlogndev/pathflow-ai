@@ -43,6 +43,8 @@ export type UserMode = 'student' | 'professional' | 'freelancer';
 
 export type NavTab =
   | 'overview'
+  | 'focus-rooms'
+  | 'tree-studio'
   | 'study-studio'
   | 'roadmaps'
   | 'timeline'

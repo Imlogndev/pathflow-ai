@@ -77,6 +77,14 @@ import {
 } from './utils/referral';
 import { extractFocusPodCodeFromWindow } from './utils/focusPod';
 import {
+  AppThemeDefinition,
+  applyAppThemeToDocument,
+  BUILT_IN_THEMES,
+  getSavedActiveThemeId,
+  persistActiveThemeId,
+  resolveThemeById,
+} from './utils/themeEngine';
+import {
   COMMUNITY_ROADMAP_TEMPLATES,
   instantiateCommunityTemplate,
 } from './data/communityTemplates';
@@ -144,6 +152,15 @@ const RoadmapView = lazy(() =>
 );
 const StudyStudioView = lazy(() =>
   import('./components/StudyStudioView').then((m) => ({ default: m.StudyStudioView }))
+);
+const FocusRoomHubView = lazy(() =>
+  import('./components/FocusRoomHubView').then((m) => ({ default: m.FocusRoomHubView }))
+);
+const TreeCustomizerStudio = lazy(() =>
+  import('./components/TreeCustomizerStudio').then((m) => ({ default: m.TreeCustomizerStudio }))
+);
+const ThemeStudioModal = lazy(() =>
+  import('./components/ThemeStudioModal').then((m) => ({ default: m.ThemeStudioModal }))
 );
 const TimelineView = lazy(() =>
   import('./components/TimelineView').then((m) => ({ default: m.TimelineView }))
@@ -223,7 +240,12 @@ export function App() {
   const skipNextCloudSaveRef = useRef(true);
   const pendingCloudSyncRef = useRef<{ account: UserAccount; data: AppData } | null>(null);
 
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [initialPodCode, setInitialPodCode] = useState<string | null>(() =>
+    extractFocusPodCodeFromWindow()
+  );
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    extractFocusPodCodeFromWindow() ? 'focus-rooms' : 'overview'
+  );
   const [selectedRoadmapId, setSelectedRoadmapId] = useState<string | null>(() => {
     if (isCloud) return null;
     const session = getActiveSessionAccount();
@@ -240,10 +262,7 @@ export function App() {
   const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
   const [srsReviewOpen, setSrsReviewOpen] = useState(false);
   const [batchCourseOpen, setBatchCourseOpen] = useState(false);
-  const [initialPodCode] = useState<string | null>(() => extractFocusPodCodeFromWindow());
-  const [focusPodOpen, setFocusPodOpen] = useState<boolean>(() =>
-    Boolean(extractFocusPodCodeFromWindow())
-  );
+  const [focusPodOpen, setFocusPodOpen] = useState<boolean>(false);
   const [incomingReferralCode, setIncomingReferralCode] = useState<string | null>(() =>
     captureReferralFromUrl()
   );
@@ -258,15 +277,10 @@ export function App() {
     minutes?: number;
   }>({ open: false });
   const [voiceReplannerOpen, setVoiceReplannerOpen] = useState(false);
-  const [moodTheme, setMoodTheme] = useState<'light' | 'matcha' | 'midnight'>(() => {
-    try {
-      const saved = localStorage.getItem('pathflow_mood_theme_v1');
-      if (saved === 'matcha' || saved === 'midnight' || saved === 'light') return saved;
-    } catch {
-      // ignore
-    }
-    return 'light';
-  });
+  const [themeStudioOpen, setThemeStudioOpen] = useState(false);
+  const [activeTheme, setActiveTheme] = useState<AppThemeDefinition>(() =>
+    resolveThemeById(getSavedActiveThemeId())
+  );
   const [legalPage, setLegalPage] = useState<LegalPageSlug | null>(() =>
     typeof window !== 'undefined' ? getLegalSlugFromPath(window.location.pathname) : null
   );
@@ -487,20 +501,15 @@ export function App() {
 
   // Sync dark mode class & emotional mood theme on <html> + Native Status Bar
   useEffect(() => {
-    const root = document.documentElement;
-    const effectiveMood =
-      moodTheme === 'midnight' || data?.theme === 'dark'
-        ? 'midnight'
-        : moodTheme;
-    root.dataset.mood = effectiveMood;
-    const isDark = effectiveMood === 'midnight';
-    if (isDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
+    if (!activeAccount) {
+      // Keep LandingPage & AuthScreen crisp editorial light mode
+      applyAppThemeToDocument(BUILT_IN_THEMES[1]);
+      void syncNativeStatusBar('light');
+      return;
     }
-    void syncNativeStatusBar(isDark ? 'dark' : 'light');
-  }, [data?.theme, moodTheme]);
+    applyAppThemeToDocument(activeTheme);
+    void syncNativeStatusBar(activeTheme.isDark ? 'dark' : 'light');
+  }, [activeAccount, activeTheme]);
 
   // Schedule upcoming Native Android/iOS local block reminders when running as Store App
   useEffect(() => {
@@ -816,22 +825,21 @@ export function App() {
   };
 
   // --- Theme & Backup ---
-  const handleChangeMoodTheme = (nextMood: 'light' | 'matcha' | 'midnight') => {
-    setMoodTheme(nextMood);
-    try {
-      localStorage.setItem('pathflow_mood_theme_v1', nextMood);
-    } catch {
-      // ignore
-    }
+  const handleSelectAppTheme = (nextTheme: AppThemeDefinition) => {
+    setActiveTheme(nextTheme);
+    persistActiveThemeId(nextTheme.id);
     setData((prev) =>
       prev
-        ? { ...prev, theme: nextMood === 'midnight' ? 'dark' : 'light' }
+        ? { ...prev, theme: nextTheme.isDark ? 'dark' : 'light' }
         : prev
     );
   };
 
   const handleToggleTheme = () => {
-    handleChangeMoodTheme(moodTheme === 'midnight' ? 'light' : 'midnight');
+    const next = activeTheme.isDark
+      ? BUILT_IN_THEMES.find((t) => t.id === 'scrapbook') ?? BUILT_IN_THEMES[0]
+      : BUILT_IN_THEMES.find((t) => t.id === 'midnight') ?? BUILT_IN_THEMES[4];
+    handleSelectAppTheme(next);
   };
 
   const handleExportJson = () => {
@@ -1866,14 +1874,14 @@ export function App() {
         selectedRoadmapId={selectedRoadmapId}
         onSelectRoadmap={setSelectedRoadmapId}
         theme={data.theme}
-        moodTheme={moodTheme}
-        onChangeMoodTheme={handleChangeMoodTheme}
+        activeTheme={activeTheme}
+        onSelectTheme={handleSelectAppTheme}
+        onOpenThemeStudio={() => setThemeStudioOpen(true)}
         onToggleTheme={handleToggleTheme}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onLogout={handleLogout}
         onOpenUpgrade={() => setUpgradeModalOpen(true)}
-        onOpenFocusPod={() => setFocusPodOpen(true)}
         canInstallPwa={Boolean(pwaPromptEvent)}
         onInstallPwa={handleInstallPwa}
         mobileOpen={mobileMenuOpen}
@@ -2100,6 +2108,35 @@ export function App() {
                 setSanctuaryTarget({ open: true, taskTitle, minutes })
               }
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
+              onOpenThemeStudio={() => setThemeStudioOpen(true)}
+            />
+          )}
+
+          {activeTab === 'focus-rooms' && (
+            <FocusRoomHubView
+              account={activeAccount}
+              todayBlocks={data.timelineBlocks.filter((b) => b.date === getTodayKey())}
+              initialRoomCode={initialPodCode}
+              onConsumedInitialRoom={() => setInitialPodCode(null)}
+              onSessionCompleted={(mins, roomName) =>
+                handleFocusSessionCompleted(mins, `Focus Room: ${roomName}`)
+              }
+              onOpenTreeStudio={() => setActiveTab('tree-studio')}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'tree-studio' && (
+            <TreeCustomizerStudio
+              userId={activeAccount.id}
+              onLaunchFocusWithTree={(treeName) => {
+                setSanctuaryTarget({
+                  open: true,
+                  taskTitle: `Tập trung cùng ${treeName}`,
+                  minutes: 50,
+                });
+              }}
+              onNotify={showToast}
             />
           )}
 
@@ -2255,7 +2292,7 @@ export function App() {
               onExportCalendarIcs={handleExportCalendarIcs}
               onOpenWeeklyWrapped={() => setWrappedModalOpen(true)}
               onOpenFreeSlotMatcher={() => setFreeSlotOpen(true)}
-              onOpenFocusPod={() => setFocusPodOpen(true)}
+              onOpenFocusPod={() => setActiveTab('focus-rooms')}
               onOpenSanctuary={(taskTitle, minutes) =>
                 setSanctuaryTarget({ open: true, taskTitle, minutes })
               }
@@ -2458,7 +2495,7 @@ export function App() {
             }}
             onTriggerAutoWeek={() => handleAutoGenerateWeek(false)}
             onOpenHangout={() => setHangoutModalOpen(true)}
-            onOpenFocusPod={() => setFocusPodOpen(true)}
+            onOpenFocusPod={() => setActiveTab('focus-rooms')}
             onOpenSrsReview={() => setSrsReviewOpen(true)}
             onOpenBatchCourse={() => setBatchCourseOpen(true)}
             onToggleTheme={handleToggleTheme}
@@ -2475,7 +2512,7 @@ export function App() {
             onSessionCompleted={(mins, title) =>
               handleFocusSessionCompleted(mins, title)
             }
-            onOpenFocusPod={() => setFocusPodOpen(true)}
+            onOpenFocusPod={() => setActiveTab('focus-rooms')}
           />
         )}
 
@@ -2500,6 +2537,16 @@ export function App() {
                 },
               });
             }}
+          />
+        )}
+
+        {themeStudioOpen && (
+          <ThemeStudioModal
+            open={themeStudioOpen}
+            onClose={() => setThemeStudioOpen(false)}
+            activeThemeId={activeTheme.id}
+            onSelectTheme={handleSelectAppTheme}
+            onNotify={showToast}
           />
         )}
 

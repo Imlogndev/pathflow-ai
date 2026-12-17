@@ -1,0 +1,778 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  Trees,
+  Snowflake,
+  Palette,
+  Sun,
+  Check,
+  Play,
+  SlidersHorizontal,
+} from 'lucide-react';
+import {
+  CustomParticleMode,
+  CustomTreeConfig,
+  CustomTreePaletteId,
+  CustomTreeSkyId,
+  CustomTreeStyleId,
+  loadCustomTreeConfig,
+  saveCustomTreeConfig,
+  TREE_PALETTE_META,
+  TREE_SKY_META,
+  TREE_STYLE_LIST,
+} from '../utils/treeCustomizer';
+import { loadFocusGarden, plantGardenTree } from '../utils/focusGarden';
+
+interface TreeCustomizerStudioProps {
+  userId: string;
+  onLaunchFocusWithTree: (treeName: string) => void;
+  onNotify: (text: string, type?: 'success' | 'error') => void;
+}
+
+const GUIDE_STEPS = [
+  {
+    title: 'Tùy chỉnh cây của bạn',
+    desc: 'Dùng các mũi tên trái / phải để chọn 5 kiểu cây nghệ thuật. Mở bảng "Tùy chỉnh" bên phải để đổi nền trời, màu cây và hiệu ứng tuyết rơi.',
+  },
+  {
+    title: 'Đổi bầu trời & ánh sáng cực chill',
+    desc: 'Chọn không gian Đêm Sao, Cực Quang, Quán Cafe Ấm hoặc Đêm Matcha rồi kéo thanh ánh sáng để cây phát sáng dịu mắt khi học đêm.',
+  },
+  {
+    title: 'Thêm tuyết rơi, đom đóm hoặc hoa anh đào',
+    desc: 'Kéo thanh mật độ hạt để tạo cảm giác sống động thư giãn mà không gây xao nhãng trong lúc tập trung sâu.',
+  },
+  {
+    title: 'Mang cây vào Phòng Focus & Đảo Cây',
+    desc: 'Lưu thiết kế của bạn — mỗi phiên tập trung thật sẽ nuôi lớn cây này và trưng bày trong bộ sưu tập Đảo Cây cá nhân.',
+  },
+] as const;
+
+export const TreeArtworkSvg: React.FC<{
+  styleId: CustomTreeStyleId;
+  paletteId: CustomTreePaletteId;
+  glowIntensity: number;
+  className?: string;
+}> = ({ styleId, paletteId, glowIntensity, className = 'w-64 h-72' }) => {
+  const pal = TREE_PALETTE_META[paletteId];
+  const glowOpacity = Math.max(0.12, Math.min(0.85, glowIntensity / 100));
+
+  if (styleId === 'neon-spiral') {
+    return (
+      <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
+        <defs>
+          <filter id={`glow-${paletteId}-sp`} x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <ellipse cx="110" cy="236" rx="56" ry="10" fill="rgba(0,0,0,0.38)" />
+        {/* Trunk */}
+        <rect x="103" y="208" width="14" height="28" rx="4" fill="#6b4f3a" />
+        {/* Luminous Spiral Ribbon */}
+        <path
+          d="M110 48 C132 62, 82 78, 134 94 C158 104, 62 118, 152 136 C178 148, 44 164, 168 182 C182 192, 46 206, 174 214"
+          stroke={pal.frost}
+          strokeWidth="5.5"
+          strokeLinecap="round"
+          filter={`url(#glow-${paletteId}-sp)`}
+          opacity={0.95}
+        />
+        <path
+          d="M110 48 C132 62, 82 78, 134 94 C158 104, 62 118, 152 136 C178 148, 44 164, 168 182 C182 192, 46 206, 174 214"
+          stroke={pal.accent}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          opacity={glowOpacity}
+        />
+        {/* Floating Ornaments */}
+        <circle cx="92" cy="96" r="4.5" fill={pal.ornamentA} />
+        <circle cx="136" cy="126" r="5" fill={pal.ornamentB} />
+        <circle cx="76" cy="158" r="5" fill={pal.ornamentB} />
+        <circle cx="148" cy="176" r="4.5" fill={pal.ornamentA} />
+        <circle cx="104" cy="196" r="5.5" fill={pal.frost} />
+        {/* Radiant Star */}
+        <g transform="translate(110 34)" filter={`url(#glow-${paletteId}-sp)`}>
+          <path
+            d="M0 -18 L4 -4 L18 0 L4 4 L0 18 L-4 4 L-18 0 L-4 -4 Z"
+            fill={pal.accent}
+          />
+          <circle cx="0" cy="0" r="4" fill="#fff" />
+        </g>
+      </svg>
+    );
+  }
+
+  if (styleId === 'sakura-moon') {
+    return (
+      <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
+        <ellipse cx="110" cy="236" rx="58" ry="10" fill="rgba(0,0,0,0.38)" />
+        {/* Moon halo */}
+        <circle cx="110" cy="108" r="68" fill={pal.accent} opacity={glowOpacity * 0.22} />
+        {/* Sculpted dark trunk & branches */}
+        <path
+          d="M112 232 C106 196, 118 168, 108 134 C102 118, 86 106, 68 96 M109 156 C126 140, 142 128, 158 118"
+          stroke="#5c3d38"
+          strokeWidth="12"
+          strokeLinecap="round"
+        />
+        {/* Layered lush blossom clouds */}
+        <circle cx="74" cy="112" r="34" fill={pal.secondary} />
+        <circle cx="148" cy="118" r="32" fill={pal.secondary} />
+        <circle cx="112" cy="84" r="42" fill={pal.primary} />
+        <circle cx="80" cy="102" r="28" fill={pal.primary} />
+        <circle cx="144" cy="108" r="26" fill={pal.primary} />
+        <circle cx="110" cy="76" r="28" fill={pal.frost} opacity="0.65" />
+        {/* Glowing petals & blossoms */}
+        <circle cx="92" cy="78" r="4" fill="#fff" opacity="0.9" />
+        <circle cx="132" cy="96" r="4.5" fill={pal.accent} />
+        <circle cx="66" cy="116" r="4" fill={pal.frost} />
+        <circle cx="152" cy="122" r="4" fill={pal.ornamentA} />
+        <circle cx="114" cy="106" r="3.5" fill="#fff" />
+      </svg>
+    );
+  }
+
+  if (styleId === 'zen-bamboo') {
+    return (
+      <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
+        <ellipse cx="110" cy="236" rx="58" ry="10" fill="rgba(0,0,0,0.38)" />
+        {/* Crescent Moon Aura */}
+        <circle cx="138" cy="76" r="32" fill={pal.accent} opacity={glowOpacity * 0.35} />
+        <circle cx="138" cy="76" r="22" fill={pal.frost} opacity="0.85" />
+        <circle cx="147" cy="70" r="19" fill="#131c2e" />
+        {/* 3 Bamboo Stalks */}
+        {[
+          { x: 82, top: 68, w: 10 },
+          { x: 108, top: 44, w: 12 },
+          { x: 132, top: 82, w: 9 },
+        ].map((b, idx) => (
+          <g key={idx}>
+            <rect
+              x={b.x}
+              y={b.top}
+              width={b.w}
+              height={232 - b.top}
+              rx="4"
+              fill={idx === 1 ? pal.primary : pal.secondary}
+            />
+            {[0, 1, 2, 3].map((seg) => (
+              <rect
+                key={seg}
+                x={b.x - 1}
+                y={b.top + 32 + seg * 38}
+                width={b.w + 2}
+                height="3"
+                rx="1.5"
+                fill={pal.frost}
+                opacity="0.65"
+              />
+            ))}
+          </g>
+        ))}
+        {/* Bamboo Leaves */}
+        <ellipse cx="72" cy="84" rx="22" ry="6" transform="rotate(-24 72 84)" fill={pal.primary} />
+        <ellipse cx="148" cy="108" rx="24" ry="6" transform="rotate(20 148 108)" fill={pal.primary} />
+        <ellipse cx="94" cy="56" rx="20" ry="5.5" transform="rotate(-18 94 56)" fill={pal.frost} opacity="0.7" />
+        <ellipse cx="132" cy="64" rx="22" ry="5.5" transform="rotate(15 132 64)" fill={pal.primary} />
+        {/* Floating Lantern */}
+        <circle cx="62" cy="144" r="9" fill={pal.accent} opacity={glowOpacity} />
+        <circle cx="62" cy="144" r="4" fill="#fff" />
+      </svg>
+    );
+  }
+
+  if (styleId === 'crystal-aurora') {
+    return (
+      <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
+        <ellipse cx="110" cy="236" rx="56" ry="10" fill="rgba(0,0,0,0.4)" />
+        <polygon points="110,36 146,104 110,118 74,104" fill={pal.frost} opacity="0.88" />
+        <polygon points="110,36 146,104 110,118" fill={pal.primary} opacity="0.7" />
+        <polygon points="110,84 162,158 110,174 58,158" fill={pal.primary} />
+        <polygon points="110,84 162,158 110,174" fill={pal.secondary} />
+        <polygon points="110,132 176,208 110,224 44,208" fill={pal.secondary} />
+        <polygon points="110,132 176,208 110,224" fill={pal.primary} opacity="0.85" />
+        <rect x="102" y="216" width="16" height="20" rx="4" fill="#5e4b40" />
+        {/* Star Crown */}
+        <polygon
+          points="110,14 115,27 128,27 118,35 122,48 110,40 98,48 102,35 92,27 105,27"
+          fill={pal.accent}
+          opacity={0.95}
+        />
+        <circle cx="110" cy="118" r="32" fill={pal.accent} opacity={glowOpacity * 0.2} />
+      </svg>
+    );
+  }
+
+  // Default: 'frosted-pine' (Iconic Cozy Felt Snow-Frosted Pine inspired by user's reference!)
+  return (
+    <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
+      <defs>
+        <filter id={`pine-glow-${paletteId}`} x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      {/* Soft Ground Shadow */}
+      <ellipse cx="110" cy="240" rx="58" ry="10" fill="rgba(0,0,0,0.4)" />
+      {/* Warm Back Glow */}
+      <circle cx="110" cy="132" r="78" fill={pal.accent} opacity={glowOpacity * 0.16} />
+      {/* Textured Wooden Trunk */}
+      <rect x="97" y="206" width="26" height="32" rx="6" fill="#7c562c" />
+      <rect x="97" y="214" width="26" height="4" fill="#63421f" opacity="0.6" />
+      <rect x="97" y="224" width="26" height="4" fill="#63421f" opacity="0.6" />
+
+      {/* Bottom Scalloped Canopy Tier */}
+      <path
+        d="M110 132 L176 200 C179 209, 166 216, 154 211 C146 218, 132 218, 124 211 C116 218, 104 218, 96 211 C88 218, 74 218, 66 211 C54 216, 41 209, 44 200 Z"
+        fill={pal.primary}
+      />
+      {/* Frosted Middle-Lower Snow Tier */}
+      <path
+        d="M110 100 L164 162 C167 170, 155 177, 144 172 C136 178, 124 178, 117 172 C110 178, 98 178, 91 172 C80 177, 68 170, 71 162 Z"
+        fill={pal.frost}
+      />
+      {/* Upper-Middle Pine Tier */}
+      <path
+        d="M110 72 L152 126 C154 134, 144 140, 134 135 C127 141, 117 141, 110 135 C103 141, 93 141, 86 135 C76 140, 66 134, 68 126 Z"
+        fill={pal.secondary}
+      />
+      {/* Top Frosted Snow Cap */}
+      <path
+        d="M110 44 L138 88 C140 94, 132 99, 124 95 C118 100, 102 100, 96 95 C88 99, 80 94, 82 88 Z"
+        fill={pal.frost}
+      />
+
+      {/* Glowing Golden Top Star */}
+      <g filter={`url(#pine-glow-${paletteId})`}>
+        <polygon
+          points="110,16 115,30 130,30 118,39 122,53 110,44 98,53 102,39 90,30 105,30"
+          fill={pal.accent}
+        />
+      </g>
+
+      {/* Cozy Ornaments */}
+      <circle cx="96" cy="78" r="4" fill={pal.ornamentA} />
+      <circle cx="122" cy="86" r="4" fill={pal.ornamentB} />
+      <circle cx="96" cy="116" r="5" fill={pal.ornamentB} />
+      <circle cx="126" cy="122" r="4.5" fill={pal.frost} />
+      <circle cx="84" cy="156" r="5" fill={pal.ornamentA} />
+      <circle cx="116" cy="152" r="4.5" fill={pal.ornamentB} />
+      <circle cx="140" cy="160" r="4.5" fill={pal.primary} />
+      <circle cx="72" cy="194" r="5" fill={pal.frost} />
+      <circle cx="102" cy="198" r="5.5" fill={pal.ornamentA} />
+      <circle cx="136" cy="190" r="5" fill={pal.ornamentB} />
+      <circle cx="154" cy="200" r="4.5" fill={pal.ornamentA} />
+    </svg>
+  );
+};
+
+export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
+  userId,
+  onLaunchFocusWithTree,
+  onNotify,
+}) => {
+  const [config, setConfig] = useState<CustomTreeConfig>(() => loadCustomTreeConfig(userId));
+  const [guideStep, setGuideStep] = useState(0);
+  const [dockExpanded, setDockExpanded] = useState(true);
+  const [savedPulse, setSavedPulse] = useState(false);
+
+  const gardenCount = useMemo(() => loadFocusGarden(userId).length, [userId, savedPulse]);
+
+  const currentIdx = TREE_STYLE_LIST.findIndex((t) => t.id === config.styleId);
+  const safeIdx = currentIdx >= 0 ? currentIdx : 0;
+  const prevStyle = TREE_STYLE_LIST[(safeIdx - 1 + TREE_STYLE_LIST.length) % TREE_STYLE_LIST.length];
+  const activeStyle = TREE_STYLE_LIST[safeIdx];
+  const nextStyle = TREE_STYLE_LIST[(safeIdx + 1) % TREE_STYLE_LIST.length];
+
+  const updateConfig = (patch: Partial<CustomTreeConfig>) => {
+    setConfig((prev) => {
+      const next = { ...prev, ...patch };
+      saveCustomTreeConfig(userId, next);
+      return next;
+    });
+  };
+
+  const handleCycleStyle = (dir: -1 | 1) => {
+    const idx = (safeIdx + dir + TREE_STYLE_LIST.length) % TREE_STYLE_LIST.length;
+    const chosen = TREE_STYLE_LIST[idx];
+    updateConfig({ styleId: chosen.id, treeName: chosen.name });
+  };
+
+  // Deterministic ambient particle coordinates
+  const particles = useMemo(() => {
+    const count = config.particleMode === 'none' ? 0 : Math.round((config.particleDensity / 100) * 34);
+    return Array.from({ length: count }, (_, i) => ({
+      id: i,
+      left: `${(i * 29 + 7) % 96}%`,
+      top: `${(i * 19 + 5) % 92}%`,
+      size: 3 + (i % 4) * 1.5,
+      delay: `${(i % 7) * 0.45}s`,
+      duration: `${3.2 + (i % 5) * 0.9}s`,
+    }));
+  }, [config.particleMode, config.particleDensity]);
+
+  const skyMeta = TREE_SKY_META[config.skyId];
+
+  const handleSaveTree = () => {
+    saveCustomTreeConfig(userId, config);
+    setSavedPulse(true);
+    onNotify(`Đã lưu mẫu cây "${activeStyle.name}" cho Phòng Focus & Đảo Cây của bạn!`);
+    setTimeout(() => setSavedPulse(false), 1800);
+  };
+
+  const handlePlantPreviewStarter = () => {
+    saveCustomTreeConfig(userId, config);
+    const mappedSpecies =
+      config.styleId === 'sakura-moon'
+        ? 'sakura'
+        : config.styleId === 'zen-bamboo'
+        ? 'lotus'
+        : config.styleId === 'crystal-aurora'
+        ? 'lantern'
+        : 'pine';
+    plantGardenTree(userId, {
+      title: `Mẫu cây tùy chỉnh: ${activeStyle.name}`,
+      minutes: 25,
+      species: mappedSpecies,
+    });
+    setSavedPulse(true);
+    onNotify(`Đã lưu & mở Phòng Focus cùng cây "${activeStyle.name}"!`);
+    onLaunchFocusWithTree(activeStyle.name);
+  };
+
+  return (
+    <div className="pf-view-enter max-w-6xl mx-auto space-y-5">
+      {/* Main GenZ Dark Atmospheric Customizer Frame */}
+      <section className="rounded-3xl border border-zinc-800 bg-[#0d1322] text-white shadow-[0_24px_80px_-28px_rgba(2,6,23,0.75)] overflow-hidden">
+        {/* Top Bar */}
+        <div className="px-5 sm:px-6 h-14 border-b border-white/10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center shrink-0">
+              <Trees className="w-4 h-4 text-amber-300" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold text-amber-100 truncate">Trồng cây của tôi</h1>
+              <p className="text-[11px] text-slate-400 truncate">
+                Bộ sưu tập hiện có {gardenCount} cây · Tùy chỉnh cây đồng hành trong mỗi phiên Focus
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDockExpanded((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 transition-colors"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
+              <span>{dockExpanded ? 'Ẩn tùy chỉnh' : 'Tùy chỉnh'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveTree}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors"
+            >
+              {savedPulse ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+              <span>{savedPulse ? 'Đã lưu' : 'Lưu cây'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Starry Night Stage + Floating Right Customizer Dock */}
+        <div className="p-4 sm:p-6">
+          <div
+            className="relative rounded-2xl border border-white/10 overflow-hidden min-h-[380px] sm:min-h-[430px] flex items-center justify-center"
+            style={{ background: skyMeta.gradient }}
+          >
+            {/* Twinkling Starfield */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              {Array.from({ length: 24 }, (_, idx) => (
+                <span
+                  key={idx}
+                  className="absolute rounded-full bg-amber-100 animate-pulse"
+                  style={{
+                    left: `${(idx * 37 + 11) % 94}%`,
+                    top: `${(idx * 23 + 8) % 80}%`,
+                    width: idx % 4 === 0 ? '3px' : '2px',
+                    height: idx % 4 === 0 ? '3px' : '2px',
+                    opacity: 0.25 + (idx % 4) * 0.18,
+                    animationDelay: `${(idx % 6) * 0.4}s`,
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* Ambient Snow / Fireflies / Sakura Petals */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              {particles.map((pt) => (
+                <span
+                  key={pt.id}
+                  className="absolute rounded-full animate-bounce"
+                  style={{
+                    left: pt.left,
+                    top: pt.top,
+                    width: `${pt.size}px`,
+                    height: `${pt.size}px`,
+                    backgroundColor:
+                      config.particleMode === 'fireflies'
+                        ? '#fde047'
+                        : config.particleMode === 'petals'
+                        ? '#f9a8d4'
+                        : '#ffffff',
+                    boxShadow:
+                      config.particleMode === 'fireflies'
+                        ? '0 0 10px rgba(253,224,71,0.9)'
+                        : 'none',
+                    opacity: config.particleMode === 'snow' ? 0.65 : 0.85,
+                    animationDelay: pt.delay,
+                    animationDuration: pt.duration,
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* Top Floating Pill Tag */}
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20">
+              <button
+                type="button"
+                onClick={handlePlantPreviewStarter}
+                className="px-4 py-1.5 rounded-full text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white shadow-lg shadow-rose-500/30 inline-flex items-center gap-1.5 transition-all"
+              >
+                <Play className="w-3 h-3 fill-current" />
+                <span>Học Focus với cây này →</span>
+              </button>
+            </div>
+
+            {/* 3-Tree Carousel Showcase */}
+            <div className="relative z-10 w-full max-w-3xl px-4 sm:px-10 pt-10 pb-6 flex items-center justify-center gap-2 sm:gap-6">
+              {/* Left Ghost Preview */}
+              <button
+                type="button"
+                onClick={() => handleCycleStyle(-1)}
+                className="hidden sm:flex flex-col items-center opacity-35 hover:opacity-65 scale-75 transition-all shrink-0"
+                title={prevStyle.name}
+              >
+                <TreeArtworkSvg
+                  styleId={prevStyle.id}
+                  paletteId={config.paletteId}
+                  glowIntensity={40}
+                  className="w-36 h-44"
+                />
+              </button>
+
+              {/* Left Arrow */}
+              <button
+                type="button"
+                onClick={() => handleCycleStyle(-1)}
+                aria-label="Kiểu cây trước"
+                className="w-9 h-9 rounded-full bg-white/95 hover:bg-white text-rose-500 shadow-lg flex items-center justify-center shrink-0 transition-transform hover:scale-105"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+
+              {/* Center Active Hero Tree */}
+              <div className="flex flex-col items-center">
+                <div className="transition-transform duration-500 hover:scale-[1.03]">
+                  <TreeArtworkSvg
+                    styleId={activeStyle.id}
+                    paletteId={config.paletteId}
+                    glowIntensity={config.glowIntensity}
+                    className="w-52 h-60 sm:w-64 sm:h-72 drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
+                  />
+                </div>
+                <span className="mt-1 px-3 py-1 rounded-full text-[11px] font-semibold bg-black/35 border border-white/15 text-amber-100 backdrop-blur-sm">
+                  {activeStyle.name} · {safeIdx + 1}/{TREE_STYLE_LIST.length}
+                </span>
+              </div>
+
+              {/* Right Arrow */}
+              <button
+                type="button"
+                onClick={() => handleCycleStyle(1)}
+                aria-label="Kiểu cây tiếp theo"
+                className="w-9 h-9 rounded-full bg-white/95 hover:bg-white text-rose-500 shadow-lg flex items-center justify-center shrink-0 transition-transform hover:scale-105"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+
+              {/* Right Ghost Preview */}
+              <button
+                type="button"
+                onClick={() => handleCycleStyle(1)}
+                className="hidden sm:flex flex-col items-center opacity-35 hover:opacity-65 scale-75 transition-all shrink-0"
+                title={nextStyle.name}
+              >
+                <TreeArtworkSvg
+                  styleId={nextStyle.id}
+                  paletteId={config.paletteId}
+                  glowIntensity={40}
+                  className="w-36 h-44"
+                />
+              </button>
+            </div>
+
+            {/* Right Floating Glass Customizer Dock (Desktop overlay / Mobile below) */}
+            {dockExpanded && (
+              <aside className="hidden lg:flex flex-col gap-3.5 absolute right-4 top-1/2 -translate-y-1/2 z-20 w-52 p-3.5 rounded-2xl bg-slate-950/75 border border-white/15 backdrop-blur-md shadow-2xl">
+                {/* Sky Mood */}
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Sun className="w-3 h-3 text-amber-300" />
+                    Bầu trời
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(Object.keys(TREE_SKY_META) as CustomTreeSkyId[]).map((skyId) => {
+                      const active = config.skyId === skyId;
+                      return (
+                        <button
+                          key={skyId}
+                          type="button"
+                          onClick={() => updateConfig({ skyId })}
+                          className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold border flex items-center gap-1.5 transition-all ${
+                            active
+                              ? 'border-amber-300 bg-white/15 text-white'
+                              : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
+                            style={{ backgroundColor: TREE_SKY_META[skyId].swatch }}
+                          />
+                          <span className="truncate">{TREE_SKY_META[skyId].label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Tree Color Palette */}
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Palette className="w-3 h-3 text-emerald-300" />
+                    Màu sắc cây
+                  </p>
+                  <div className="flex items-center justify-between gap-1.5">
+                    {(Object.keys(TREE_PALETTE_META) as CustomTreePaletteId[]).map((pid) => {
+                      const active = config.paletteId === pid;
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          onClick={() => updateConfig({ paletteId: pid })}
+                          title={TREE_PALETTE_META[pid].label}
+                          className={`w-7 h-7 rounded-full border-2 transition-transform ${
+                            active ? 'border-amber-300 scale-110' : 'border-white/25 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: TREE_PALETTE_META[pid].primary }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Particle Effects */}
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Snowflake className="w-3 h-3 text-sky-300" />
+                    Hiệu ứng không khí
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(
+                      [
+                        { id: 'snow', label: '❄️ Tuyết' },
+                        { id: 'fireflies', label: '✨ Đom đóm' },
+                        { id: 'petals', label: '🌸 Hoa rơi' },
+                        { id: 'none', label: 'Tắt hạt' },
+                      ] as { id: CustomParticleMode; label: string }[]
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => updateConfig({ particleMode: m.id })}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition-colors ${
+                          config.particleMode === m.id
+                            ? 'border-amber-300 bg-amber-300/20 text-amber-100'
+                            : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Density & Glow Sliders */}
+                <div className="space-y-2 pt-1 border-t border-white/10">
+                  <div>
+                    <div className="flex justify-between text-[10px] text-slate-300 mb-1">
+                      <span>Mật độ hạt</span>
+                      <span className="tabular-nums">{config.particleDensity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={config.particleDensity}
+                      onChange={(e) => updateConfig({ particleDensity: Number(e.target.value) })}
+                      className="w-full accent-amber-300 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] text-slate-300 mb-1">
+                      <span>Ánh sáng sao</span>
+                      <span className="tabular-nums">{config.glowIntensity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={15}
+                      max={100}
+                      value={config.glowIntensity}
+                      onChange={(e) => updateConfig({ glowIntensity: Number(e.target.value) })}
+                      className="w-full accent-amber-300 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </aside>
+            )}
+          </div>
+
+          {/* Mobile/Tablet Customizer Controls (shown cleanly below stage on <lg screens) */}
+          {dockExpanded && (
+            <div className="lg:hidden mt-4 p-4 rounded-2xl bg-slate-900/80 border border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-slate-300">Bầu trời</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(Object.keys(TREE_SKY_META) as CustomTreeSkyId[]).map((skyId) => (
+                    <button
+                      key={skyId}
+                      type="button"
+                      onClick={() => updateConfig({ skyId })}
+                      className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border ${
+                        config.skyId === skyId
+                          ? 'border-amber-300 bg-white/15 text-white'
+                          : 'border-white/10 bg-white/5 text-slate-300'
+                      }`}
+                    >
+                      {TREE_SKY_META[skyId].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-slate-300">Màu sắc cây</p>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(TREE_PALETTE_META) as CustomTreePaletteId[]).map((pid) => (
+                    <button
+                      key={pid}
+                      type="button"
+                      onClick={() => updateConfig({ paletteId: pid })}
+                      className={`w-7 h-7 rounded-full border-2 ${
+                        config.paletteId === pid ? 'border-amber-300 scale-110' : 'border-white/25'
+                      }`}
+                      style={{ backgroundColor: TREE_PALETTE_META[pid].primary }}
+                      title={TREE_PALETTE_META[pid].label}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-slate-300">Hiệu ứng không khí</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'snow', label: '❄️ Tuyết' },
+                      { id: 'fireflies', label: '✨ Đom đóm' },
+                      { id: 'petals', label: '🌸 Hoa rơi' },
+                      { id: 'none', label: 'Tắt hạt' },
+                    ] as { id: CustomParticleMode; label: string }[]
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => updateConfig({ particleMode: m.id })}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold border ${
+                        config.particleMode === m.id
+                          ? 'border-amber-300 bg-amber-300/20 text-amber-100'
+                          : 'border-white/10 bg-white/5 text-slate-300'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Editorial Guide & Action Bar (matching warm cream gold aesthetic!) */}
+        <div className="px-5 sm:px-7 pb-6 pt-1 space-y-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              {GUIDE_STEPS[guideStep].title}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+              {GUIDE_STEPS[guideStep].desc}
+            </p>
+          </div>
+
+          <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-400">
+                Bước {guideStep + 1} / {GUIDE_STEPS.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {GUIDE_STEPS.map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setGuideStep(i)}
+                    aria-label={`Bước ${i + 1}`}
+                    className={`h-1.5 rounded-full transition-all ${
+                      i === guideStep ? 'w-7 bg-[#ecd299]' : 'w-3 bg-white/20 hover:bg-white/35'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSaveTree}
+                className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold transition-colors"
+              >
+                Lưu thiết kế
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (guideStep < GUIDE_STEPS.length - 1) {
+                    setGuideStep((s) => s + 1);
+                  } else {
+                    handlePlantPreviewStarter();
+                  }
+                }}
+                className="px-6 py-2.5 rounded-xl bg-[#ecd299] hover:bg-[#f3dfa9] text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors shadow-sm"
+              >
+                <span>{guideStep < GUIDE_STEPS.length - 1 ? 'Tiếp' : 'Vào Phòng Focus ngay'}</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
