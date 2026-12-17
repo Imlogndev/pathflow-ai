@@ -52,6 +52,8 @@ import { LiveNowBanner } from './LiveNowBanner';
 import { PillarRingsCard } from './PillarRingsCard';
 import { EnergyWaveChart } from './EnergyWaveChart';
 import { LivingGardenScene } from './LivingGardenScene';
+import { ThemeMascotCompanion } from './ThemeMascot';
+import { ThemeMascotId } from '../utils/themeEngine';
 
 interface OverviewViewProps {
   account: UserAccount;
@@ -72,6 +74,7 @@ interface OverviewViewProps {
   onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
   onOpenVoiceReplanner?: () => void;
   onOpenThemeStudio?: () => void;
+  activeMascot?: ThemeMascotId;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -89,6 +92,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenSanctuary,
   onOpenVoiceReplanner,
   onOpenThemeStudio,
+  activeMascot = 'none',
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
@@ -253,7 +257,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* GenZ Scrapbook Greeting + 7-Day Attendance Streak Header Card */}
       <header className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 shadow-xs space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
               Chào {account.displayName}.
             </h1>
@@ -263,6 +267,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {activeMascot !== 'none' && <ThemeMascotCompanion mascot={activeMascot} />}
             {onOpenThemeStudio && (
               <button
                 type="button"
@@ -411,7 +416,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="text-[11px] font-bold text-sky-700 dark:text-sky-300 inline-flex items-center gap-1">
                 Vào sảnh <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </span>
-              <span className="w-9 h-9 rounded-2xl bg-white/85 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 flex items-center justify-center shadow-2xs">
+              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 flex items-center justify-center shadow-2xs">
                 <Users className="w-4.5 h-4.5" />
               </span>
             </div>
@@ -438,7 +443,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 inline-flex items-center gap-1">
                 Ôn ngay <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </span>
-              <span className="w-9 h-9 rounded-2xl bg-white/85 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300 flex items-center justify-center shadow-2xs">
+              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300 flex items-center justify-center shadow-2xs">
                 <FileUp className="w-4.5 h-4.5" />
               </span>
             </div>
@@ -465,7 +470,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300 inline-flex items-center gap-1">
                 Tùy chỉnh <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </span>
-              <span className="w-9 h-9 rounded-2xl bg-white/85 dark:bg-orange-500/20 text-orange-600 dark:text-orange-300 flex items-center justify-center shadow-2xs">
+              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-orange-500/20 text-orange-600 dark:text-orange-300 flex items-center justify-center shadow-2xs">
                 <Trees className="w-4.5 h-4.5" />
               </span>
             </div>
@@ -492,7 +497,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
                 Mở lịch <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </span>
-              <span className="w-9 h-9 rounded-2xl bg-white/85 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shadow-2xs">
+              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shadow-2xs">
                 <CalendarClock className="w-4.5 h-4.5" />
               </span>
             </div>

@@ -19,8 +19,13 @@ import {
   loadCustomThemes,
   saveCustomTheme,
   ThemeCardStyleId,
+  ThemeCategory,
+  ThemeFontStyleId,
+  ThemeIconShapeId,
+  ThemeMascotId,
   ThemePatternId,
 } from '../utils/themeEngine';
+import { MascotAvatarSvg } from './ThemeMascot';
 import { Modal } from './Modal';
 
 interface ThemeStudioModalProps {
@@ -31,7 +36,16 @@ interface ThemeStudioModalProps {
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
-const EMOJI_CHOICES = ['🎨', '🧋', '🍓', '🌊', '🌙', '🦋', '🍋', '🧸', '✨', '🌿'];
+const EMOJI_CHOICES = ['🎨', '🧋', '🍑', '🦋', '🌸', '🎧', '📜', '🌊', '🌙', '🌿'];
+
+const CATEGORY_TABS: { id: 'all' | ThemeCategory; label: string }[] = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'pastel', label: 'Pastel & Dễ thương' },
+  { id: 'anime-lofi', label: 'Anime & Lo-Fi' },
+  { id: 'vintage-minimal', label: 'Vintage & Tối giản' },
+  { id: 'dark-cyber', label: 'Đêm & Cyber' },
+  { id: 'custom', label: 'Của tôi' },
+];
 
 const QUICK_CUSTOM_RECIPES: {
   label: string;
@@ -39,6 +53,9 @@ const QUICK_CUSTOM_RECIPES: {
   isDark: boolean;
   pattern: ThemePatternId;
   cardStyle: ThemeCardStyleId;
+  iconShape: ThemeIconShapeId;
+  fontStyle: ThemeFontStyleId;
+  mascot: ThemeMascotId;
   bg: string;
   sidebar: string;
   card: string;
@@ -52,6 +69,9 @@ const QUICK_CUSTOM_RECIPES: {
     isDark: false,
     pattern: 'dots',
     cardStyle: 'washi',
+    iconShape: 'bubbly',
+    fontStyle: 'rounded',
+    mascot: 'peach-bear',
     bg: '#F8F1E7',
     sidebar: '#F2E7D8',
     card: '#FFFDF9',
@@ -60,30 +80,36 @@ const QUICK_CUSTOM_RECIPES: {
     accentSoft: '#F6E8D7',
   },
   {
-    label: 'Bầu Trời Mây',
-    emoji: '☁️',
+    label: 'Anime Hoàng Hôn',
+    emoji: '🌆',
     isDark: false,
-    pattern: 'dots',
+    pattern: 'aurora',
     cardStyle: 'washi',
-    bg: '#EFF6FF',
-    sidebar: '#E5F0FE',
-    card: '#FFFFFF',
-    border: '#CBE0FA',
-    accent: '#2563EB',
-    accentSoft: '#DBEAFE',
+    iconShape: 'bubbly',
+    fontStyle: 'rounded',
+    mascot: 'mochi-cat',
+    bg: '#FFF1F2',
+    sidebar: '#FFE4E6',
+    card: '#FFFDFE',
+    border: '#FECDD3',
+    accent: '#E11D48',
+    accentSoft: '#FFE4E6',
   },
   {
-    label: 'Tím Lavender',
-    emoji: '🦋',
+    label: 'Vintage Báo Cũ',
+    emoji: '📰',
     isDark: false,
     pattern: 'grid',
-    cardStyle: 'washi',
-    bg: '#F5F3FF',
-    sidebar: '#EDE9FE',
-    card: '#FEFDFF',
-    border: '#DDD6FE',
-    accent: '#7C3AED',
-    accentSoft: '#EDE9FE',
+    cardStyle: 'clean',
+    iconShape: 'sharp',
+    fontStyle: 'serif',
+    mascot: 'none',
+    bg: '#F4EDE0',
+    sidebar: '#E9DFCC',
+    card: '#FCF8F0',
+    border: '#D5C7AE',
+    accent: '#7C4D25',
+    accentSoft: '#EFE3CD',
   },
   {
     label: 'Đêm Xanh Biển',
@@ -91,6 +117,9 @@ const QUICK_CUSTOM_RECIPES: {
     isDark: true,
     pattern: 'aurora',
     cardStyle: 'glass',
+    iconShape: 'rounded',
+    fontStyle: 'sans',
+    mascot: 'lofi-owl',
     bg: '#08131E',
     sidebar: '#0D1C2C',
     card: '#112438',
@@ -108,6 +137,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   onNotify,
 }) => {
   const [tab, setTab] = useState<'gallery' | 'builder'>('gallery');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ThemeCategory>('all');
   const [customThemes, setCustomThemes] = useState<AppThemeDefinition[]>(() => loadCustomThemes());
   const [importCode, setImportCode] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -118,6 +148,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const [isDark, setIsDark] = useState(false);
   const [pattern, setPattern] = useState<ThemePatternId>('dots');
   const [cardStyle, setCardStyle] = useState<ThemeCardStyleId>('washi');
+  const [iconShape, setIconShape] = useState<ThemeIconShapeId>('bubbly');
+  const [fontStyle, setFontStyle] = useState<ThemeFontStyleId>('rounded');
+  const [mascot, setMascot] = useState<ThemeMascotId>('peach-bear');
   const [bgColor, setBgColor] = useState('#F8F1E7');
   const [sidebarColor, setSidebarColor] = useState('#F2E7D8');
   const [cardColor, setCardColor] = useState('#FFFDF9');
@@ -131,6 +164,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
     setIsDark(r.isDark);
     setPattern(r.pattern);
     setCardStyle(r.cardStyle);
+    setIconShape(r.iconShape);
+    setFontStyle(r.fontStyle);
+    setMascot(r.mascot);
     setBgColor(r.bg);
     setSidebarColor(r.sidebar);
     setCardColor(r.card);
@@ -145,12 +181,16 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
       id: `custom_${Date.now()}`,
       name: cleanName,
       emoji,
+      category: 'custom',
       description: 'Theme tự thiết kế cá nhân',
       isDark,
       isCustom: true,
       moodKey: 'custom',
       pattern,
       cardStyle,
+      iconShape,
+      fontStyle,
+      mascot,
       colors: {
         bg: bgColor,
         sidebar: sidebarColor,
@@ -167,6 +207,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
     onSelectTheme(created);
     onNotify(`Đã tạo & áp dụng theme "${created.name}"!`);
     setTab('gallery');
+    setCategoryFilter('all');
   };
 
   const handleDeleteCustom = (id: string) => {
@@ -184,7 +225,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
     try {
       await navigator.clipboard.writeText(code);
       setCopiedId(theme.id);
-      onNotify(`Đã sao chép mã chia sẻ theme "${theme.name}"! Gửi cho bạn bè dán vào là dùng ngay.`);
+      onNotify(`Đã sao chép mã chia sẻ theme "${theme.name}"!`);
       setTimeout(() => setCopiedId((prev) => (prev === theme.id ? null : prev)), 2200);
     } catch {
       onNotify('Không sao chép tự động được.', 'error');
@@ -205,17 +246,21 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   };
 
   const allThemes = [...BUILT_IN_THEMES, ...customThemes];
+  const filteredThemes =
+    categoryFilter === 'all'
+      ? allThemes
+      : allThemes.filter((t) => t.category === categoryFilter);
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Kho Theme & Tự Tạo Giao Diện (GenZ Studio)"
-      subtitle="Đổi giao diện Sổ Tay Pastel, Matcha, Sakura, Cyber Neon hoặc tự phối màu tạo theme riêng không giới hạn"
-      maxWidthClass="max-w-3xl"
+      title="Kho Giao Diện & Tự Tạo Theme (10+ Phong Cách UX/UI)"
+      subtitle="Chuyển đổi mượt giữa Pastel, Anime, Lo-Fi, Vintage, Cyber Neon kèm linh vật động viên — hoặc tự thiết kế theme riêng"
+      maxWidthClass="max-w-4xl"
     >
-      <div className="space-y-5">
-        {/* Mode Switcher */}
+      <div className="space-y-4">
+        {/* Top Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
             <button
@@ -246,15 +291,33 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         </div>
 
         {tab === 'gallery' ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap gap-1.5">
+              {CATEGORY_TABS.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                    categoryFilter === cat.id
+                      ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white'
+                      : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
             {/* Theme Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {allThemes.map((t) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[54vh] overflow-y-auto pr-1">
+              {filteredThemes.map((t) => {
                 const isSelected = activeThemeId === t.id;
                 return (
                   <div
                     key={t.id}
-                    className={`rounded-2xl border p-3 transition-all flex flex-col justify-between gap-3 ${
+                    className={`rounded-2xl border p-3 transition-all flex flex-col justify-between gap-2.5 ${
                       isSelected
                         ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/40 dark:bg-indigo-500/10'
                         : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 hover:border-zinc-300 dark:hover:border-zinc-700'
@@ -265,7 +328,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => onSelectTheme(t)}
                       className="text-left space-y-2.5 w-full"
                     >
-                      {/* Visual Mini UI Mockup Swatch */}
+                      {/* Visual Mini UI Swatch */}
                       <div
                         className="h-20 rounded-xl border overflow-hidden flex p-1.5 gap-1.5 relative"
                         style={{
@@ -282,7 +345,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         />
                         <div className="flex-1 grid grid-cols-2 gap-1.5">
                           <div
-                            className="rounded-lg border p-1.5 flex flex-col justify-between"
+                            className="rounded-lg border p-1.5 flex flex-col justify-between relative"
                             style={{
                               backgroundColor: t.colors.card,
                               borderColor: t.colors.border,
@@ -309,11 +372,18 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                               style={{ backgroundColor: t.colors.text }}
                             />
                             <span
-                              className="w-5 h-5 rounded-full ml-auto"
+                              className={`w-5 h-5 ml-auto ${
+                                t.iconShape === 'bubbly' ? 'rounded-full' : 'rounded-md'
+                              }`}
                               style={{ backgroundColor: t.colors.accent }}
                             />
                           </div>
                         </div>
+                        {t.mascot !== 'none' && (
+                          <div className="absolute bottom-1 right-1 bg-white/80 dark:bg-zinc-900/80 rounded-full p-0.5 shadow-xs">
+                            <MascotAvatarSvg mascot={t.mascot} className="w-5 h-5" />
+                          </div>
+                        )}
                         {isSelected && (
                           <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-sm">
                             <Check className="w-3 h-3" />
@@ -326,13 +396,17 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                           <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
                             {t.emoji} {t.name}
                           </p>
-                          {t.isCustom && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 shrink-0">
-                              Tự tạo
-                            </span>
-                          )}
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">
+                            {t.fontStyle === 'serif'
+                              ? 'Serif'
+                              : t.mascot !== 'none'
+                              ? 'Có Linh vật'
+                              : t.isDark
+                              ? 'Dark'
+                              : 'Tối giản'}
+                          </span>
                         </div>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5 leading-snug">
                           {t.description}
                         </p>
                       </div>
@@ -369,10 +443,10 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       ) : (
                         <span className="text-[10px] text-zinc-400">
                           {t.cardStyle === 'washi'
-                            ? 'Washi Pastel'
-                            : t.isDark
-                            ? 'Dark'
-                            : 'Light'}
+                            ? 'Washi'
+                            : t.cardStyle === 'glass'
+                            ? 'Kính mờ'
+                            : 'Gọn nhẹ'}
                         </span>
                       )}
                     </div>
@@ -384,16 +458,16 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               <button
                 type="button"
                 onClick={() => setTab('builder')}
-                className="rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 dark:hover:border-indigo-500 p-4 flex flex-col items-center justify-center gap-2 text-center min-h-[175px] transition-colors group"
+                className="rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 dark:hover:border-indigo-500 p-4 flex flex-col items-center justify-center gap-2 text-center min-h-[170px] transition-colors group"
               >
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center group-hover:scale-105 transition-transform">
                   <Plus className="w-5 h-5" />
                 </div>
                 <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
                   Thêm Theme mới của bạn
                 </p>
                 <p className="text-[11px] text-zinc-500">
-                  Tự chọn màu nền, màu nhấn &amp; họa tiết sổ tay
+                  Chọn màu, font chữ, linh vật &amp; họa tiết riêng
                 </p>
               </button>
             </div>
@@ -425,10 +499,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         ) : (
           /* CUSTOM THEME BUILDER */
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-            <div className="md:col-span-7 space-y-4">
-              {/* Quick Recipe Starters */}
+            <div className="md:col-span-7 space-y-3.5">
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-zinc-500">Gợi ý phối màu nhanh:</p>
+                <p className="text-[11px] font-semibold text-zinc-500">Công thức phối nhanh:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_CUSTOM_RECIPES.map((r) => (
                     <button
@@ -449,23 +522,22 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </div>
               </div>
 
-              {/* Name & Emoji */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                    Tên Theme của bạn
+                    Tên Theme
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="VD: Trà Sữa Trân Châu..."
+                    placeholder="VD: Trà Sữa Kem..."
                     className="w-full px-3 py-2 rounded-xl text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                    Chế độ nền
+                    Nền Sáng / Tối
                   </label>
                   <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
                     <button
@@ -490,14 +562,13 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </div>
               </div>
 
-              {/* Emoji Picker */}
               <div className="flex flex-wrap gap-1.5">
                 {EMOJI_CHOICES.map((em) => (
                   <button
                     key={em}
                     type="button"
                     onClick={() => setEmoji(em)}
-                    className={`w-8 h-8 rounded-lg border text-sm flex items-center justify-center ${
+                    className={`w-7 h-7 rounded-lg border text-sm flex items-center justify-center ${
                       emoji === em
                         ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20'
                         : 'border-zinc-200 dark:border-zinc-800'
@@ -508,19 +579,18 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 ))}
               </div>
 
-              {/* Color Pickers */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {[
                   { label: 'Nền trang', val: bgColor, set: setBgColor },
                   { label: 'Thanh menu', val: sidebarColor, set: setSidebarColor },
-                  { label: 'Màu thẻ Card', val: cardColor, set: setCardColor },
+                  { label: 'Màu thẻ', val: cardColor, set: setCardColor },
                   { label: 'Màu viền', val: borderColor, set: setBorderColor },
-                  { label: 'Màu nhấn chính', val: accentColor, set: setAccentColor },
-                  { label: 'Màu nhấn nhẹ', val: accentSoftColor, set: setAccentSoftColor },
+                  { label: 'Màu nhấn', val: accentColor, set: setAccentColor },
+                  { label: 'Nhấn nhẹ', val: accentSoftColor, set: setAccentSoftColor },
                 ].map((c) => (
                   <label
                     key={c.label}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 cursor-pointer"
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 cursor-pointer"
                   >
                     <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">
                       {c.label}
@@ -529,23 +599,23 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       type="color"
                       value={c.val}
                       onChange={(e) => c.set(e.target.value)}
-                      className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer shrink-0"
+                      className="w-5 h-5 rounded border-0 bg-transparent cursor-pointer shrink-0"
                     />
                   </label>
                 ))}
               </div>
 
-              {/* Pattern & Card Style */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* UX/UI Modifiers: Pattern, Card, Icon, Font, Mascot */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
                     Họa tiết nền
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-4 gap-1">
                     {(
                       [
-                        { id: 'dots', label: 'Chấm sổ tay' },
-                        { id: 'grid', label: 'Lưới vở' },
+                        { id: 'dots', label: 'Chấm' },
+                        { id: 'grid', label: 'Lưới' },
                         { id: 'aurora', label: 'Cực quang' },
                         { id: 'none', label: 'Trơn' },
                       ] as const
@@ -554,7 +624,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => setPattern(p.id)}
-                        className={`py-1.5 rounded-lg text-[11px] font-semibold border ${
+                        className={`py-1 rounded-lg text-[10px] font-semibold border ${
                           pattern === p.id
                             ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
                             : 'border-zinc-200 dark:border-zinc-800 text-zinc-500'
@@ -565,37 +635,76 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     ))}
                   </div>
                 </div>
+
                 <div>
                   <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                    Phong cách thẻ
+                    Kiểu chữ &amp; Icon
                   </label>
                   <div className="grid grid-cols-3 gap-1">
                     {(
                       [
-                        { id: 'washi', label: 'Washi' },
-                        { id: 'clean', label: 'Tối giản' },
-                        { id: 'glass', label: 'Kính mờ' },
+                        { id: 'rounded', icon: 'bubbly', label: 'Mềm mại' },
+                        { id: 'sans', icon: 'rounded', label: 'Hiện đại' },
+                        { id: 'serif', icon: 'sharp', label: 'Vintage Serif' },
                       ] as const
-                    ).map((cs) => (
+                    ).map((opt) => (
                       <button
-                        key={cs.id}
+                        key={opt.id}
                         type="button"
-                        onClick={() => setCardStyle(cs.id)}
-                        className={`py-1.5 rounded-lg text-[11px] font-semibold border ${
-                          cardStyle === cs.id
+                        onClick={() => {
+                          setFontStyle(opt.id);
+                          setIconShape(opt.icon);
+                        }}
+                        className={`py-1 rounded-lg text-[10px] font-semibold border ${
+                          fontStyle === opt.id
                             ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
                             : 'border-zinc-200 dark:border-zinc-800 text-zinc-500'
                         }`}
                       >
-                        {cs.label}
+                        {opt.label}
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                  Linh vật động viên (Mascot ở góc thẻ chào)
+                </label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {(
+                    [
+                      { id: 'none', label: 'Tắt' },
+                      { id: 'mochi-cat', label: 'Mèo Mochi' },
+                      { id: 'matcha-fox', label: 'Cáo Matcha' },
+                      { id: 'peach-bear', label: 'Gấu Đào' },
+                      { id: 'lofi-owl', label: 'Cú Lo-Fi' },
+                    ] as { id: ThemeMascotId; label: string }[]
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setMascot(m.id)}
+                      className={`py-1.5 px-1 rounded-xl border text-[10px] font-semibold flex flex-col items-center gap-1 ${
+                        mascot === m.id
+                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
+                          : 'border-zinc-200 dark:border-zinc-800 text-zinc-500'
+                      }`}
+                    >
+                      {m.id === 'none' ? (
+                        <span className="h-6 flex items-center text-xs">🚫</span>
+                      ) : (
+                        <MascotAvatarSvg mascot={m.id} className="w-6 h-6" />
+                      )}
+                      <span className="truncate w-full text-center">{m.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            {/* Live Preview Card */}
+            {/* Live Interactive Preview */}
             <div className="md:col-span-5 flex flex-col justify-between gap-4">
               <div
                 className="rounded-2xl border p-4 space-y-3 flex-1 flex flex-col justify-between"
@@ -603,6 +712,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   backgroundColor: bgColor,
                   borderColor,
                   color: isDark ? '#F4F4F5' : '#241E18',
+                  fontFamily:
+                    fontStyle === 'serif' ? 'Georgia, Cambria, "Times New Roman", serif' : undefined,
                   backgroundImage:
                     pattern === 'dots'
                       ? `radial-gradient(${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(120,107,93,0.18)'} 1px, transparent 1px)`
@@ -612,16 +723,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   backgroundSize: pattern === 'dots' ? '16px 16px' : '22px 22px',
                 }}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold truncate">
                     {emoji} {name || 'Theme của bạn'}
                   </span>
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                    style={{ backgroundColor: accentSoftColor, color: accentColor }}
-                  >
-                    Live Preview
-                  </span>
+                  {mascot !== 'none' && <MascotAvatarSvg mascot={mascot} className="w-8 h-8 shrink-0" />}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">

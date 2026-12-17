@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Sparkles, Trees } from 'lucide-react';
-import { FocusGardenTree, loadFocusGarden } from '../utils/focusGarden';
+import {
+  FocusGardenTree,
+  IslandPetId,
+  loadFocusGarden,
+  loadGardenUnlocks,
+  TREE_SPECIES_META,
+} from '../utils/focusGarden';
 
 interface LivingGardenSceneProps {
   userId: string;
@@ -19,6 +25,52 @@ const ISLAND_SLOTS: { x: number; y: number; scale: number }[] = [
   { x: 196, y: 146, scale: 0.82 },
 ];
 
+const PET_SLOTS: Record<IslandPetId, { x: number; y: number }> = {
+  'lofi-cat': { x: 150, y: 145 },
+  'matcha-fox': { x: 228, y: 145 },
+  'night-owl': { x: 96, y: 114 },
+};
+
+const IslandPetSvg: React.FC<{ petId: IslandPetId }> = ({ petId }) => {
+  const pos = PET_SLOTS[petId];
+  return (
+    <g transform={`translate(${pos.x}, ${pos.y})`}>
+      <ellipse cx="0" cy="4" rx="9" ry="3" fill="rgba(15,23,42,0.22)" />
+      {petId === 'lofi-cat' && (
+        <g style={{ animation: 'garden-float 3.8s ease-in-out infinite' }}>
+          <ellipse cx="0" cy="-3" rx="8" ry="6" fill="#fb923c" />
+          <polygon points="-6,-7 -5,-13 -1,-8" fill="#f97316" />
+          <polygon points="6,-7 5,-13 1,-8" fill="#f97316" />
+          <circle cx="-2.5" cy="-4" r="1.1" fill="#1e1b18" />
+          <circle cx="2.5" cy="-4" r="1.1" fill="#1e1b18" />
+          <path d="M 7 -2 Q 12 -6 10 -10" stroke="#f97316" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+      {petId === 'matcha-fox' && (
+        <g style={{ animation: 'garden-float 4.2s ease-in-out 400ms infinite' }}>
+          <ellipse cx="0" cy="-3" rx="8.5" ry="5.5" fill="#ea8a48" />
+          <polygon points="-6,-6 -7,-13 -1,-8" fill="#ea580c" />
+          <polygon points="6,-6 7,-13 1,-8" fill="#ea580c" />
+          <ellipse cx="0" cy="-1" rx="4.5" ry="2.8" fill="#fff7ed" />
+          <circle cx="-2.5" cy="-4" r="1.1" fill="#1e1b18" />
+          <circle cx="2.5" cy="-4" r="1.1" fill="#1e1b18" />
+          <ellipse cx="0" cy="-10" rx="3" ry="1.6" fill="#22c55e" />
+        </g>
+      )}
+      {petId === 'night-owl' && (
+        <g style={{ animation: 'garden-float 3.5s ease-in-out 700ms infinite' }}>
+          <ellipse cx="0" cy="-5" rx="7" ry="8" fill="#6366f1" />
+          <circle cx="-2.6" cy="-7" r="2.4" fill="#fef9c3" />
+          <circle cx="2.6" cy="-7" r="2.4" fill="#fef9c3" />
+          <circle cx="-2.6" cy="-7" r="1" fill="#1e1b4b" />
+          <circle cx="2.6" cy="-7" r="1" fill="#1e1b4b" />
+          <polygon points="0,-5 -1.8,-3 1.8,-3" fill="#facc15" />
+        </g>
+      )}
+    </g>
+  );
+};
+
 const VectorTree: React.FC<{
   species: FocusGardenTree['species'];
   x: number;
@@ -34,50 +86,96 @@ const VectorTree: React.FC<{
           animation: `garden-sway 4.8s ease-in-out ${delayMs}ms infinite`,
         }}
       >
-        {/* Soft ground shadow */}
         <ellipse cx="0" cy="4" rx="14" ry="4" fill="rgba(15, 23, 42, 0.22)" />
 
-      {species === 'sakura' && (
-        <>
-          <path
-            d="M -2 3 Q -1 -12 -3 -24 L 3 -24 Q 2 -12 3 3 Z"
-            fill="#78350f"
-          />
-          <circle cx="0" cy="-32" r="15" fill="#f472b6" />
-          <circle cx="-11" cy="-26" r="10" fill="#f9a8d4" />
-          <circle cx="11" cy="-25" r="10" fill="#ec4899" />
-          <circle cx="2" cy="-39" r="9" fill="#fbcfe8" />
-        </>
-      )}
+        {/* Tier 1: Basic (15-25m) */}
+        {species === 'sprout' && (
+          <>
+            <path d="M 0 3 Q 0 -8 0 -16" stroke="#15803d" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+            <ellipse cx="-7" cy="-15" rx="7" ry="3.8" transform="rotate(-25 -7 -15)" fill="#4ade80" />
+            <ellipse cx="7" cy="-15" rx="7" ry="3.8" transform="rotate(25 7 -15)" fill="#86efac" />
+          </>
+        )}
 
-      {species === 'pine' && (
-        <>
-          <rect x="-2.5" y="-10" width="5" height="13" rx="1.5" fill="#78350f" />
-          <polygon points="0,-46 -15,-22 15,-22" fill="#059669" />
-          <polygon points="0,-36 -17,-13 17,-13" fill="#10b981" />
-          <polygon points="0,-26 -19,-6 19,-6" fill="#34d399" />
-        </>
-      )}
+        {species === 'clover' && (
+          <>
+            <path d="M 0 3 L 0 -13" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx="-5" cy="-16" r="5" fill="#22c55e" />
+            <circle cx="5" cy="-16" r="5" fill="#4ade80" />
+            <circle cx="0" cy="-21" r="5" fill="#16a34a" />
+            <circle cx="0" cy="-12" r="4.5" fill="#86efac" />
+          </>
+        )}
 
-      {species === 'lotus' && (
-        <>
-          <ellipse cx="0" cy="0" rx="14" ry="5" fill="#0d9488" />
-          <path d="M 0 -20 C -9 -10 -8 0 0 0 C 8 0 9 -10 0 -20 Z" fill="#c084fc" />
-          <path d="M -11 -11 C -12 -3 -5 1 0 0 C -3 -6 -6 -9 -11 -11 Z" fill="#a855f7" />
-          <path d="M 11 -11 C 12 -3 5 1 0 0 C 3 -6 6 -9 11 -11 Z" fill="#e879f9" />
-          <circle cx="0" cy="-9" r="3" fill="#fde047" />
-        </>
-      )}
+        {species === 'mushroom' && (
+          <>
+            <rect x="-3.5" y="-11" width="7" height="14" rx="3" fill="#fef3c7" />
+            <path d="M -13 -10 Q 0 -27 13 -10 Z" fill="#f43f5e" />
+            <circle cx="-5" cy="-15" r="2" fill="#fff" />
+            <circle cx="4" cy="-17" r="2.2" fill="#fff" />
+            <circle cx="7" cy="-12" r="1.5" fill="#fff" />
+          </>
+        )}
 
-      {species === 'lantern' && (
-        <>
-          <line x1="0" y1="3" x2="0" y2="-28" stroke="#92400e" strokeWidth="2.5" />
-          <line x1="0" y1="-28" x2="10" y2="-28" stroke="#92400e" strokeWidth="2" />
-          <circle cx="10" cy="-20" r="12" fill="rgba(251, 191, 36, 0.28)" />
-          <rect x="5" y="-26" width="10" height="13" rx="4" fill="#fbbf24" />
-          <rect x="7" y="-24" width="6" height="9" rx="2.5" fill="#fef08a" />
-        </>
-      )}
+        {/* Tier 2: Medium (45-60m) */}
+        {species === 'sunflower' && (
+          <>
+            <path d="M 0 3 L 0 -24" stroke="#15803d" strokeWidth="3" strokeLinecap="round" />
+            <ellipse cx="-7" cy="-11" rx="6" ry="3" transform="rotate(-20 -7 -11)" fill="#22c55e" />
+            <circle cx="0" cy="-28" r="11" fill="#facc15" />
+            <circle cx="0" cy="-28" r="5.5" fill="#78350f" />
+          </>
+        )}
+
+        {species === 'cactus' && (
+          <>
+            <rect x="-5" y="-26" width="10" height="29" rx="5" fill="#10b981" />
+            <path d="M -5 -14 Q -13 -14 -13 -21" stroke="#059669" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+            <path d="M 5 -10 Q 13 -10 13 -18" stroke="#34d399" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+            <circle cx="0" cy="-28" r="4" fill="#fb7185" />
+          </>
+        )}
+
+        {species === 'lotus' && (
+          <>
+            <ellipse cx="0" cy="0" rx="14" ry="5" fill="#0d9488" />
+            <path d="M 0 -20 C -9 -10 -8 0 0 0 C 8 0 9 -10 0 -20 Z" fill="#c084fc" />
+            <path d="M -11 -11 C -12 -3 -5 1 0 0 C -3 -6 -6 -9 -11 -11 Z" fill="#a855f7" />
+            <path d="M 11 -11 C 12 -3 5 1 0 0 C 3 -6 6 -9 11 -11 Z" fill="#e879f9" />
+            <circle cx="0" cy="-9" r="3" fill="#fde047" />
+          </>
+        )}
+
+        {/* Tier 3: Rare / Deep Work (90m+) */}
+        {species === 'sakura' && (
+          <>
+            <path d="M -2 3 Q -1 -12 -3 -24 L 3 -24 Q 2 -12 3 3 Z" fill="#78350f" />
+            <circle cx="0" cy="-32" r="15" fill="#f472b6" />
+            <circle cx="-11" cy="-26" r="10" fill="#f9a8d4" />
+            <circle cx="11" cy="-25" r="10" fill="#ec4899" />
+            <circle cx="2" cy="-39" r="9" fill="#fbcfe8" />
+          </>
+        )}
+
+        {species === 'pine' && (
+          <>
+            <rect x="-2.5" y="-10" width="5" height="13" rx="1.5" fill="#78350f" />
+            <polygon points="0,-46 -15,-22 15,-22" fill="#059669" />
+            <polygon points="0,-36 -17,-13 17,-13" fill="#10b981" />
+            <polygon points="0,-26 -19,-6 19,-6" fill="#34d399" />
+            <circle cx="0" cy="-47" r="3" fill="#fde047" />
+          </>
+        )}
+
+        {species === 'lantern' && (
+          <>
+            <line x1="0" y1="3" x2="0" y2="-30" stroke="#92400e" strokeWidth="2.8" />
+            <line x1="0" y1="-30" x2="11" y2="-30" stroke="#92400e" strokeWidth="2.2" />
+            <circle cx="11" cy="-21" r="13" fill="rgba(251, 191, 36, 0.3)" />
+            <rect x="6" y="-27" width="10" height="13" rx="4" fill="#fbbf24" />
+            <rect x="8" y="-25" width="6" height="9" rx="2.5" fill="#fef08a" />
+          </>
+        )}
       </g>
     </g>
   );
@@ -95,10 +193,21 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
     return () => window.removeEventListener('pathflow:garden-updated', onUpdated);
   }, []);
 
-  const trees = useMemo(
-    () => loadFocusGarden(userId),
-    [userId, gardenVersion]
-  );
+  const trees = useMemo(() => loadFocusGarden(userId), [userId, gardenVersion]);
+  const unlocks = useMemo(() => loadGardenUnlocks(userId), [userId, gardenVersion]);
+
+  const tierCounts = useMemo(() => {
+    let basic = 0;
+    let medium = 0;
+    let rare = 0;
+    for (const t of trees) {
+      const tier = TREE_SPECIES_META[t.species]?.tier ?? 'basic';
+      if (tier === 'rare') rare++;
+      else if (tier === 'medium') medium++;
+      else basic++;
+    }
+    return { basic, medium, rare };
+  }, [trees]);
 
   const hour = new Date().getHours();
   const isNight = hour >= 19 || hour < 6;
@@ -155,10 +264,8 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
             </linearGradient>
           </defs>
 
-          {/* Dynamic Sky */}
           <rect width="360" height="190" fill="url(#pfIslandSky)" />
 
-          {/* Sun / Moon + Stars */}
           {isNight ? (
             <>
               <circle cx="302" cy="36" r="14" fill="#fef08a" opacity="0.92" />
@@ -185,7 +292,6 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
             <>
               <circle cx="298" cy="38" r="18" fill="#fef08a" opacity="0.9" />
               <circle cx="298" cy="38" r="28" fill="#fef08a" opacity="0.2" />
-              {/* Soft drifting clouds */}
               <g opacity="0.75" fill="#ffffff">
                 <ellipse cx="78" cy="36" rx="24" ry="9" />
                 <ellipse cx="94" cy="32" rx="16" ry="8" />
@@ -213,16 +319,11 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
           {/* Sparkling Mini Pond */}
           <ellipse cx="180" cy="136" rx="24" ry="7" fill="#38bdf8" opacity="0.75" />
 
-          {/* Planted Vector Trees (or charming starter sprout + lantern if empty) */}
+          {/* Planted Vector Trees */}
           {trees.length === 0 ? (
             <>
-              <VectorTree species="lantern" x={128} y={128} scale={0.95} delayMs={0} />
-              <g transform="translate(180, 126)">
-                <ellipse cx="0" cy="3" rx="10" ry="3" fill="rgba(15,23,42,0.2)" />
-                <path d="M 0 2 Q 0 -10 0 -14" stroke="#15803d" strokeWidth="2.5" fill="none" />
-                <ellipse cx="-6" cy="-14" rx="6" ry="3.5" transform="rotate(-25 -6 -14)" fill="#4ade80" />
-                <ellipse cx="6" cy="-14" rx="6" ry="3.5" transform="rotate(25 6 -14)" fill="#86efac" />
-              </g>
+              <VectorTree species="sprout" x={180} y={126} scale={1.1} delayMs={0} />
+              <VectorTree species="clover" x={128} y={130} scale={0.95} delayMs={300} />
             </>
           ) : (
             trees.slice(0, ISLAND_SLOTS.length).map((tree, idx) => {
@@ -239,6 +340,11 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
               );
             })
           )}
+
+          {/* Unlocked Island Pets strolling on the meadow */}
+          {unlocks.unlockedPets.map((petId) => (
+            <IslandPetSvg key={petId} petId={petId} />
+          ))}
 
           {/* Subtle glowing fireflies */}
           {[
@@ -261,9 +367,23 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
         </svg>
       </div>
 
-      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
-        Mỗi phiên tập trung hoàn thành kèm nhạc mưa rơi / Brown Noise sẽ trồng thêm 1 cây vector mới lên hòn đảo của bạn.
-      </p>
+      {/* Tier Rarity & Unlocks Micro-Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+            🌱 Cơ bản: {tierCounts.basic}
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
+            🌻 Trung bình: {tierCounts.medium}
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-pink-50 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300 font-semibold">
+            🌸 Hiếm (90p+): {tierCounts.rare}
+          </span>
+        </div>
+        <span className="text-[10px] font-medium">
+          Mở khóa: {unlocks.unlockedSpecies.length}/9 giống · {unlocks.unlockedPets.length}/3 thú cưng
+        </span>
+      </div>
     </div>
   );
 };

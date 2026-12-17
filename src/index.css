@@ -137,103 +137,107 @@ html.dark[data-mood="midnight"] body {
 }
 
 /* ==========================================================================
-   GENZ CUSTOM THEME ENGINE (Scrapbook Pastel, Sakura, Cyber Neon & Custom)
-   Kept unlayered so CSS variables cleanly override Tailwind v4 utilities.
+   GENZ 10-THEME & CUSTOM UX/UI ENGINE
+   Unlayered so CSS variables cleanly override Tailwind v4 utilities.
+   NEVER overrides body with transparent (eliminates dark-mode white bleed!).
    ========================================================================== */
-html[data-mood="scrapbook"] body,
-html[data-mood="sakura"] body,
-html[data-mood="cyber-neon"] body,
-html[data-mood="custom"] body {
-  background-color: var(--pf-bg);
+html[data-theme-active="1"],
+html[data-theme-active="1"] body {
+  background-color: var(--pf-bg) !important;
   color: var(--pf-text);
 }
 
-/* Workspace shell transparent so paper/dot-grid/aurora pattern breathes through */
-html[data-mood="scrapbook"] .bg-zinc-50\/40,
-html[data-mood="sakura"] .bg-zinc-50\/40,
-html[data-mood="cyber-neon"] .bg-zinc-50\/40,
-html[data-mood="custom"] .bg-zinc-50\/40,
-html[data-mood="cyber-neon"] .dark\:bg-zinc-950,
-html.dark[data-mood="custom"] .dark\:bg-zinc-950 {
-  background-color: transparent;
+/* Workspace shell stays transparent so body's canvas color & pattern shine through */
+html[data-theme-active="1"] .pf-workspace-shell {
+  background-color: transparent !important;
 }
 
-/* Sidebar surface */
-html[data-mood="scrapbook"] .bg-zinc-50\/90,
-html[data-mood="sakura"] .bg-zinc-50\/90,
-html[data-mood="cyber-neon"] .bg-zinc-50\/90,
-html[data-mood="custom"] .bg-zinc-50\/90,
-html[data-mood="cyber-neon"] .dark\:bg-zinc-900\/95,
-html.dark[data-mood="custom"] .dark\:bg-zinc-900\/95 {
-  background-color: var(--pf-sidebar);
+/* Sidebar surface across all themed modes */
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) aside > div,
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .bg-zinc-50\/90 {
+  background-color: var(--pf-sidebar) !important;
+  border-color: var(--pf-border) !important;
 }
 
-/* Cards & surfaces */
-html[data-mood="scrapbook"] .bg-white,
-html[data-mood="sakura"] .bg-white,
-html[data-mood="custom"]:not(.dark) .bg-white {
+/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes */
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white {
   background-color: var(--pf-card);
 }
 
-html[data-mood="cyber-neon"] .dark\:bg-zinc-900\/60,
-html[data-mood="cyber-neon"] .dark\:bg-zinc-900\/70,
-html[data-mood="cyber-neon"] .dark\:bg-zinc-900,
-html.dark[data-mood="custom"] .dark\:bg-zinc-900\/60,
-html.dark[data-mood="custom"] .dark\:bg-zinc-900\/70,
-html.dark[data-mood="custom"] .dark\:bg-zinc-900 {
+/* Elevated Cards & Surfaces — Dark themes (Lo-Fi Cafe, Cyber Neon, Dark Custom) */
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900,
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/60,
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/70,
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/80 {
   background-color: var(--pf-card);
 }
 
-/* Soft borders */
-html[data-mood="scrapbook"] .border-zinc-200,
-html[data-mood="scrapbook"] .border-zinc-200\/70,
-html[data-mood="scrapbook"] .border-zinc-200\/80,
-html[data-mood="scrapbook"] .border-zinc-200\/90,
-html[data-mood="sakura"] .border-zinc-200,
-html[data-mood="sakura"] .border-zinc-200\/70,
-html[data-mood="sakura"] .border-zinc-200\/80,
-html[data-mood="sakura"] .border-zinc-200\/90,
-html[data-mood="custom"] .border-zinc-200,
-html[data-mood="custom"] .border-zinc-200\/70,
-html[data-mood="custom"] .border-zinc-200\/80,
-html[data-mood="cyber-neon"] .dark\:border-zinc-800,
-html[data-mood="cyber-neon"] .dark\:border-zinc-800\/90,
-html.dark[data-mood="custom"] .dark\:border-zinc-800,
-html.dark[data-mood="custom"] .dark\:border-zinc-800\/90 {
+/* Cohesive Borders across all themed modes */
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200,
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/70,
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/80,
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/90,
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:border-zinc-800,
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:border-zinc-800\/90 {
   border-color: var(--pf-border);
 }
 
 /* Primary Accent Harmony */
-html[data-mood="scrapbook"] .bg-indigo-600,
-html[data-mood="sakura"] .bg-indigo-600,
-html[data-mood="cyber-neon"] .bg-indigo-600,
-html[data-mood="custom"] .bg-indigo-600 {
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .bg-indigo-600 {
   background-color: var(--pf-accent);
 }
-
-html[data-mood="scrapbook"] .text-indigo-600,
-html[data-mood="sakura"] .text-indigo-600,
-html[data-mood="custom"]:not(.dark) .text-indigo-600 {
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .text-indigo-600 {
   color: var(--pf-accent);
 }
-
-html[data-mood="scrapbook"] .bg-indigo-50,
-html[data-mood="scrapbook"] .bg-indigo-100,
-html[data-mood="sakura"] .bg-indigo-50,
-html[data-mood="sakura"] .bg-indigo-100,
-html[data-mood="custom"]:not(.dark) .bg-indigo-50,
-html[data-mood="custom"]:not(.dark) .bg-indigo-100 {
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-indigo-50,
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-indigo-100 {
   background-color: var(--pf-accent-soft);
 }
 
-/* Scrapbook active sidebar item feels like cozy warm parchment highlight */
-html[data-mood="scrapbook"] aside .bg-zinc-900 {
-  background-color: #ece1ce;
-  color: #2b241d;
-  border: 1px solid #dfd0b8;
+/* Warm Pastel / Vintage active sidebar item styling */
+html[data-mood="scrapbook"] aside .bg-zinc-900,
+html[data-mood="peach"] aside .bg-zinc-900,
+html[data-mood="lavender"] aside .bg-zinc-900,
+html[data-mood="anime-sakura"] aside .bg-zinc-900,
+html[data-mood="vintage"] aside .bg-zinc-900 {
+  background-color: var(--pf-accent-soft);
+  color: var(--pf-text);
+  border: 1px solid var(--pf-border);
 }
-html[data-mood="scrapbook"] aside .bg-zinc-900 svg {
-  color: #d96b4e;
+html[data-mood="scrapbook"] aside .bg-zinc-900 svg,
+html[data-mood="peach"] aside .bg-zinc-900 svg,
+html[data-mood="lavender"] aside .bg-zinc-900 svg,
+html[data-mood="anime-sakura"] aside .bg-zinc-900 svg,
+html[data-mood="vintage"] aside .bg-zinc-900 svg {
+  color: var(--pf-accent);
+}
+
+/* True UX/UI Modifiers: Serif Editorial (Vintage) & Bubbly Soft Icons (Pastel/Matcha/Anime) */
+html[data-font-style="serif"] h1,
+html[data-font-style="serif"] h2,
+html[data-font-style="serif"] h3 {
+  font-family: Georgia, Cambria, "Times New Roman", serif;
+}
+
+html[data-icon-shape="bubbly"] .pf-icon-badge {
+  border-radius: 9999px !important;
+}
+
+html[data-card-style="clean"] .pf-washi-tape {
+  display: none;
+}
+
+/* Special Atmospheric Canvas Tints */
+html[data-mood="anime-sakura"] body {
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% 5%, rgba(244, 114, 182, 0.16), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(167, 139, 250, 0.14), transparent 58%);
+}
+
+html[data-mood="lofi-cafe"] body {
+  background-image:
+    radial-gradient(ellipse 60% 45% at 22% 5%, rgba(232, 155, 76, 0.15), transparent 60%),
+    radial-gradient(ellipse 50% 40% at 85% 90%, rgba(180, 83, 9, 0.14), transparent 55%);
 }
 
 /* Background Canvas Patterns (Dot-Grid Bullet Journal / Grid / Aurora) */
@@ -247,20 +251,20 @@ html[data-pattern="dots"].dark body {
 }
 html[data-pattern="grid"]:not(.dark) body {
   background-image:
-    linear-gradient(to right, rgba(120, 107, 93, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(120, 107, 93, 0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgba(120, 107, 93, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 107, 93, 0.08) 1px, transparent 1px);
   background-size: 26px 26px;
 }
 html[data-pattern="grid"].dark body {
   background-image:
-    linear-gradient(to right, rgba(139, 92, 246, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgba(139, 92, 246, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 html[data-pattern="aurora"].dark body {
   background-image:
-    radial-gradient(circle at 18% 0%, rgba(139, 92, 246, 0.16), transparent 45%),
-    radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.1), transparent 42%);
+    radial-gradient(circle at 18% 0%, rgba(139, 92, 246, 0.18), transparent 45%),
+    radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.12), transparent 42%);
 }
 
 /* Tactile Translucent Washi Tape Strip for Pastel Scrapbook Bento Cards */

@@ -75,6 +75,12 @@ import {
   hasUserClaimedReferral,
   validateAndClaimReferral,
 } from './utils/referral';
+import {
+  IslandPetId,
+  TreeSpeciesId,
+  unlockGardenSpecies,
+  unlockIslandPet,
+} from './utils/focusGarden';
 import { extractFocusPodCodeFromWindow } from './utils/focusPod';
 import {
   AppThemeDefinition,
@@ -503,7 +509,9 @@ export function App() {
   useEffect(() => {
     if (!activeAccount) {
       // Keep LandingPage & AuthScreen crisp editorial light mode
-      applyAppThemeToDocument(BUILT_IN_THEMES[1]);
+      applyAppThemeToDocument(
+        BUILT_IN_THEMES.find((t) => t.id === 'light') ?? BUILT_IN_THEMES[0]
+      );
       void syncNativeStatusBar('light');
       return;
     }
@@ -838,8 +846,50 @@ export function App() {
   const handleToggleTheme = () => {
     const next = activeTheme.isDark
       ? BUILT_IN_THEMES.find((t) => t.id === 'scrapbook') ?? BUILT_IN_THEMES[0]
-      : BUILT_IN_THEMES.find((t) => t.id === 'midnight') ?? BUILT_IN_THEMES[4];
+      : BUILT_IN_THEMES.find((t) => t.id === 'midnight') ?? BUILT_IN_THEMES[8];
     handleSelectAppTheme(next);
+  };
+
+  const handleUnlockGardenItem = (
+    kind: 'species' | 'pet',
+    itemId: TreeSpeciesId | IslandPetId,
+    costPoints: number,
+    label: string
+  ) => {
+    if (!activeAccount || !data) return;
+    const curRewards = ensureRewardsState(data.rewards);
+    if (curRewards.points < costPoints) {
+      showToast(`Bạn cần thêm ${costPoints - curRewards.points} điểm thưởng để mở khóa ${label}.`, 'error');
+      return;
+    }
+    if (kind === 'species') {
+      unlockGardenSpecies(activeAccount.id, itemId as TreeSpeciesId);
+    } else {
+      unlockIslandPet(activeAccount.id, itemId as IslandPetId);
+    }
+    setData((prev) => {
+      if (!prev) return prev;
+      const rw = ensureRewardsState(prev.rewards);
+      return {
+        ...prev,
+        rewards: {
+          ...rw,
+          points: Math.max(0, rw.points - costPoints),
+          history: [
+            {
+              id: createId('red'),
+              type: 'redeem' as const,
+              title: `Mở khóa Đảo Năng Lượng: ${label}`,
+              points: -costPoints,
+              createdAt: new Date().toISOString(),
+            },
+            ...rw.history,
+          ].slice(0, 40),
+        },
+      };
+    });
+    launchCelebrationConfetti();
+    showToast(`Đã mở khóa ${label} cho Đảo Năng Lượng của bạn! (-${costPoints}đ)`);
   };
 
   const handleExportJson = () => {
@@ -1864,7 +1914,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+    <div className="pf-workspace-shell min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <Sidebar
         account={activeAccount}
         appData={data}
@@ -2109,6 +2159,7 @@ export function App() {
               }
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
+              activeMascot={activeTheme.mascot}
             />
           )}
 
@@ -2231,6 +2282,7 @@ export function App() {
               onRedeemReward={handleRedeemReward}
               onAddCustomReward={handleAddCustomReward}
               onDeleteReward={handleDeleteReward}
+              onUnlockGardenItem={handleUnlockGardenItem}
               onClaimReferralCode={(code) => {
                 const res = validateAndClaimReferral(
                   activeAccount.id,
@@ -2507,12 +2559,17 @@ export function App() {
             open={sanctuaryTarget.open}
             onClose={() => setSanctuaryTarget({ open: false })}
             userId={activeAccount.id}
+            availablePoints={ensureRewardsState(data.rewards).points}
             initialTaskTitle={sanctuaryTarget.taskTitle}
             initialMinutes={sanctuaryTarget.minutes}
             onSessionCompleted={(mins, title) =>
               handleFocusSessionCompleted(mins, title)
             }
+            onUnlockSpecies={(spId, cost, label) =>
+              handleUnlockGardenItem('species', spId, cost, label)
+            }
             onOpenFocusPod={() => setActiveTab('focus-rooms')}
+            onNotify={showToast}
           />
         )}
 

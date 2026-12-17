@@ -1,24 +1,36 @@
 export type BuiltInThemeId =
-  | 'light'
   | 'scrapbook'
+  | 'peach'
+  | 'lavender'
   | 'matcha'
-  | 'sakura'
+  | 'anime-sakura'
+  | 'lofi-cafe'
+  | 'vintage'
+  | 'light'
   | 'midnight'
   | 'cyber-neon';
 
+export type ThemeCategory = 'pastel' | 'anime-lofi' | 'vintage-minimal' | 'dark-cyber' | 'custom';
 export type ThemePatternId = 'none' | 'dots' | 'grid' | 'aurora';
 export type ThemeCardStyleId = 'clean' | 'washi' | 'glass';
+export type ThemeIconShapeId = 'rounded' | 'bubbly' | 'sharp';
+export type ThemeFontStyleId = 'sans' | 'rounded' | 'serif';
+export type ThemeMascotId = 'none' | 'mochi-cat' | 'matcha-fox' | 'peach-bear' | 'lofi-owl';
 
 export interface AppThemeDefinition {
   id: string;
   name: string;
   emoji: string;
+  category: ThemeCategory;
   description: string;
   isDark: boolean;
   isCustom?: boolean;
   moodKey: BuiltInThemeId | 'custom';
   pattern: ThemePatternId;
   cardStyle: ThemeCardStyleId;
+  iconShape: ThemeIconShapeId;
+  fontStyle: ThemeFontStyleId;
+  mascot: ThemeMascotId;
   colors: {
     bg: string;
     sidebar: string;
@@ -36,51 +48,87 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
     id: 'scrapbook',
     name: 'Sổ Tay Pastel',
     emoji: '📓',
-    description: 'Giấy kem ấm áp, chấm bi sổ tay & thẻ washi tape pastel siêu cuốn',
+    category: 'pastel',
+    description: 'Giấy kem ấm áp, chấm bi sổ tay & thẻ washi tape pastel kèm linh vật đáng yêu',
     isDark: false,
     moodKey: 'scrapbook',
     pattern: 'dots',
     cardStyle: 'washi',
+    iconShape: 'bubbly',
+    fontStyle: 'rounded',
+    mascot: 'peach-bear',
     colors: {
       bg: '#FAF5EB',
-      sidebar: '#F5EFE2',
+      sidebar: '#F4EDE0',
       card: '#FFFDF8',
-      border: '#E6DACA',
+      border: '#E5D8C5',
       accent: '#E07A5F',
       accentSoft: '#FDEEE8',
       text: '#2B241D',
-      muted: '#786B5D',
+      muted: '#75685A',
     },
   },
   {
-    id: 'light',
-    name: 'Sáng Tối Giản',
-    emoji: '☀️',
-    description: 'Trắng tinh gọn chuẩn Linear/Apple, tập trung cao độ',
+    id: 'peach',
+    name: 'Đào Năng Động',
+    emoji: '🍑',
+    category: 'pastel',
+    description: 'Tông đào cam tươi tắn, icon bo tròn mềm mại & Gấu Đào cổ vũ mỗi ngày',
     isDark: false,
-    moodKey: 'light',
-    pattern: 'none',
-    cardStyle: 'clean',
+    moodKey: 'peach',
+    pattern: 'dots',
+    cardStyle: 'washi',
+    iconShape: 'bubbly',
+    fontStyle: 'rounded',
+    mascot: 'peach-bear',
     colors: {
-      bg: '#FAFAFA',
-      sidebar: '#F4F4F5',
-      card: '#FFFFFF',
-      border: '#E4E4E7',
-      accent: '#4F46E5',
-      accentSoft: '#EEF2FF',
-      text: '#18181B',
-      muted: '#71717A',
+      bg: '#FFF4ED',
+      sidebar: '#FDE9DC',
+      card: '#FFFBF8',
+      border: '#F7D2BC',
+      accent: '#EA6347',
+      accentSoft: '#FFE6DC',
+      text: '#331E18',
+      muted: '#886155',
+    },
+  },
+  {
+    id: 'lavender',
+    name: 'Lavender Mộng Mơ',
+    emoji: '🦋',
+    category: 'pastel',
+    description: 'Sắc tím oải hương dịu ngọt, bo tròn tinh tế & Mèo Mochi đồng hành',
+    isDark: false,
+    moodKey: 'lavender',
+    pattern: 'dots',
+    cardStyle: 'washi',
+    iconShape: 'bubbly',
+    fontStyle: 'rounded',
+    mascot: 'mochi-cat',
+    colors: {
+      bg: '#F4F1FF',
+      sidebar: '#EBE5FE',
+      card: '#FDFCFF',
+      border: '#D9CEFC',
+      accent: '#7C5CFA',
+      accentSoft: '#EAE4FF',
+      text: '#231C3A',
+      muted: '#6D628F',
     },
   },
   {
     id: 'matcha',
     name: 'Matcha Dịu Mắt',
     emoji: '🍵',
-    description: 'Xanh trà dịu mắt giảm ánh sáng xanh khi học bài lâu',
+    category: 'pastel',
+    description: 'Xanh trà dịu mắt giảm ánh sáng xanh, icon bo mềm & Cáo Matcha điềm tĩnh',
     isDark: false,
     moodKey: 'matcha',
     pattern: 'aurora',
     cardStyle: 'clean',
+    iconShape: 'bubbly',
+    fontStyle: 'rounded',
+    mascot: 'matcha-fox',
     colors: {
       bg: '#E7EFE2',
       sidebar: '#DCE7D6',
@@ -93,38 +141,118 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
     },
   },
   {
-    id: 'sakura',
-    name: 'Sakura Kem',
+    id: 'anime-sakura',
+    name: 'Sakura Anime',
     emoji: '🌸',
-    description: 'Hồng phấn nhẹ nhàng, dễ thương chuẩn vibe GenZ học bài',
+    category: 'anime-lofi',
+    description: 'Bầu trời hoàng hôn anime hồng phấn, ánh sáng mượt & Mèo Mochi cực GenZ',
     isDark: false,
-    moodKey: 'sakura',
-    pattern: 'dots',
+    moodKey: 'anime-sakura',
+    pattern: 'aurora',
     cardStyle: 'washi',
+    iconShape: 'bubbly',
+    fontStyle: 'rounded',
+    mascot: 'mochi-cat',
     colors: {
-      bg: '#FDF2F6',
-      sidebar: '#FBE8F0',
+      bg: '#FDF0F6',
+      sidebar: '#FBE4EE',
       card: '#FFFBFD',
-      border: '#F3D1DF',
-      accent: '#DB4B7D',
-      accentSoft: '#FCE7F0',
-      text: '#321824',
-      muted: '#86576B',
+      border: '#F2CADC',
+      accent: '#DB4B84',
+      accentSoft: '#FCE3EE',
+      text: '#311725',
+      muted: '#84546B',
+    },
+  },
+  {
+    id: 'lofi-cafe',
+    name: 'Lo-Fi Cafe Đêm',
+    emoji: '🎧',
+    category: 'anime-lofi',
+    description: 'Gỗ espresso trầm ấm + đèn bàn hổ phách & Cú Đêm Lo-Fi siêu chill',
+    isDark: true,
+    moodKey: 'lofi-cafe',
+    pattern: 'aurora',
+    cardStyle: 'glass',
+    iconShape: 'rounded',
+    fontStyle: 'sans',
+    mascot: 'lofi-owl',
+    colors: {
+      bg: '#15100E',
+      sidebar: '#1C1512',
+      card: '#241B17',
+      border: '#3C2E27',
+      accent: '#E89B4C',
+      accentSoft: '#352315',
+      text: '#F7EFE7',
+      muted: '#B6A294',
+    },
+  },
+  {
+    id: 'vintage',
+    name: 'Vintage Cổ Điển',
+    emoji: '📜',
+    category: 'vintage-minimal',
+    description: 'Giấy cổ điển ấm, chữ tiêu đề Serif chuẩn Dark Academia & đồng thau tinh tế',
+    isDark: false,
+    moodKey: 'vintage',
+    pattern: 'grid',
+    cardStyle: 'clean',
+    iconShape: 'sharp',
+    fontStyle: 'serif',
+    mascot: 'none',
+    colors: {
+      bg: '#F3EAD7',
+      sidebar: '#EAE0C9',
+      card: '#FBF6EA',
+      border: '#D6C6A5',
+      accent: '#8C5A2B',
+      accentSoft: '#EFE2C6',
+      text: '#2E2318',
+      muted: '#6E5B45',
+    },
+  },
+  {
+    id: 'light',
+    name: 'Sáng Tối Giản',
+    emoji: '☀️',
+    category: 'vintage-minimal',
+    description: 'Trắng tinh gọn chuẩn Apple/Linear, tắt linh vật để tập trung tuyệt đối',
+    isDark: false,
+    moodKey: 'light',
+    pattern: 'none',
+    cardStyle: 'clean',
+    iconShape: 'rounded',
+    fontStyle: 'sans',
+    mascot: 'none',
+    colors: {
+      bg: '#FAFAFA',
+      sidebar: '#F4F4F5',
+      card: '#FFFFFF',
+      border: '#E4E4E7',
+      accent: '#4F46E5',
+      accentSoft: '#EEF2FF',
+      text: '#18181B',
+      muted: '#71717A',
     },
   },
   {
     id: 'midnight',
-    name: 'Đêm Tối Focus',
+    name: 'Đêm Tối Obsidian',
     emoji: '🌌',
-    description: 'Nền tối Obsidian dịu sâu, lý tưởng cày bài ban đêm',
+    category: 'dark-cyber',
+    description: 'Nền tối Obsidian sâu chuẩn mắt đêm, cực quang dịu không chói',
     isDark: true,
     moodKey: 'midnight',
     pattern: 'aurora',
     cardStyle: 'glass',
+    iconShape: 'rounded',
+    fontStyle: 'sans',
+    mascot: 'none',
     colors: {
       bg: '#09090B',
       sidebar: '#111115',
-      card: '#18181B',
+      card: '#16161B',
       border: '#27272A',
       accent: '#6366F1',
       accentSoft: '#1E1B4B',
@@ -136,16 +264,20 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
     id: 'cyber-neon',
     name: 'Cyber Neon',
     emoji: '🔮',
-    description: 'Không gian phòng học đêm tím-xanh neon đậm chất GenZ',
+    category: 'dark-cyber',
+    description: 'Không gian học đêm tím-cyan neon toàn phần với lưới phát sáng GenZ',
     isDark: true,
     moodKey: 'cyber-neon',
     pattern: 'grid',
     cardStyle: 'glass',
+    iconShape: 'rounded',
+    fontStyle: 'sans',
+    mascot: 'lofi-owl',
     colors: {
-      bg: '#0B0F1A',
-      sidebar: '#101625',
-      card: '#141B2D',
-      border: '#25314D',
+      bg: '#0A0E1A',
+      sidebar: '#0F1526',
+      card: '#151D32',
+      border: '#263454',
       accent: '#8B5CF6',
       accentSoft: '#2E1065',
       text: '#F8FAFC',
@@ -161,8 +293,35 @@ export function loadCustomThemes(): AppThemeDefinition[] {
   try {
     const raw = localStorage.getItem(CUSTOM_THEMES_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as AppThemeDefinition[];
-    return Array.isArray(parsed) ? parsed.filter((t) => Boolean(t?.id && t?.colors?.bg)) : [];
+    const parsed = JSON.parse(raw) as Partial<AppThemeDefinition>[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((t) => Boolean(t?.id && t?.colors?.bg))
+      .map((t) => ({
+        id: String(t.id),
+        name: t.name || 'Theme tùy chỉnh',
+        emoji: t.emoji || '🎨',
+        category: 'custom' as const,
+        description: t.description || 'Theme tự thiết kế cá nhân',
+        isDark: Boolean(t.isDark),
+        isCustom: true,
+        moodKey: 'custom' as const,
+        pattern: t.pattern || 'dots',
+        cardStyle: t.cardStyle || 'washi',
+        iconShape: t.iconShape || 'bubbly',
+        fontStyle: t.fontStyle || 'rounded',
+        mascot: t.mascot || 'mochi-cat',
+        colors: {
+          bg: t.colors!.bg,
+          sidebar: t.colors!.sidebar || t.colors!.bg,
+          card: t.colors!.card || (t.isDark ? '#18181B' : '#FFFFFF'),
+          border: t.colors!.border || (t.isDark ? '#27272A' : '#E4E4E7'),
+          accent: t.colors!.accent || '#6366F1',
+          accentSoft: t.colors!.accentSoft || (t.isDark ? '#1E1B4B' : '#EEF2FF'),
+          text: t.colors!.text || (t.isDark ? '#F4F4F5' : '#18181B'),
+          muted: t.colors!.muted || (t.isDark ? '#94A3B8' : '#71717A'),
+        },
+      }));
   } catch {
     return [];
   }
@@ -172,10 +331,11 @@ export function saveCustomTheme(theme: AppThemeDefinition): AppThemeDefinition[]
   const existing = loadCustomThemes();
   const normalized: AppThemeDefinition = {
     ...theme,
+    category: 'custom',
     isCustom: true,
     moodKey: 'custom',
   };
-  const next = [normalized, ...existing.filter((t) => t.id !== normalized.id)].slice(0, 16);
+  const next = [normalized, ...existing.filter((t) => t.id !== normalized.id)].slice(0, 20);
   try {
     localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(next));
   } catch {
@@ -212,6 +372,10 @@ export function getSavedActiveThemeId(): string {
 
 export function resolveThemeById(themeId: string): AppThemeDefinition {
   const all = getAllThemes();
+  // Backward compatibility if old 'sakura' id was saved
+  if (themeId === 'sakura') {
+    return all.find((t) => t.id === 'anime-sakura') ?? BUILT_IN_THEMES[0];
+  }
   return all.find((t) => t.id === themeId) ?? BUILT_IN_THEMES[0];
 }
 
@@ -230,10 +394,13 @@ export function applyAppThemeToDocument(theme: AppThemeDefinition): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.classList.toggle('dark', theme.isDark);
+  root.dataset.themeActive = '1';
   root.dataset.mood = theme.moodKey;
   root.dataset.themeId = theme.id;
   root.dataset.pattern = theme.pattern;
   root.dataset.cardStyle = theme.cardStyle;
+  root.dataset.iconShape = theme.iconShape;
+  root.dataset.fontStyle = theme.fontStyle;
 
   root.style.setProperty('--pf-bg', theme.colors.bg);
   root.style.setProperty('--pf-sidebar', theme.colors.sidebar);
@@ -252,6 +419,9 @@ export function encodeThemeShareCode(theme: AppThemeDefinition): string {
     d: theme.isDark ? 1 : 0,
     p: theme.pattern,
     c: theme.cardStyle,
+    i: theme.iconShape,
+    f: theme.fontStyle,
+    m: theme.mascot,
     k: theme.colors,
   };
   try {
@@ -275,6 +445,9 @@ export function decodeThemeShareCode(raw: string): AppThemeDefinition | null {
       d?: number;
       p?: ThemePatternId;
       c?: ThemeCardStyleId;
+      i?: ThemeIconShapeId;
+      f?: ThemeFontStyleId;
+      m?: ThemeMascotId;
       k?: AppThemeDefinition['colors'];
     };
     if (!parsed?.k?.bg || !parsed?.k?.card || !parsed?.k?.accent) return null;
@@ -282,12 +455,16 @@ export function decodeThemeShareCode(raw: string): AppThemeDefinition | null {
       id: `custom_${Date.now()}`,
       name: (parsed.n || 'Theme cộng đồng').slice(0, 32),
       emoji: parsed.e || '🎨',
+      category: 'custom',
       description: 'Theme tùy chỉnh nhập từ mã chia sẻ',
       isDark: Boolean(parsed.d),
       isCustom: true,
       moodKey: 'custom',
       pattern: parsed.p || 'dots',
       cardStyle: parsed.c || 'washi',
+      iconShape: parsed.i || 'bubbly',
+      fontStyle: parsed.f || 'rounded',
+      mascot: parsed.m || 'mochi-cat',
       colors: {
         bg: parsed.k.bg,
         sidebar: parsed.k.sidebar || parsed.k.bg,

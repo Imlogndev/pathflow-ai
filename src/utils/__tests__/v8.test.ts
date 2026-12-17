@@ -23,6 +23,13 @@ import {
   decodeThemeShareCode,
   encodeThemeShareCode,
 } from '../themeEngine';
+import {
+  DEFAULT_FREE_SPECIES,
+  evaluateSpeciesAvailability,
+  ISLAND_PETS_CATALOG,
+  pickBestAvailableSpecies,
+  TREE_SPECIES_CATALOG,
+} from '../focusGarden';
 
 describe('V8 Full-Stack Investor & Production Readiness', () => {
   it('provides curated neutral UGC Community Study Packs with valid MCQs and SM-2 flashcards', () => {
@@ -112,16 +119,44 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
     expect(merged.members.map((m) => m.id).sort()).toEqual(['u1', 'u2']);
   });
 
-  it('provides 6 built-in themes including Scrapbook Pastel and round-trips custom theme share codes', () => {
-    expect(BUILT_IN_THEMES.length).toBe(6);
-    const scrapbook = BUILT_IN_THEMES.find((t) => t.id === 'scrapbook');
-    expect(scrapbook?.cardStyle).toBe('washi');
+  it('provides 10 curated themes across Pastel/Anime/Lo-Fi/Vintage/Dark and round-trips share codes', () => {
+    expect(BUILT_IN_THEMES.length).toBe(10);
+    const ids = BUILT_IN_THEMES.map((t) => t.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(['scrapbook', 'peach', 'lavender', 'matcha', 'anime-sakura', 'lofi-cafe', 'vintage', 'light', 'midnight', 'cyber-neon'])
+    );
+    const vintage = BUILT_IN_THEMES.find((t) => t.id === 'vintage');
+    expect(vintage?.fontStyle).toBe('serif');
+    const peach = BUILT_IN_THEMES.find((t) => t.id === 'peach');
+    expect(peach?.mascot).toBe('peach-bear');
 
-    const code = encodeThemeShareCode(scrapbook!);
+    const code = encodeThemeShareCode(peach!);
     expect(code.startsWith('PF-THEME-')).toBe(true);
     const decoded = decodeThemeShareCode(code);
-    expect(decoded?.name).toBe(scrapbook?.name);
-    expect(decoded?.colors.bg).toBe(scrapbook?.colors.bg);
+    expect(decoded?.name).toBe(peach?.name);
+    expect(decoded?.mascot).toBe('peach-bear');
     expect(decodeThemeShareCode('invalid-code')).toBeNull();
+  });
+
+  it('enforces 3-tier Forest species duration locks and reward-point unlocks accurately', () => {
+    expect(TREE_SPECIES_CATALOG.length).toBe(9);
+    expect(ISLAND_PETS_CATALOG.length).toBe(3);
+
+    const starterUnlocks = { unlockedSpecies: [...DEFAULT_FREE_SPECIES], unlockedPets: [] };
+    // 25m allows basic sprout, blocks 45m sunflower by duration, blocks 90m sakura by points & duration
+    expect(evaluateSpeciesAvailability('sprout', 25, starterUnlocks).canPlant).toBe(true);
+    expect(evaluateSpeciesAvailability('sunflower', 25, starterUnlocks).lockedByDuration).toBe(true);
+    expect(evaluateSpeciesAvailability('sunflower', 45, starterUnlocks).canPlant).toBe(true);
+    expect(evaluateSpeciesAvailability('sakura', 90, starterUnlocks).lockedByPoints).toBe(true);
+
+    // Once sakura is unlocked by points, 90m allows planting sakura, 25m still blocks it by duration
+    const upgradedUnlocks = {
+      unlockedSpecies: [...DEFAULT_FREE_SPECIES, 'sakura' as const],
+      unlockedPets: [],
+    };
+    expect(evaluateSpeciesAvailability('sakura', 25, upgradedUnlocks).lockedByDuration).toBe(true);
+    expect(evaluateSpeciesAvailability('sakura', 90, upgradedUnlocks).canPlant).toBe(true);
+    expect(pickBestAvailableSpecies(25, upgradedUnlocks)).toBe('mushroom');
+    expect(pickBestAvailableSpecies(90, upgradedUnlocks)).toBe('sakura');
   });
 });

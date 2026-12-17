@@ -394,8 +394,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span>+ Thêm theme</span>
               </button>
             </div>
-            <div className="grid grid-cols-6 gap-1">
-              {BUILT_IN_THEMES.map((t) => {
+            <div className="grid grid-cols-5 gap-1">
+              {BUILT_IN_THEMES.filter((t) =>
+                ['scrapbook', 'peach', 'matcha', 'lofi-cafe', 'cyber-neon'].includes(t.id)
+              ).map((t) => {
                 const isSelected = activeTheme?.id === t.id;
                 return (
                   <button

@@ -14,10 +14,19 @@ import {
   Check,
   Users,
   Crown,
+  Trees,
+  Lock,
 } from 'lucide-react';
 import { RewardItem, UserAccount, UserRewardsState } from '../types';
 import { createId } from '../utils/date';
 import { ensureRewardsState, getLevelInfo } from '../utils/rewards';
+import {
+  ISLAND_PETS_CATALOG,
+  IslandPetId,
+  loadGardenUnlocks,
+  TREE_SPECIES_CATALOG,
+  TreeSpeciesId,
+} from '../utils/focusGarden';
 import {
   buildReferralInviteUrl,
   generateReferralCode,
@@ -33,6 +42,12 @@ interface RewardsViewProps {
   onAddCustomReward: (reward: RewardItem) => void;
   onDeleteReward: (rewardId: string) => void;
   onClaimReferralCode?: (code: string) => void;
+  onUnlockGardenItem?: (
+    kind: 'species' | 'pet',
+    itemId: TreeSpeciesId | IslandPetId,
+    costPoints: number,
+    label: string
+  ) => void;
   onNotify?: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -45,10 +60,16 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
   onAddCustomReward,
   onDeleteReward,
   onClaimReferralCode,
+  onUnlockGardenItem,
   onNotify,
 }) => {
   const state = ensureRewardsState(rewards);
   const level = getLevelInfo(state.totalEarned);
+  const [unlockTick, setUnlockTick] = useState(0);
+  const gardenUnlocks = account
+    ? loadGardenUnlocks(account.id)
+    : { unlockedSpecies: [], unlockedPets: [] };
+  void unlockTick;
 
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -238,6 +259,130 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
         <span>• Đạt mục tiêu 1 Giai đoạn: <strong>+150đ</strong></span>
         <span>• Chinh phục trọn 1 Lộ trình: <strong>+500đ</strong></span>
       </div>
+
+      {/* Forest-Style Unlock Shop: Rare Tree Species & Island Pets */}
+      {account && onUnlockGardenItem && (
+        <section className="p-5 rounded-2xl border border-emerald-200/80 dark:border-emerald-500/30 bg-gradient-to-br from-emerald-50/60 via-white to-amber-50/40 dark:from-emerald-950/25 dark:via-zinc-900 dark:to-amber-950/15 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                <Trees className="w-3.5 h-3.5" />
+                Cửa hàng Đảo Năng Lượng · Mở khóa bằng Điểm thưởng
+              </p>
+              <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 mt-0.5">
+                Giống cây hiếm (45p–90p+) &amp; Thú cưng đi dạo trên đảo
+              </h2>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 w-fit">
+              Đang có: {state.points.toLocaleString('vi-VN')} điểm
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {TREE_SPECIES_CATALOG.filter((sp) => sp.unlockCost > 0).map((sp) => {
+              const unlocked = gardenUnlocks.unlockedSpecies.includes(sp.id);
+              const affordable = state.points >= sp.unlockCost;
+              return (
+                <div
+                  key={sp.id}
+                  className="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-2xl">{sp.emoji}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          sp.tier === 'rare'
+                            ? 'bg-pink-100 dark:bg-pink-500/20 text-pink-700 dark:text-pink-300'
+                            : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {sp.tierLabel}
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{sp.label}</p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                      {sp.description}
+                    </p>
+                  </div>
+
+                  {unlocked ? (
+                    <span className="w-full py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold inline-flex items-center justify-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Đã sở hữu
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!affordable}
+                      onClick={() => {
+                        onUnlockGardenItem('species', sp.id, sp.unlockCost, `${sp.emoji} ${sp.label}`);
+                        setUnlockTick((v) => v + 1);
+                      }}
+                      className={`w-full py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                        affordable
+                          ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
+                      }`}
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>Mở khóa · {sp.unlockCost}đ</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {ISLAND_PETS_CATALOG.map((pet) => {
+              const unlocked = gardenUnlocks.unlockedPets.includes(pet.id);
+              const affordable = state.points >= pet.unlockCost;
+              return (
+                <div
+                  key={pet.id}
+                  className="p-3.5 rounded-xl border border-indigo-200/80 dark:border-indigo-500/25 bg-white dark:bg-zinc-900/90 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-2xl">{pet.emoji}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                        Thú cưng đảo
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{pet.label}</p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                      {pet.description}
+                    </p>
+                  </div>
+
+                  {unlocked ? (
+                    <span className="w-full py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold inline-flex items-center justify-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Đang ở trên đảo
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!affordable}
+                      onClick={() => {
+                        onUnlockGardenItem('pet', pet.id, pet.unlockCost, `${pet.emoji} ${pet.label}`);
+                        setUnlockTick((v) => v + 1);
+                      }}
+                      className={`w-full py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                        affordable
+                          ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
+                      }`}
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>Đón về đảo · {pet.unlockCost}đ</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Add Custom Reward Form */}
       {adding && (

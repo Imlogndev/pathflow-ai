@@ -7,6 +7,7 @@ import {
   Volume2,
   VolumeX,
   CheckCircle2,
+  Circle,
   Sparkles,
   Trees,
   Lock,
@@ -17,6 +18,12 @@ import {
   Minus,
   Plus,
   Users,
+  ChevronDown,
+  ChevronUp,
+  NotebookPen,
+  BookmarkPlus,
+  ListChecks,
+  Trash2,
 } from 'lucide-react';
 import {
   AMBIENT_CHANNELS,
@@ -24,10 +31,14 @@ import {
   AmbientSoundEngine,
 } from '../utils/ambientAudio';
 import {
-  FocusGardenTree,
+  evaluateSpeciesAvailability,
   getGrowthStage,
+  getTreeSpeciesSpec,
+  loadGardenUnlocks,
+  pickBestAvailableSpecies,
   plantGardenTree,
-  TREE_SPECIES_META,
+  TREE_SPECIES_CATALOG,
+  TreeSpeciesId,
 } from '../utils/focusGarden';
 import {
   FOCUS_YOUTUBE_STATIONS,
@@ -35,6 +46,11 @@ import {
   evaluateFocusClaimEligibility,
   extractYouTubeVideoId,
 } from '../utils/focusSanctuaryRules';
+import {
+  buildLocalStudyPack,
+  loadStudyPacks,
+  saveStudyPacks,
+} from '../services/studyStudioService';
 import { launchCelebrationConfetti } from '../utils/confetti';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
 
@@ -42,14 +58,23 @@ interface FocusSanctuaryModalProps {
   open: boolean;
   onClose: () => void;
   userId: string;
+  availablePoints?: number;
   initialTaskTitle?: string;
   initialMinutes?: number;
   onSessionCompleted: (minutes: number, taskTitle: string) => void;
+  onUnlockSpecies?: (speciesId: TreeSpeciesId, costPoints: number, label: string) => void;
   onOpenFocusPod?: () => void;
+  onNotify?: (text: string, type?: 'success' | 'error') => void;
+}
+
+interface SessionChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
 }
 
 const DURATION_PRESETS = [15, 25, 50, 90] as const;
-const CUSTOM_QUICK_PICKS = [20, 40, 45, 60, 120] as const;
+const CUSTOM_QUICK_PICKS = [20, 45, 60, 120] as const;
 const MIN_CUSTOM_MINUTES = 5;
 const MAX_CUSTOM_MINUTES = 180;
 
@@ -57,10 +82,13 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   open,
   onClose,
   userId,
+  availablePoints = 0,
   initialTaskTitle,
   initialMinutes = 50,
   onSessionCompleted,
+  onUnlockSpecies,
   onOpenFocusPod,
+  onNotify,
 }) => {
   const clampMinutes = (m: number) =>
     Math.min(MAX_CUSTOM_MINUTES, Math.max(MIN_CUSTOM_MINUTES, Math.round(m || 25)));
@@ -74,26 +102,27 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       : 50
   );
   const [customTimeOpen, setCustomTimeOpen] = useState(false);
-  const [customMinutesInput, setCustomMinutesInput] = useState(
-    String(
-      initialMinutes >= MIN_CUSTOM_MINUTES && initialMinutes <= MAX_CUSTOM_MINUTES
-        ? initialMinutes
-        : 50
-    )
-  );
+  const [customMinutesInput, setCustomMinutesInput] = useState(String(initialMinutes || 50));
   const [focusedSeconds, setFocusedSeconds] = useState(0);
   const [running, setRunning] = useState(false);
   const [completedNow, setCompletedNow] = useState(false);
-  const [species, setSpecies] = useState<FocusGardenTree['species']>('sakura');
 
-  // Audio panel: default to YouTube Piano & Rain music (far warmer & more accessible!)
-  const [audioTab, setAudioTab] = useState<'youtube' | 'mixer'>('youtube');
-  const [activeVideoId, setActiveVideoId] = useState<string>(
-    FOCUS_YOUTUBE_STATIONS[0].videoId
+  // Species unlock state & duration-gated selection
+  const [unlocksTick, setUnlocksTick] = useState(0);
+  const unlocks = useMemo(() => loadGardenUnlocks(userId), [userId, unlocksTick, open]);
+  const [species, setSpecies] = useState<TreeSpeciesId>(() =>
+    pickBestAvailableSpecies(initialMinutes || 50, loadGardenUnlocks(userId))
   );
+  const [lockedSpeciesHint, setLockedSpeciesHint] = useState<{
+    speciesId: TreeSpeciesId;
+    reason: 'duration' | 'points';
+  } | null>(null);
+
+  // Compact Mini Music Player (top 30% of right column)
+  const [miniPlayerMode, setMiniPlayerMode] = useState<'collapsed' | 'youtube' | 'mixer'>('youtube');
+  const [activeVideoId, setActiveVideoId] = useState<string>(FOCUS_YOUTUBE_STATIONS[0].videoId);
   const [customYtUrl, setCustomYtUrl] = useState('');
   const [customYtError, setCustomYtError] = useState('');
-
   const [volumes, setVolumes] = useState<Record<AmbientChannelId, number>>({
     rain: 0,
     brown: 0,
@@ -101,9 +130,46 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     cafe: 0,
   });
 
+  // 70% Bottom Right: Scratchpad & Session Checklist
+  const scratchKey = `pathflow_focus_scratchpad_v1_${userId}`;
+  const checklistKey = `pathflow_focus_checklist_v1_${userId}`;
+  const [scratchpad, setScratchpad] = useState<string>(() => {
+    try {
+      return localStorage.getItem(scratchKey) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [checklist, setChecklist] = useState<SessionChecklistItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(checklistKey);
+      return raw ? (JSON.parse(raw) as SessionChecklistItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [newCheckText, setNewCheckText] = useState('');
+  const [savedToVault, setSavedToVault] = useState(false);
+
   const engineRef = useRef<AmbientSoundEngine | null>(null);
   const lastTickMsRef = useRef<number | null>(null);
   const hasClaimedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(scratchKey, scratchpad);
+    } catch {
+      // ignore
+    }
+  }, [scratchKey, scratchpad]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(checklistKey, JSON.stringify(checklist));
+    } catch {
+      // ignore
+    }
+  }, [checklistKey, checklist]);
 
   useEffect(() => {
     if (open) {
@@ -114,12 +180,16 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         initialMinutes <= MAX_CUSTOM_MINUTES
           ? initialMinutes
           : 50;
+      const freshUnlocks = loadGardenUnlocks(userId);
       setTotalMinutes(mins);
       setCustomMinutesInput(String(mins));
       setCustomTimeOpen(false);
+      setSpecies(pickBestAvailableSpecies(mins, freshUnlocks));
+      setLockedSpeciesHint(null);
       setFocusedSeconds(0);
       setRunning(false);
       setCompletedNow(false);
+      setSavedToVault(false);
       hasClaimedRef.current = false;
       lastTickMsRef.current = null;
     } else {
@@ -128,7 +198,22 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     return () => {
       engineRef.current?.stopAll();
     };
-  }, [open, initialTaskTitle, initialMinutes]);
+  }, [open, initialTaskTitle, initialMinutes, userId]);
+
+  // Ensure selected species remains eligible when user changes duration
+  const applyDurationMinutes = (nextMins: number) => {
+    const safe = clampMinutes(nextMins);
+    setTotalMinutes(safe);
+    setCustomMinutesInput(String(safe));
+    setFocusedSeconds(0);
+    setCompletedNow(false);
+    setLockedSpeciesHint(null);
+    hasClaimedRef.current = false;
+    const ev = evaluateSpeciesAvailability(species, safe, unlocks);
+    if (!ev.canPlant) {
+      setSpecies(pickBestAvailableSpecies(safe, unlocks));
+    }
+  };
 
   const totalSeconds = totalMinutes * 60;
   const secondsLeft = Math.max(0, totalSeconds - focusedSeconds);
@@ -143,7 +228,6 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     const effectiveFocused =
       typeof forceFullSeconds === 'number' ? forceFullSeconds : focusedSeconds;
     const check = evaluateFocusClaimEligibility(totalMinutes, effectiveFocused);
-    // Strict anti-cheat guard: refuse rewarding trees/XP under 80% real focus time
     if (!check.eligible) return;
 
     hasClaimedRef.current = true;
@@ -161,7 +245,6 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     onSessionCompleted(check.creditedMinutes, taskTitle);
   };
 
-  // Real elapsed timer with capped delta (prevents clock-jump cheating while staying smooth)
   useEffect(() => {
     if (!open || !running) {
       lastTickMsRef.current = null;
@@ -172,7 +255,6 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       const now = Date.now();
       const prev = lastTickMsRef.current ?? now;
       lastTickMsRef.current = now;
-      // Cap each tick delta to <= 3s so users cannot cheat by jumping OS clock forward
       const deltaSec = Math.min(3, Math.max(1, Math.round((now - prev) / 1000)));
       setFocusedSeconds((cur) => {
         const next = Math.min(totalSeconds, cur + deltaSec);
@@ -200,7 +282,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       setVolumes({ rain: 0, brown: 0, alpha40: 0, cafe: 0 });
     } else {
       updateChannel('rain', 0.4);
-      updateChannel('alpha40', 0.55);
+      updateChannel('alpha40', 0.5);
     }
   };
 
@@ -208,19 +290,59 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     e.preventDefault();
     const extracted = extractYouTubeVideoId(customYtUrl);
     if (!extracted) {
-      setCustomYtError('Link YouTube chưa hợp lệ — hãy dán dạng youtube.com/watch?v=... hoặc youtu.be/...');
+      setCustomYtError('Link YouTube chưa hợp lệ (youtube.com/watch?v=... hoặc youtu.be/...)');
       return;
     }
     setActiveVideoId(extracted);
     setCustomYtError('');
     setCustomYtUrl('');
+    setMiniPlayerMode('youtube');
+  };
+
+  const handleAddChecklistItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCheckText.trim()) return;
+    setChecklist((prev) => [
+      ...prev,
+      { id: `chk_${Date.now()}`, text: newCheckText.trim(), done: false },
+    ]);
+    setNewCheckText('');
+  };
+
+  const handleSaveNotesToKnowledgeVault = () => {
+    const cleanNote = scratchpad.trim();
+    const checkedLines = checklist.map((c) => `${c.done ? '✓' : '○'} ${c.text}`);
+    if (!cleanNote && checkedLines.length === 0) {
+      onNotify?.('Hãy ghi ít nhất 1 dòng ghi chú hoặc checklist trước khi lưu vào Kho kiến thức.', 'error');
+      return;
+    }
+
+    const combinedText = [
+      cleanNote,
+      checkedLines.length > 0 ? `\nChecklist phiên học:\n${checkedLines.join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const newPack = buildLocalStudyPack({
+      title: `Ghi chú Focus: ${taskTitle.trim() || 'Phiên tập trung'}`,
+      subjectTag: `Focus ${totalMinutes}p`,
+      sourceName: `Focus Sanctuary (${new Date().toLocaleDateString('vi-VN')})`,
+      sourceText: combinedText,
+    });
+
+    const existingPacks = loadStudyPacks(userId);
+    saveStudyPacks(userId, [newPack, ...existingPacks]);
+    setSavedToVault(true);
+    onNotify?.('Đã lưu Ghi chú & Checklist thẳng vào Kho kiến thức (Phòng Ôn Thi AI)!');
+    setTimeout(() => setSavedToVault(false), 3000);
   };
 
   if (!open) return null;
 
   const progress = eligibility.percentCompleted;
   const growth = getGrowthStage(completedNow ? 100 : progress);
-  const radius = 112;
+  const radius = 104;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - (completedNow ? 100 : progress) / 100);
 
@@ -228,16 +350,13 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   const ss = String(secondsLeft % 60).padStart(2, '0');
   const unlockMinsLeft = Math.ceil(eligibility.remainingSecondsToUnlock / 60);
   const anySoundPlaying = Object.values(volumes).some((v) => v > 0);
-  const spMeta = TREE_SPECIES_META[species];
+  const spSpec = getTreeSpeciesSpec(species);
   const activeStation = FOCUS_YOUTUBE_STATIONS.find((s) => s.videoId === activeVideoId);
+  const doneCheckCount = checklist.filter((c) => c.done).length;
 
   return (
     <div className="pf-modal-enter fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-950 text-white flex flex-col overflow-y-auto overflow-x-hidden">
-      {/* Subtle Ambient Aura */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
           className={`absolute -top-24 left-1/2 -translate-x-1/2 w-[540px] h-[540px] rounded-full blur-3xl transition-opacity duration-1000 ${
             running ? 'opacity-35 bg-indigo-500' : 'opacity-15 bg-violet-500'
@@ -245,8 +364,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         />
       </div>
 
-      {/* Top Bar (Never clips on right edge) */}
-      <header className="relative z-10 w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3 border-b border-white/10 shrink-0">
+      {/* Top Bar */}
+      <header className="relative z-10 w-full px-4 sm:px-6 h-15 flex items-center justify-between gap-3 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
             <Trees className="w-4 h-4 text-emerald-300" />
@@ -256,12 +375,16 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               PathFlow Sanctuary · Phòng Focus Đắm Chìm
             </p>
             <p className="text-[10px] text-indigo-200/70 truncate">
-              {growth.label} · Học tối thiểu 80% phiên để trồng cây &amp; nhận điểm
+              Đang gieo: {spSpec.emoji} {spSpec.label} ({spSpec.tierLabel}) · Học ≥ 80% phiên để nở cây
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-[11px] font-bold text-amber-200">
+            <Sparkles className="w-3 h-3" />
+            {availablePoints.toLocaleString('vi-VN')} điểm
+          </span>
           {onOpenFocusPod && (
             <button
               type="button"
@@ -271,7 +394,6 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 onOpenFocusPod();
               }}
               className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-              title="Mở Phòng học chung với bạn bè qua link hoặc mã phòng"
             >
               <Users className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               <span className="hidden sm:inline">Phòng học chung</span>
@@ -280,20 +402,17 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
           <button
             type="button"
             onClick={toggleMuteAll}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/10 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/10 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             title="Bật/tắt tiếng mưa nền offline"
           >
             {anySoundPlaying ? (
-              <>
-                <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                <span className="hidden md:inline">Tiếng mưa đang bật</span>
-              </>
+              <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
             ) : (
-              <>
-                <VolumeX className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                <span className="hidden md:inline">Thêm tiếng mưa</span>
-              </>
+              <VolumeX className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
             )}
+            <span className="hidden lg:inline">
+              {anySoundPlaying ? 'Mưa đang bật' : 'Mưa nền'}
+            </span>
           </button>
           <button
             type="button"
@@ -309,11 +428,10 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         </div>
       </header>
 
-      {/* Main Immersive Center */}
-      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-        {/* Left/Center: Glowing Ring + Living Focus Tree */}
-        <div className="lg:col-span-6 flex flex-col items-center text-center space-y-5">
-          {/* Editable Task Pill */}
+      {/* Main 2-Column Immersive Workspace */}
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-7 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* LEFT COLUMN (6 cols): Timer Ring + Duration Presets + Tier-Gated Species Selector */}
+        <div className="lg:col-span-6 flex flex-col items-center justify-center text-center space-y-4">
           <input
             type="text"
             value={taskTitle}
@@ -322,23 +440,23 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
             className="w-full max-w-md text-center px-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
           />
 
-          {/* Circular Progress + Living Plant */}
-          <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 260 260">
+          {/* Glowing Progress Ring */}
+          <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+            <svg className="w-full h-full -rotate-90" viewBox="0 0 240 240">
               <circle
-                cx="130"
-                cy="130"
+                cx="120"
+                cy="120"
                 r={radius}
                 fill="none"
                 stroke="rgba(255,255,255,0.1)"
                 strokeWidth="10"
               />
               <circle
-                cx="130"
-                cy="130"
+                cx="120"
+                cy="120"
                 r={radius}
                 fill="none"
-                stroke={spMeta.color}
+                stroke={spSpec.color}
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -347,31 +465,31 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               />
             </svg>
 
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-6">
               <div
                 className="transition-transform duration-700"
-                style={{ transform: `scale(${0.75 + growth.stage * 0.12})` }}
+                style={{ transform: `scale(${0.8 + growth.stage * 0.1})` }}
               >
-                <span className="text-4xl drop-shadow-lg" role="img" aria-label={spMeta.label}>
-                  {growth.stage === 1
-                    ? '🌱'
-                    : growth.stage === 2
+                <span className="text-4xl drop-shadow-lg" role="img" aria-label={spSpec.label}>
+                  {growth.stage === 1 && !completedNow
+                    ? spSpec.emoji
+                    : growth.stage === 2 && !completedNow
                     ? '🌿'
-                    : spMeta.emoji}
+                    : spSpec.emoji}
                 </span>
               </div>
-              <p className="text-5xl sm:text-6xl font-bold font-mono tracking-tight tabular-nums">
+              <p className="text-5xl font-bold font-mono tracking-tight tabular-nums">
                 {mm}:{ss}
               </p>
               <span className="text-[11px] font-medium text-indigo-200/85">
                 {completedNow
-                  ? `Đã trồng 1 ${spMeta.label} vào Vườn của bạn!`
-                  : `${progress}% · ${growth.label}`}
+                  ? `Đã trồng ${spSpec.emoji} ${spSpec.label} lên Đảo!`
+                  : `${progress}% · ${spSpec.label}`}
               </span>
             </div>
           </div>
 
-          {/* Species + Duration Presets + Custom Time Picker */}
+          {/* Duration Presets + Custom Picker */}
           <div className="w-full max-w-md space-y-2.5">
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               {DURATION_PRESETS.map((m) => (
@@ -380,24 +498,18 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   type="button"
                   disabled={running || focusedSeconds > 0}
                   onClick={() => {
-                    setTotalMinutes(m);
-                    setCustomMinutesInput(String(m));
+                    applyDurationMinutes(m);
                     setCustomTimeOpen(false);
-                    setFocusedSeconds(0);
-                    setCompletedNow(false);
-                    hasClaimedRef.current = false;
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors disabled:opacity-45 ${
                     totalMinutes === m && !customTimeOpen
                       ? 'bg-white text-zinc-950 border-white shadow-xs'
                       : 'bg-white/5 text-zinc-300 border-white/15 hover:bg-white/10'
                   }`}
-                  title={focusedSeconds > 0 ? 'Bấm đặt lại đồng hồ để đổi thời lượng' : undefined}
                 >
                   {m}p
                 </button>
               ))}
-
               <button
                 type="button"
                 disabled={running || focusedSeconds > 0}
@@ -407,130 +519,80 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1 transition-colors disabled:opacity-45 ${
                   customTimeOpen || !(DURATION_PRESETS as readonly number[]).includes(totalMinutes)
-                    ? 'bg-indigo-500 text-white border-indigo-400 shadow-xs'
+                    ? 'bg-indigo-500 text-white border-indigo-400'
                     : 'bg-white/5 text-indigo-200 border-indigo-400/30 hover:bg-white/10'
                 }`}
-                title="Tự chỉnh số phút tập trung (5 – 180 phút)"
               >
-                <Clock className="w-3 h-3 shrink-0" />
+                <Clock className="w-3 h-3" />
                 <span>
                   {!(DURATION_PRESETS as readonly number[]).includes(totalMinutes)
                     ? `Tự chọn (${totalMinutes}p)`
                     : 'Tự chọn'}
                 </span>
               </button>
-
-              <span className="text-white/20 px-0.5">|</span>
-
-              {(Object.keys(TREE_SPECIES_META) as FocusGardenTree['species'][]).map((sp) => (
-                <button
-                  key={sp}
-                  type="button"
-                  onClick={() => setSpecies(sp)}
-                  className={`px-2.5 py-1.5 rounded-full text-xs border transition-colors ${
-                    species === sp
-                      ? 'bg-indigo-500/30 border-indigo-400 text-white'
-                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
-                  }`}
-                  title={TREE_SPECIES_META[sp].label}
-                >
-                  {TREE_SPECIES_META[sp].emoji}
-                </button>
-              ))}
             </div>
 
             {customTimeOpen && !running && focusedSeconds === 0 && (
-              <div className="p-3.5 rounded-2xl bg-white/[0.07] border border-white/15 backdrop-blur-md space-y-3 text-left">
+              <div className="p-3 rounded-2xl bg-white/[0.07] border border-white/15 backdrop-blur-md space-y-2.5 text-left">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-indigo-200">
-                    Chỉnh thời lượng tự chọn ({MIN_CUSTOM_MINUTES} – {MAX_CUSTOM_MINUTES} phút)
+                    Thời lượng tự chọn (5–180p)
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => {
-                        const next = clampMinutes(totalMinutes - 5);
-                        setTotalMinutes(next);
-                        setCustomMinutesInput(String(next));
-                      }}
-                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white"
+                      onClick={() => applyDurationMinutes(totalMinutes - 5)}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
                       aria-label="Giảm 5 phút"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <div className="flex items-center gap-1 bg-black/30 border border-white/15 rounded-lg px-2 py-1">
-                      <input
-                        type="number"
-                        min={MIN_CUSTOM_MINUTES}
-                        max={MAX_CUSTOM_MINUTES}
-                        value={customMinutesInput}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setCustomMinutesInput(raw);
-                          const parsed = Number(raw);
-                          if (
-                            Number.isFinite(parsed) &&
-                            parsed >= MIN_CUSTOM_MINUTES &&
-                            parsed <= MAX_CUSTOM_MINUTES
-                          ) {
-                            setTotalMinutes(Math.round(parsed));
-                          }
-                        }}
-                        onBlur={() => {
-                          const clamped = clampMinutes(Number(customMinutesInput));
-                          setTotalMinutes(clamped);
-                          setCustomMinutesInput(String(clamped));
-                        }}
-                        aria-label="Nhập số phút tập trung"
-                        className="w-12 bg-transparent text-center text-xs font-bold text-white focus:outline-none tabular-nums"
-                      />
-                      <span className="text-[11px] text-indigo-200/80">phút</span>
-                    </div>
+                    <input
+                      type="number"
+                      min={MIN_CUSTOM_MINUTES}
+                      max={MAX_CUSTOM_MINUTES}
+                      value={customMinutesInput}
+                      onChange={(e) => {
+                        setCustomMinutesInput(e.target.value);
+                        const parsed = Number(e.target.value);
+                        if (
+                          Number.isFinite(parsed) &&
+                          parsed >= MIN_CUSTOM_MINUTES &&
+                          parsed <= MAX_CUSTOM_MINUTES
+                        ) {
+                          applyDurationMinutes(parsed);
+                        }
+                      }}
+                      onBlur={() => applyDurationMinutes(Number(customMinutesInput))}
+                      className="w-14 py-1 rounded-lg bg-black/30 border border-white/15 text-center text-xs font-bold tabular-nums"
+                    />
                     <button
                       type="button"
-                      onClick={() => {
-                        const next = clampMinutes(totalMinutes + 5);
-                        setTotalMinutes(next);
-                        setCustomMinutesInput(String(next));
-                      }}
-                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white"
+                      onClick={() => applyDurationMinutes(totalMinutes + 5)}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
                       aria-label="Tăng 5 phút"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
-
                 <input
                   type="range"
                   min={MIN_CUSTOM_MINUTES}
                   max={MAX_CUSTOM_MINUTES}
                   step={5}
                   value={totalMinutes}
-                  onChange={(e) => {
-                    const val = clampMinutes(Number(e.target.value));
-                    setTotalMinutes(val);
-                    setCustomMinutesInput(String(val));
-                  }}
-                  aria-label="Thanh trượt chọn thời lượng phút"
+                  onChange={(e) => applyDurationMinutes(Number(e.target.value))}
                   className="w-full accent-indigo-400 cursor-pointer"
                 />
-
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1">
+                <div className="flex items-center justify-between">
+                  <div className="flex gap-1">
                     {CUSTOM_QUICK_PICKS.map((m) => (
                       <button
                         key={m}
                         type="button"
-                        onClick={() => {
-                          setTotalMinutes(m);
-                          setCustomMinutesInput(String(m));
-                        }}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors ${
-                          totalMinutes === m
-                            ? 'bg-indigo-500 text-white'
-                            : 'bg-white/10 text-zinc-300 hover:bg-white/20'
-                        }`}
+                        onClick={() => applyDurationMinutes(m)}
+                        className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold"
                       >
                         {m}p
                       </button>
@@ -539,18 +601,125 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setCustomTimeOpen(false)}
-                    className="text-[11px] font-semibold text-emerald-300 hover:text-emerald-200"
+                    className="text-[11px] font-semibold text-emerald-300"
                   >
                     Xong ✓
                   </button>
                 </div>
               </div>
             )}
+
+            {/* Tier-Gated Species Selector (Dims rare trees when duration < 45p / < 90p!) */}
+            <div className="p-3 rounded-2xl bg-white/[0.05] border border-white/10 space-y-2 text-left">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-indigo-100">
+                  Chọn giống cây theo thời lượng
+                </span>
+                <span className="text-[10px] text-indigo-200/75">
+                  15p Cơ bản · 45p Trung bình · 90p Hiếm
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {TREE_SPECIES_CATALOG.map((sp) => {
+                  const ev = evaluateSpeciesAvailability(sp.id, totalMinutes, unlocks);
+                  const isSelected = species === sp.id;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      disabled={running}
+                      onClick={() => {
+                        if (ev.lockedByPoints) {
+                          setLockedSpeciesHint({ speciesId: sp.id, reason: 'points' });
+                          return;
+                        }
+                        if (ev.lockedByDuration) {
+                          setLockedSpeciesHint({ speciesId: sp.id, reason: 'duration' });
+                          return;
+                        }
+                        setSpecies(sp.id);
+                        setLockedSpeciesHint(null);
+                      }}
+                      className={`relative px-2 py-1.5 rounded-xl border text-left transition-all flex items-center gap-1.5 ${
+                        isSelected
+                          ? 'bg-indigo-500/30 border-indigo-400 text-white shadow-xs'
+                          : ev.canPlant
+                          ? 'bg-white/5 border-white/10 text-zinc-200 hover:bg-white/10'
+                          : 'bg-black/25 border-white/5 text-zinc-400 opacity-50 hover:opacity-80'
+                      }`}
+                    >
+                      <span className="text-base shrink-0">{sp.emoji}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-bold truncate leading-tight">{sp.label}</p>
+                        <p className="text-[9px] text-indigo-200/75 truncate leading-tight mt-0.5">
+                          {ev.lockedByPoints
+                            ? `🔒 ${sp.unlockCost}đ`
+                            : ev.lockedByDuration
+                            ? `🔒 ≥${sp.minMinutes}p`
+                            : `${sp.minMinutes}p+`}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Contextual motivation prompt when user clicks a locked high-tier tree */}
+              {lockedSpeciesHint && (() => {
+                const target = getTreeSpeciesSpec(lockedSpeciesHint.speciesId);
+                return (
+                  <div className="p-2.5 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-amber-100 leading-snug">
+                      {lockedSpeciesHint.reason === 'duration' ? (
+                        <>
+                          {target.emoji} <strong>{target.label}</strong> cần phiên học tối thiểu{' '}
+                          <strong>{target.minMinutes} phút</strong> để nở rộ!
+                        </>
+                      ) : (
+                        <>
+                          Mở khóa {target.emoji} <strong>{target.label}</strong> bằng{' '}
+                          <strong>{target.unlockCost} điểm thưởng</strong> (bạn đang có {availablePoints}đ).
+                        </>
+                      )}
+                    </span>
+                    {lockedSpeciesHint.reason === 'duration' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applyDurationMinutes(target.minMinutes);
+                          setSpecies(target.id);
+                          setLockedSpeciesHint(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[10px] shrink-0"
+                      >
+                        Nâng lên {target.minMinutes}p
+                      </button>
+                    ) : onUnlockSpecies && availablePoints >= target.unlockCost ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUnlockSpecies(target.id, target.unlockCost, `${target.emoji} ${target.label}`);
+                          setUnlocksTick((v) => v + 1);
+                          if (totalMinutes >= target.minMinutes) {
+                            setSpecies(target.id);
+                          }
+                          setLockedSpeciesHint(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-400 text-slate-950 font-bold text-[10px] shrink-0"
+                      >
+                        Mở ngay · {target.unlockCost}đ
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })()}
+            </div>
           </div>
 
-          {/* Main Controls + Anti-Cheat Reward Lock */}
-          <div className="flex flex-col items-center gap-2.5 pt-1 w-full">
-            <div className="flex flex-wrap items-center justify-center gap-3">
+          {/* Primary Play / Claim Controls + 80% Anti-Cheat Lock */}
+          <div className="flex flex-col items-center gap-2 w-full">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -563,7 +732,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   }
                   setRunning((r) => !r);
                 }}
-                className="px-7 py-3 rounded-2xl text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30 inline-flex items-center gap-2 transition-all"
+                className="px-7 py-2.5 rounded-2xl text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30 inline-flex items-center gap-2 transition-all"
               >
                 {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                 {completedNow ? 'Trồng cây mới' : running ? 'Tạm dừng' : 'Bắt đầu tập trung'}
@@ -577,8 +746,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   setFocusedSeconds(0);
                   hasClaimedRef.current = false;
                 }}
-                className="p-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-zinc-200"
-                title="Đặt lại đồng hồ (không nhận cây)"
+                className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-zinc-200"
+                title="Đặt lại đồng hồ"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -587,211 +756,285 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 <button
                   type="button"
                   onClick={() => finishFocusSession()}
-                  className="px-4 py-3 rounded-2xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white shadow-md shadow-emerald-500/25 inline-flex items-center gap-1.5 transition-colors"
+                  className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white shadow-md inline-flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Hoàn thành &amp; Nhận cây ({eligibility.creditedMinutes}p)
+                  Nhận {spSpec.emoji} ({eligibility.creditedMinutes}p)
                 </button>
               )}
             </div>
 
             {!completedNow && !eligibility.eligible && (
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-indigo-200/80">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-indigo-200/80">
                 <Lock className="w-3 h-3 text-amber-300 shrink-0" />
                 <span>
-                  Cần tập trung tối thiểu <strong>80% phiên</strong> (còn{' '}
-                  <strong>{unlockMinsLeft} phút</strong>) để mở khóa Cây &amp; Điểm thưởng
+                  Học tối thiểu <strong>80% phiên</strong> (còn <strong>{unlockMinsLeft} phút</strong>) để mở khóa {spSpec.emoji} &amp; điểm
                 </span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right: Dual Music Studio (YouTube Piano & Rain Default + Offline Web Audio Mixer) */}
-        <div className="lg:col-span-6 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-md p-4 sm:p-5 space-y-4">
-          {/* Audio Source Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex p-1 rounded-xl bg-black/30 border border-white/10">
-              <button
-                type="button"
-                onClick={() => setAudioTab('youtube')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
-                  audioTab === 'youtube'
-                    ? 'bg-indigo-500 text-white shadow-xs'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
-              >
-                <Music className="w-3.5 h-3.5" />
-                <span>Piano &amp; Mưa (YouTube)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAudioTab('mixer')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
-                  audioTab === 'mixer'
-                    ? 'bg-indigo-500 text-white shadow-xs'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Trộn âm Offline</span>
-              </button>
-            </div>
-            <span className="text-[10px] text-indigo-200/70">
-              {audioTab === 'youtube' ? 'Dễ nghe · Có thể trộn thêm mưa offline' : 'Chạy không cần mạng'}
-            </span>
-          </div>
-
-          {audioTab === 'youtube' ? (
-            <div className="space-y-3.5">
-              {/* Curated Station Chips */}
-              <div className="grid grid-cols-2 gap-2">
-                {FOCUS_YOUTUBE_STATIONS.map((st) => {
-                  const selected = activeVideoId === st.videoId;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveVideoId(st.videoId);
-                        setCustomYtError('');
-                      }}
-                      className={`p-2.5 rounded-xl border text-left transition-all ${
-                        selected
-                          ? 'border-indigo-400 bg-indigo-500/20 text-white'
-                          : 'border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10'
-                      }`}
-                    >
-                      <p className="text-xs font-semibold flex items-center gap-1.5 truncate">
-                        <span>{st.emoji}</span>
-                        <span className="truncate">{st.label}</span>
-                      </p>
-                      <p className="text-[10px] text-zinc-400 truncate mt-0.5">
-                        {st.subtitle}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Embedded Privacy-Enhanced YouTube Player (Verified Permanent VODs) */}
-              <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-white/15 bg-black/50 shadow-inner">
-                <iframe
-                  key={activeVideoId}
-                  src={buildYouTubeEmbedUrl(activeVideoId)}
-                  title={activeStation?.label || 'Nhạc tập trung YouTube'}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                <span className="truncate">
-                  Đang chọn: <strong className="text-indigo-200">{activeStation?.label || 'Video YouTube tuỳ chỉnh'}</strong>
+        {/* RIGHT COLUMN (6 cols): 30% Compact Mini-Player TOP + 70% Scratchpad & Checklist BOTTOM */}
+        <div className="lg:col-span-6 flex flex-col gap-3.5 min-h-[520px]">
+          {/* TOP ~30%: Compact Mini Music Player */}
+          <div className="rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-md p-3.5 space-y-2.5 shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-7 h-7 rounded-lg bg-indigo-500/30 border border-indigo-400/30 flex items-center justify-center shrink-0">
+                  <Music className="w-3.5 h-3.5 text-indigo-200" />
                 </span>
-                <a
-                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(activeVideoId)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-indigo-300 hover:text-white underline shrink-0 ml-2"
-                >
-                  Mở trên YouTube ↗
-                </a>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold truncate">
+                    {activeStation ? `${activeStation.emoji} ${activeStation.label}` : 'Nhạc tập trung YouTube'}
+                  </p>
+                  <p className="text-[10px] text-indigo-200/70 truncate">
+                    Mini-Player gọn gàng · Có thể thu gọn để lấy chỗ ghi chú
+                  </p>
+                </div>
               </div>
 
-              {/* Paste Custom YouTube Link */}
-              <form onSubmit={handleApplyCustomYoutube} className="space-y-1.5">
-                <div className="flex gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMiniPlayerMode((m) => (m === 'youtube' ? 'collapsed' : 'youtube'))
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border inline-flex items-center gap-1 ${
+                    miniPlayerMode === 'youtube'
+                      ? 'bg-indigo-500 border-indigo-400 text-white'
+                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  <span>{miniPlayerMode === 'youtube' ? 'Thu gọn' : 'Mở nhạc'}</span>
+                  {miniPlayerMode === 'youtube' ? (
+                    <ChevronUp className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMiniPlayerMode((m) => (m === 'mixer' ? 'collapsed' : 'mixer'))}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border inline-flex items-center gap-1 ${
+                    miniPlayerMode === 'mixer'
+                      ? 'bg-emerald-500/30 border-emerald-400/40 text-emerald-100'
+                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  <Sliders className="w-3 h-3" />
+                  <span>Offline</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 4 Quick Station Chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {FOCUS_YOUTUBE_STATIONS.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveVideoId(st.videoId);
+                    setMiniPlayerMode('youtube');
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
+                    activeVideoId === st.videoId
+                      ? 'bg-indigo-500/35 border-indigo-400 text-white'
+                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  {st.emoji} {st.label}
+                </button>
+              ))}
+            </div>
+
+            {miniPlayerMode === 'youtube' && (
+              <div className="space-y-2 pt-0.5">
+                <div className="rounded-xl overflow-hidden border border-white/10 bg-black h-36">
+                  <iframe
+                    key={activeVideoId}
+                    src={buildYouTubeEmbedUrl(activeVideoId)}
+                    title="Mini-Player nhạc tập trung"
+                    className="w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+                <form onSubmit={handleApplyCustomYoutube} className="flex gap-1.5">
                   <div className="relative flex-1">
-                    <Link2 className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Link2 className="w-3 h-3 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={customYtUrl}
-                      onChange={(e) => {
-                        setCustomYtUrl(e.target.value);
-                        if (customYtError) setCustomYtError('');
-                      }}
-                      placeholder="Hoặc dán link YouTube nhạc tập trung bạn thích..."
-                      className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white/10 border border-white/15 text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                      onChange={(e) => setCustomYtUrl(e.target.value)}
+                      placeholder="Hoặc dán link YouTube nhạc bạn thích..."
+                      className="w-full pl-7 pr-2.5 py-1.5 rounded-lg bg-black/30 border border-white/10 text-[11px] text-white placeholder:text-zinc-500"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 border border-white/15 text-white shrink-0 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold"
                   >
                     Phát
                   </button>
-                </div>
-                {customYtError && (
-                  <p className="text-[11px] text-rose-300">{customYtError}</p>
-                )}
-              </form>
-            </div>
-          ) : (
-            <div className="space-y-3">
+                </form>
+                {customYtError && <p className="text-[10px] text-rose-300">{customYtError}</p>}
+              </div>
+            )}
+
+            {miniPlayerMode === 'mixer' && (
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                {AMBIENT_CHANNELS.map((ch) => {
+                  const pct = Math.round((volumes[ch.id] ?? 0) * 100);
+                  return (
+                    <div
+                      key={ch.id}
+                      className="p-2 rounded-xl bg-black/25 border border-white/10 space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-semibold truncate">
+                          {ch.emoji} {ch.label}
+                        </span>
+                        <span className="tabular-nums text-indigo-200">{pct}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={pct}
+                        onChange={(e) => updateChannel(ch.id, Number(e.target.value) / 100)}
+                        className="w-full accent-indigo-400 cursor-pointer"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* BOTTOM ~70%: Session Checklist + Scratchpad Quick Notes -> 1-Click Save to Knowledge Vault */}
+          <div className="flex-1 rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-md p-4 flex flex-col gap-3.5 min-h-[340px]">
+            {/* Session Checklist */}
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold flex items-center gap-1.5 text-indigo-200">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  Bộ trộn Âm thanh Offline (Web Audio)
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <ListChecks className="w-4 h-4 text-emerald-300" />
+                  <span>Checklist việc cần làm phiên này</span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateChannel('rain', 0.4);
-                    updateChannel('alpha40', 0.6);
-                    updateChannel('brown', 0.15);
-                    updateChannel('cafe', 0);
-                  }}
-                  className="text-[11px] text-indigo-300 hover:text-white font-semibold underline"
-                >
-                  Nạp preset "Piano &amp; Mưa êm"
-                </button>
+                <span className="text-[10px] font-semibold text-indigo-200/80">
+                  {doneCheckCount}/{checklist.length} xong
+                </span>
               </div>
 
-              {AMBIENT_CHANNELS.map((ch) => {
-                const vol = volumes[ch.id];
-                const active = vol > 0;
-                return (
-                  <div
-                    key={ch.id}
-                    className={`p-3 rounded-xl border transition-colors ${
-                      active
-                        ? 'border-indigo-400/50 bg-indigo-500/15'
-                        : 'border-white/10 bg-white/5'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
+              <form onSubmit={handleAddChecklistItem} className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={newCheckText}
+                  onChange={(e) => setNewCheckText(e.target.value)}
+                  placeholder="Thêm việc nhỏ cần giải quyết xong trong phiên này..."
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-black/30 border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-indigo-400"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-bold shrink-0"
+                >
+                  + Thêm
+                </button>
+              </form>
+
+              {checklist.length > 0 && (
+                <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                  {checklist.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/20 border border-white/8 text-xs group"
+                    >
                       <button
                         type="button"
-                        onClick={() => updateChannel(ch.id, active ? 0 : 0.55)}
-                        className="flex items-center gap-2 text-left"
+                        onClick={() =>
+                          setChecklist((prev) =>
+                            prev.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c))
+                          )
+                        }
+                        className="flex items-center gap-2 min-w-0 flex-1 text-left"
                       >
-                        <span className="text-base">{ch.emoji}</span>
-                        <div>
-                          <p className="text-xs font-semibold text-white">{ch.label}</p>
-                          <p className="text-[10px] text-zinc-400">{ch.subtitle}</p>
-                        </div>
+                        {item.done ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        ) : (
+                          <Circle className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        )}
+                        <span
+                          className={`truncate ${
+                            item.done ? 'line-through text-zinc-500' : 'text-zinc-100'
+                          }`}
+                        >
+                          {item.text}
+                        </span>
                       </button>
-                      <span className="text-[11px] font-mono text-indigo-200 tabular-nums">
-                        {Math.round(vol * 100)}%
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setChecklist((prev) => prev.filter((c) => c.id !== item.id))
+                        }
+                        className="text-zinc-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                        aria-label="Xóa đầu việc"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={vol}
-                      onChange={(e) => updateChannel(ch.id, Number(e.target.value))}
-                      className="w-full accent-indigo-400"
-                      aria-label={`Âm lượng ${ch.label}`}
-                    />
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+
+            {/* Scratchpad Quick Notes */}
+            <div className="flex-1 flex flex-col gap-1.5 pt-2 border-t border-white/10">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <NotebookPen className="w-4 h-4 text-amber-300" />
+                  <span>Ghi chú nhanh (Scratchpad)</span>
+                </label>
+                <span className="text-[10px] text-indigo-200/70">
+                  Tự lưu nháp · {scratchpad.length} ký tự
+                </span>
+              </div>
+              <textarea
+                value={scratchpad}
+                onChange={(e) => setScratchpad(e.target.value)}
+                placeholder="Ghi nhanh công thức, ý chính bài học, hoặc câu hỏi nảy ra trong lúc tập trung... Khi xong bấm nút bên dưới để lưu thẳng vào Kho kiến thức!"
+                className="flex-1 min-h-[120px] w-full p-3 rounded-xl bg-black/30 border border-white/10 text-xs text-zinc-100 placeholder:text-zinc-500 leading-relaxed resize-none focus:outline-none focus:border-amber-300/60"
+              />
+            </div>
+
+            {/* 1-Click Save Scratchpad to Knowledge Vault */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-[10px] text-indigo-200/70">
+                Tự tạo thẻ ôn tập &amp; tóm tắt trong Phòng Ôn Thi AI
+              </span>
+              <button
+                type="button"
+                onClick={handleSaveNotesToKnowledgeVault}
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                  savedToVault
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'
+                }`}
+              >
+                {savedToVault ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Đã lưu vào Kho kiến thức!</span>
+                  </>
+                ) : (
+                  <>
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                    <span>Lưu ghi chú vào Kho kiến thức</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       </main>
     </div>

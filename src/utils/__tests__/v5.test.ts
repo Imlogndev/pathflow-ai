@@ -163,7 +163,7 @@ describe('V5 90-Day Consistency Heatmap, Focus Garden & Ambient Audio', () => {
     expect(getGrowthStage(50).stage).toBe(3);
     expect(getGrowthStage(80).stage).toBe(4);
     expect(getGrowthStage(100).stage).toBe(5);
-    expect(Object.keys(TREE_SPECIES_META)).toHaveLength(4);
+    expect(Object.keys(TREE_SPECIES_META)).toHaveLength(9);
   });
 
   it('exposes 4 ambient focus sound channels and safely no-ops audio/confetti in Node', () => {
