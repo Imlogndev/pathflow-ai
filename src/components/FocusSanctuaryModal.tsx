@@ -118,8 +118,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     reason: 'duration' | 'points';
   } | null>(null);
 
-  // Compact Mini Music Player (top 30% of right column)
-  const [miniPlayerMode, setMiniPlayerMode] = useState<'collapsed' | 'youtube' | 'mixer'>('youtube');
+  // Compact Mini Music Player (starts sleek collapsed so Scratchpad & Checklist get 70%+ space!)
+  const [miniPlayerMode, setMiniPlayerMode] = useState<'collapsed' | 'youtube' | 'mixer'>('collapsed');
   const [activeVideoId, setActiveVideoId] = useState<string>(FOCUS_YOUTUBE_STATIONS[0].videoId);
   const [customYtUrl, setCustomYtUrl] = useState('');
   const [customYtError, setCustomYtError] = useState('');
@@ -335,7 +335,6 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     saveStudyPacks(userId, [newPack, ...existingPacks]);
     setSavedToVault(true);
     onNotify?.('Đã lưu Ghi chú & Checklist thẳng vào Kho kiến thức (Phòng Ôn Thi AI)!');
-    setTimeout(() => setSavedToVault(false), 3000);
   };
 
   if (!open) return null;
@@ -1001,11 +1000,23 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               </div>
               <textarea
                 value={scratchpad}
-                onChange={(e) => setScratchpad(e.target.value)}
+                onChange={(e) => {
+                  setScratchpad(e.target.value);
+                  if (savedToVault) setSavedToVault(false);
+                }}
                 placeholder="Ghi nhanh công thức, ý chính bài học, hoặc câu hỏi nảy ra trong lúc tập trung... Khi xong bấm nút bên dưới để lưu thẳng vào Kho kiến thức!"
-                className="flex-1 min-h-[120px] w-full p-3 rounded-xl bg-black/30 border border-white/10 text-xs text-zinc-100 placeholder:text-zinc-500 leading-relaxed resize-none focus:outline-none focus:border-amber-300/60"
+                className="flex-1 min-h-[150px] w-full p-3 rounded-xl bg-black/30 border border-white/10 text-xs text-zinc-100 placeholder:text-zinc-500 leading-relaxed resize-none focus:outline-none focus:border-amber-300/60"
               />
             </div>
+
+            {savedToVault && (
+              <div className="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-semibold text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                <span>
+                  Đã lưu thành công vào <strong>Phòng Ôn Thi AI (Kho kiến thức)</strong> kèm Mindmap &amp; Flashcard SM-2!
+                </span>
+              </div>
+            )}
 
             {/* 1-Click Save Scratchpad to Knowledge Vault */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -1014,8 +1025,9 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               </span>
               <button
                 type="button"
+                disabled={savedToVault}
                 onClick={handleSaveNotesToKnowledgeVault}
-                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all disabled:opacity-90 ${
                   savedToVault
                     ? 'bg-emerald-500 text-white'
                     : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'

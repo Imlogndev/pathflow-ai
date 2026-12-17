@@ -216,7 +216,7 @@ html[data-mood="vintage"] aside .bg-zinc-900 svg {
 html[data-font-style="serif"] h1,
 html[data-font-style="serif"] h2,
 html[data-font-style="serif"] h3 {
-  font-family: Georgia, Cambria, "Times New Roman", serif;
+  font-family: 'Lora', Georgia, Cambria, "Times New Roman", serif;
 }
 
 html[data-icon-shape="bubbly"] .pf-icon-badge {
