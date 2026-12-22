@@ -1068,9 +1068,9 @@
     "semantic_hash": ""
   },
   "supabase/v8_investor_production.sql": {
-    "mtime": 1797432159.5315928,
-    "seen": 1797925785.206578,
-    "ast_hash": "",
+    "mtime": 1797928064.2031326,
+    "seen": 1797929770.5663602,
+    "ast_hash": "dfad68fe296104165f7f5d44f5272bc1",
     "semantic_hash": ""
   },
   "src/utils/__tests__/liveAuditFixes.test.ts": {
@@ -1107,6 +1107,12 @@
     "mtime": 1797929747.380089,
     "seen": 1797929767.4908063,
     "ast_hash": "3d29ac315c6c860023bcd0d6dd61367a",
+    "semantic_hash": ""
+  },
+  "supabase/pro_plan_upgrade.sql": {
+    "mtime": 1797928064.1749434,
+    "seen": 1797929770.5663602,
+    "ast_hash": "db9198551b00575117f4736654106350",
     "semantic_hash": ""
   },
   "package-lock.json": {

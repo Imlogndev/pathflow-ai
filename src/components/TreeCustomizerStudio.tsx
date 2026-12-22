@@ -761,9 +761,9 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   return (
     <div className="pf-view-enter max-w-6xl mx-auto space-y-5">
       <section className="rounded-3xl border border-zinc-800 bg-[#0d1322] text-white shadow-[0_24px_80px_-28px_rgba(2,6,23,0.75)] overflow-hidden">
-        {/* Top Bar (Responsive flex-wrap so mobile title never crushes to "T...") */}
-        <div className="px-4 sm:px-6 min-h-14 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        {/* Top Bar (Stacks cleanly on mobile so title always has full width) */}
+        <div className="px-4 sm:px-6 min-h-14 py-3 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center shrink-0">
               <Trees className="w-4 h-4 text-amber-300" />
             </div>
