@@ -45,6 +45,7 @@ import {
   updateAccountPassword,
 } from './services/cloudService';
 import { exportAppDataToJson, validateImportedData } from './utils/storage';
+import { shouldUseCloudSync } from './utils/accounts';
 import {
   generateBalancedWeekSchedule,
   generateTermScheduleRange,
@@ -271,6 +272,17 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() =>
     extractFocusPodCodeFromWindow() ? 'focus-rooms' : 'overview'
   );
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+
+  // Reset scroll position to top whenever switching primary workspace tabs
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }, [activeTab]);
   const [selectedRoadmapId, setSelectedRoadmapId] = useState<string | null>(
     () => initialLocalSession.current?.data.roadmaps[0]?.id ?? null
   );
@@ -1950,7 +1962,7 @@ export function App() {
         onInstallPwa={handleInstallPwa}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        syncMode={isCloud ? 'cloud' : 'local'}
+        syncMode={shouldUseCloudSync(isCloud, activeAccount) ? 'cloud' : 'local'}
         syncStatus={syncStatus}
       />
 
@@ -2012,7 +2024,7 @@ export function App() {
           <div className="px-4 sm:px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-500">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="truncate">
+              <span className="leading-snug">
                 Bạn đang dùng thử ở <strong>Chế độ Trải nghiệm (lưu trên máy)</strong> — Đăng ký miễn phí 10s để giữ nguyên lịch này &amp; đồng bộ điện thoại!
               </span>
             </div>
@@ -2145,7 +2157,7 @@ export function App() {
         )}
 
         {/* Main workspace content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
+        <main ref={mainScrollRef} className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
           <div key={activeTab} className="pf-view-enter">
           <Suspense
             fallback={
@@ -2828,7 +2840,11 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 right-4 lg:right-5 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg text-xs font-medium text-zinc-800 dark:text-zinc-100 max-w-md"
+          className={`fixed ${
+            sanctuaryTarget.open
+              ? 'top-16 right-4 lg:right-5'
+              : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 right-4 lg:right-5'
+          } z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg text-xs font-medium text-zinc-800 dark:text-zinc-100 max-w-md`}
         >
           {toast.type === 'success' ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />

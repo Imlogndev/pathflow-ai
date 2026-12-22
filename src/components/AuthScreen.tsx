@@ -19,10 +19,6 @@ import {
   Calendar,
   BookOpen,
   Headphones,
-  Check,
-  Copy,
-  RefreshCw,
-  ChevronDown,
   AlertCircle,
 } from 'lucide-react';
 import { AppData, FocusStyle, UserAccount, UserMode } from '../types';
@@ -151,9 +147,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     callbackUrl: getSupabaseOAuthCallbackUrl(),
   });
   const [showGoogleSetupPanel, setShowGoogleSetupPanel] = useState(false);
-  const [showAdminGuide, setShowAdminGuide] = useState(false);
-  const [checkingGoogle, setCheckingGoogle] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Login fields
   const [loginIdentifier, setLoginIdentifier] = useState(isCloud ? '' : 'demo');
@@ -203,32 +196,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         setRegUserMode(found.defaultMode);
         break;
       }
-    }
-  };
-
-  const handleCopyText = async (value: string, key: string) => {
-    if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedField(key);
-      setTimeout(() => setCopiedField((prev) => (prev === key ? null : prev)), 2000);
-    } catch {
-      // ignore clipboard fallback
-    }
-  };
-
-  const handleRecheckGoogleStatus = async () => {
-    setCheckingGoogle(true);
-    setError('');
-    try {
-      const fresh = await checkGoogleOAuthStatus(true);
-      setGoogleStatus(fresh);
-      if (fresh.enabled) {
-        setShowGoogleSetupPanel(false);
-        setInfoMessage('Cổng Google OAuth đã sẵn sàng! Bạn có thể bấm "Tiếp tục với Google" ngay bây giờ.');
-      }
-    } finally {
-      setCheckingGoogle(false);
     }
   };
 
@@ -380,9 +347,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       setSubmitting(false);
     }
   };
-
-  const siteOrigin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://pathflower.vercel.app';
 
   return (
     <div className="min-h-screen relative overflow-x-clip bg-zinc-50 dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 flex flex-col justify-center p-4 sm:p-6 lg:p-8">
@@ -637,96 +601,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   )}
                 </button>
 
-                {/* Graceful inline panel when Supabase Google Provider is not yet enabled (NEVER crashes to JSON 400 page) */}
+                {/* Graceful inline notice when Supabase Google Provider is not yet enabled */}
                 {showGoogleSetupPanel && (
-                  <div className="mt-3 rounded-2xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/25 p-4 space-y-3 text-xs">
+                  <div className="mt-3 rounded-2xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/25 p-3.5 text-xs">
                     <div className="flex items-start gap-2.5">
                       <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                       <div className="space-y-1 min-w-0">
                         <p className="font-semibold text-amber-950 dark:text-amber-100">
-                          Cổng đăng nhập Google chưa được kích hoạt trên máy chủ Cloud
+                          Đăng nhập nhanh với Google hiện đang bảo trì
                         </p>
                         <p className="text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-200/80">
-                          Bạn có thể đăng nhập hoặc tạo tài khoản ngay bằng{' '}
-                          <strong>Email / Tên đăng nhập</strong> bên dưới — dữ liệu vẫn đồng bộ Cloud đầy đủ.
+                          Vui lòng đăng nhập hoặc tạo tài khoản bằng{' '}
+                          <strong>Email / Tên đăng nhập</strong> bên dưới — dữ liệu vẫn đồng bộ Cloud đầy đủ trên mọi thiết bị.
                         </p>
                       </div>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowAdminGuide((v) => !v)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-500/30 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-zinc-800 transition-colors"
-                      >
-                        <span>Hướng dẫn bật Google Login (Admin · 2 phút)</span>
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform ${
-                            showAdminGuide ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleRecheckGoogleStatus}
-                        disabled={checkingGoogle}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-500/15 transition-colors disabled:opacity-60"
-                      >
-                        <RefreshCw
-                          className={`w-3 h-3 ${checkingGoogle ? 'animate-spin' : ''}`}
-                        />
-                        <span>Kiểm tra lại</span>
-                      </button>
-                    </div>
-
-                    {showAdminGuide && (
-                      <div className="pt-2 border-t border-amber-200/70 dark:border-amber-500/20 space-y-2.5 text-[11px] text-amber-900/90 dark:text-amber-100/85">
-                        <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
-                          <li>
-                            Vào <strong>Google Cloud Console → APIs &amp; Services → Credentials</strong> → Tạo{' '}
-                            <strong>OAuth 2.0 Client ID (Web application)</strong>.
-                          </li>
-                          <li>
-                            Thêm đúng <strong>Authorized redirect URI</strong> bên dưới vào Google Cloud:
-                          </li>
-                        </ol>
-
-                        {googleStatus.callbackUrl && (
-                          <div className="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-zinc-900 border border-amber-200/80 dark:border-zinc-700">
-                            <code className="text-[10px] font-mono text-zinc-700 dark:text-zinc-200 truncate flex-1">
-                              {googleStatus.callbackUrl}
-                            </code>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(googleStatus.callbackUrl, 'callback')}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px] font-semibold shrink-0"
-                            >
-                              {copiedField === 'callback' ? (
-                                <>
-                                  <Check className="w-3 h-3" />
-                                  Đã chép
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3 h-3" />
-                                  Sao chép
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-
-                        <p className="leading-relaxed">
-                          3. Mở <strong>Supabase Dashboard → Authentication → Sign In / Providers → Google</strong>, bật{' '}
-                          <strong>Enable Sign in with Google</strong>, dán <strong>Client ID</strong> &amp;{' '}
-                          <strong>Client Secret</strong>, đồng thời đảm bảo <strong>Site URL</strong> là{' '}
-                          <code className="px-1 py-0.5 rounded bg-white/80 dark:bg-zinc-900 font-mono text-[10px]">
-                            {siteOrigin}
-                          </code>{' '}
-                          rồi bấm <strong>Save</strong>.
-                        </p>
-                      </div>
-                    )}
                   </div>
                 )}
 

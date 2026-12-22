@@ -446,6 +446,256 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
 
   const skyMeta = TREE_SKY_META[config.skyId];
 
+  const workshopControls = (
+    <>
+      {/* Dock Sub-Tabs: Không khí vs Tự Custom */}
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5 border border-white/10 shrink-0">
+        <button
+          type="button"
+          onClick={() => setDockTab('style')}
+          className={`py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+            dockTab === 'style'
+              ? 'bg-amber-300 text-slate-950'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          Không khí
+        </button>
+        <button
+          type="button"
+          onClick={() => setDockTab('custom')}
+          className={`py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+            dockTab === 'custom'
+              ? 'bg-amber-300 text-slate-950'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          Tự Custom 🎨
+        </button>
+      </div>
+
+      {dockTab === 'style' ? (
+        <>
+          {/* Sky Mood */}
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Sun className="w-3 h-3 text-amber-300" />
+              Bầu trời
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(Object.keys(TREE_SKY_META) as CustomTreeSkyId[]).map((skyId) => {
+                const active = config.skyId === skyId;
+                return (
+                  <button
+                    key={skyId}
+                    type="button"
+                    onClick={() => updateConfig({ skyId })}
+                    className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
+                      active
+                        ? 'border-amber-300 bg-amber-300/20 text-white'
+                        : 'border-white/15 bg-white/8 text-slate-200 hover:bg-white/15'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
+                      style={{ backgroundColor: TREE_SKY_META[skyId].swatch }}
+                    />
+                    <span className="truncate">{TREE_SKY_META[skyId].label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Quick Tree Color Palettes */}
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Palette className="w-3 h-3 text-emerald-300" />
+              Bảng màu có sẵn
+            </p>
+            <div className="flex items-center justify-between gap-1.5">
+              {(Object.keys(TREE_PALETTE_META) as CustomTreePaletteId[]).map((pid) => {
+                const active = !config.useCustomColors && config.paletteId === pid;
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => updateConfig({ paletteId: pid, useCustomColors: false })}
+                    title={TREE_PALETTE_META[pid].label}
+                    className={`w-8 h-8 rounded-full border-2 transition-transform ${
+                      active ? 'border-amber-300 scale-110' : 'border-white/25 hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: TREE_PALETTE_META[pid].primary }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Particle Effects */}
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Snowflake className="w-3 h-3 text-sky-300" />
+              Hiệu ứng không khí
+            </p>
+            <div className="grid grid-cols-2 gap-1">
+              {(
+                [
+                  { id: 'snow', label: '❄️ Tuyết' },
+                  { id: 'fireflies', label: '✨ Đom đóm' },
+                  { id: 'petals', label: '🌸 Hoa rơi' },
+                  { id: 'none', label: 'Tắt hạt' },
+                ] as { id: CustomParticleMode; label: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => updateConfig({ particleMode: m.id })}
+                  className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold border transition-colors ${
+                    config.particleMode === m.id
+                      ? 'border-amber-300 bg-amber-300/20 text-amber-100'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Sliders */}
+          <div className="space-y-2 pt-1 border-t border-white/10">
+            <div>
+              <div className="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Mật độ hạt</span>
+                <span className="tabular-nums">{config.particleDensity}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={config.particleDensity}
+                onChange={(e) => updateConfig({ particleDensity: Number(e.target.value) })}
+                className="w-full accent-amber-300 cursor-pointer"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Ánh sáng sao</span>
+                <span className="tabular-nums">{config.glowIntensity}%</span>
+              </div>
+              <input
+                type="range"
+                min={15}
+                max={100}
+                value={config.glowIntensity}
+                onChange={(e) => updateConfig({ glowIntensity: Number(e.target.value) })}
+                className="w-full accent-amber-300 cursor-pointer"
+              />
+            </div>
+          </div>
+        </>
+      ) : (
+        /* FULL CUSTOM WORKSHOP TAB */
+        <div className="space-y-3">
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              Đặt tên cho cây
+            </label>
+            <input
+              type="text"
+              value={config.treeName}
+              onChange={(e) => updateConfig({ treeName: e.target.value })}
+              placeholder="VD: Cây Đậu Đại Học..."
+              className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-300"
+            />
+          </div>
+
+          {/* Custom Color Pickers */}
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Palette className="w-3 h-3 text-pink-300" />
+              Tự phối màu tự do
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { label: 'Tán chính', field: 'primary' as const, val: resolvedColors.primary },
+                { label: 'Tán phụ', field: 'secondary' as const, val: resolvedColors.secondary },
+                { label: 'Lớp tuyết', field: 'frost' as const, val: resolvedColors.frost },
+                { label: 'Đỉnh & Sao', field: 'accent' as const, val: resolvedColors.accent },
+                { label: 'Quả châu 1', field: 'ornamentA' as const, val: resolvedColors.ornamentA },
+                { label: 'Quả châu 2', field: 'ornamentB' as const, val: resolvedColors.ornamentB },
+              ].map((cp) => (
+                <label
+                  key={cp.field}
+                  className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 cursor-pointer"
+                >
+                  <span className="text-[10px] text-slate-200 truncate">{cp.label}</span>
+                  <input
+                    type="color"
+                    value={cp.val}
+                    onChange={(e) => updateCustomColorField(cp.field, e.target.value)}
+                    className="w-5 h-5 rounded border-0 bg-transparent cursor-pointer shrink-0"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Topper Selector */}
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Crown className="w-3 h-3 text-amber-300" />
+              Phụ kiện đỉnh cây
+            </p>
+            <div className="grid grid-cols-5 gap-1">
+              {TREE_TOPPER_LIST.map((tp) => (
+                <button
+                  key={tp.id}
+                  type="button"
+                  title={tp.label}
+                  aria-label={tp.label}
+                  onClick={() => updateConfig({ topperId: tp.id })}
+                  className={`h-9 rounded-lg border text-sm flex items-center justify-center transition-all ${
+                    (config.topperId ?? 'star') === tp.id
+                      ? 'border-amber-300 bg-amber-300/20 scale-105'
+                      : 'border-white/10 bg-white/5 hover:bg-white/10'
+                  }`}
+                >
+                  {tp.emoji}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Pot / Base Selector */}
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Chậu / Đế cây
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {TREE_BASE_LIST.map((bs) => (
+                <button
+                  key={bs.id}
+                  type="button"
+                  onClick={() => updateConfig({ baseId: bs.id })}
+                  className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-all ${
+                    (config.baseId ?? 'wood') === bs.id
+                      ? 'border-amber-300 bg-amber-300/20 text-white'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  <span>{bs.emoji}</span>
+                  <span className="truncate">{bs.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   const handleSaveTree = () => {
     saveCustomTreeConfig(userId, config);
     const updatedCol = saveTreeToCollection(userId, {
@@ -657,303 +907,15 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             {/* Right Floating Dark Glass Customizer Workshop (Desktop) */}
             {dockExpanded && (
               <aside className="hidden lg:flex flex-col gap-3 absolute right-4 top-4 bottom-4 z-20 w-64 p-3.5 rounded-2xl bg-[#0d1424]/95 border border-white/15 backdrop-blur-md shadow-2xl text-white overflow-y-auto">
-                {/* Dock Sub-Tabs: Nhanh vs Tự Custom */}
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5 border border-white/10 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setDockTab('style')}
-                    className={`py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                      dockTab === 'style'
-                        ? 'bg-amber-300 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    Không khí
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDockTab('custom')}
-                    className={`py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                      dockTab === 'custom'
-                        ? 'bg-amber-300 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    Tự Custom 🎨
-                  </button>
-                </div>
-
-                {dockTab === 'style' ? (
-                  <>
-                    {/* Sky Mood */}
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                        <Sun className="w-3 h-3 text-amber-300" />
-                        Bầu trời
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {(Object.keys(TREE_SKY_META) as CustomTreeSkyId[]).map((skyId) => {
-                          const active = config.skyId === skyId;
-                          return (
-                            <button
-                              key={skyId}
-                              type="button"
-                              onClick={() => updateConfig({ skyId })}
-                              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
-                                active
-                                  ? 'border-amber-300 bg-amber-300/20 text-white'
-                                  : 'border-white/15 bg-white/8 text-slate-200 hover:bg-white/15'
-                              }`}
-                            >
-                              <span
-                                className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
-                                style={{ backgroundColor: TREE_SKY_META[skyId].swatch }}
-                              />
-                              <span className="truncate">{TREE_SKY_META[skyId].label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Quick Tree Color Palettes */}
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                        <Palette className="w-3 h-3 text-emerald-300" />
-                        Bảng màu có sẵn
-                      </p>
-                      <div className="flex items-center justify-between gap-1.5">
-                        {(Object.keys(TREE_PALETTE_META) as CustomTreePaletteId[]).map((pid) => {
-                          const active = !config.useCustomColors && config.paletteId === pid;
-                          return (
-                            <button
-                              key={pid}
-                              type="button"
-                              onClick={() => updateConfig({ paletteId: pid, useCustomColors: false })}
-                              title={TREE_PALETTE_META[pid].label}
-                              className={`w-8 h-8 rounded-full border-2 transition-transform ${
-                                active ? 'border-amber-300 scale-110' : 'border-white/25 hover:scale-105'
-                              }`}
-                              style={{ backgroundColor: TREE_PALETTE_META[pid].primary }}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Particle Effects */}
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                        <Snowflake className="w-3 h-3 text-sky-300" />
-                        Hiệu ứng không khí
-                      </p>
-                      <div className="grid grid-cols-2 gap-1">
-                        {(
-                          [
-                            { id: 'snow', label: '❄️ Tuyết' },
-                            { id: 'fireflies', label: '✨ Đom đóm' },
-                            { id: 'petals', label: '🌸 Hoa rơi' },
-                            { id: 'none', label: 'Tắt hạt' },
-                          ] as { id: CustomParticleMode; label: string }[]
-                        ).map((m) => (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => updateConfig({ particleMode: m.id })}
-                            className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold border transition-colors ${
-                              config.particleMode === m.id
-                                ? 'border-amber-300 bg-amber-300/20 text-amber-100'
-                                : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
-                            }`}
-                          >
-                            {m.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Sliders */}
-                    <div className="space-y-2 pt-1 border-t border-white/10">
-                      <div>
-                        <div className="flex justify-between text-[10px] text-slate-300 mb-1">
-                          <span>Mật độ hạt</span>
-                          <span className="tabular-nums">{config.particleDensity}%</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={config.particleDensity}
-                          onChange={(e) => updateConfig({ particleDensity: Number(e.target.value) })}
-                          className="w-full accent-amber-300 cursor-pointer"
-                        />
-                      </div>
-                      <div>
-                        <div className="flex justify-between text-[10px] text-slate-300 mb-1">
-                          <span>Ánh sáng sao</span>
-                          <span className="tabular-nums">{config.glowIntensity}%</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={15}
-                          max={100}
-                          value={config.glowIntensity}
-                          onChange={(e) => updateConfig({ glowIntensity: Number(e.target.value) })}
-                          className="w-full accent-amber-300 cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  /* FULL CUSTOM WORKSHOP TAB */
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                        Đặt tên cho cây
-                      </label>
-                      <input
-                        type="text"
-                        value={config.treeName}
-                        onChange={(e) => updateConfig({ treeName: e.target.value })}
-                        placeholder="VD: Cây Đậu Đại Học..."
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-300"
-                      />
-                    </div>
-
-                    {/* Custom Color Pickers */}
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                        <Palette className="w-3 h-3 text-pink-300" />
-                        Tự phối màu tự do
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {[
-                          { label: 'Tán chính', field: 'primary' as const, val: resolvedColors.primary },
-                          { label: 'Tán phụ', field: 'secondary' as const, val: resolvedColors.secondary },
-                          { label: 'Lớp tuyết', field: 'frost' as const, val: resolvedColors.frost },
-                          { label: 'Đỉnh & Sao', field: 'accent' as const, val: resolvedColors.accent },
-                          { label: 'Quả châu 1', field: 'ornamentA' as const, val: resolvedColors.ornamentA },
-                          { label: 'Quả châu 2', field: 'ornamentB' as const, val: resolvedColors.ornamentB },
-                        ].map((cp) => (
-                          <label
-                            key={cp.field}
-                            className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-white/5 border border-white/10 cursor-pointer"
-                          >
-                            <span className="text-[10px] text-slate-200 truncate">{cp.label}</span>
-                            <input
-                              type="color"
-                              value={cp.val}
-                              onChange={(e) => updateCustomColorField(cp.field, e.target.value)}
-                              className="w-5 h-5 rounded border-0 bg-transparent cursor-pointer shrink-0"
-                            />
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Topper Selector */}
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                        <Crown className="w-3 h-3 text-amber-300" />
-                        Phụ kiện đỉnh cây
-                      </p>
-                      <div className="grid grid-cols-5 gap-1">
-                        {TREE_TOPPER_LIST.map((tp) => (
-                          <button
-                            key={tp.id}
-                            type="button"
-                            title={tp.label}
-                            onClick={() => updateConfig({ topperId: tp.id })}
-                            className={`h-8 rounded-lg border text-sm flex items-center justify-center transition-all ${
-                              (config.topperId ?? 'star') === tp.id
-                                ? 'border-amber-300 bg-amber-300/20 scale-105'
-                                : 'border-white/10 bg-white/5 hover:bg-white/10'
-                            }`}
-                          >
-                            {tp.emoji}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Pot / Base Selector */}
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Chậu / Đế cây
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {TREE_BASE_LIST.map((bs) => (
-                          <button
-                            key={bs.id}
-                            type="button"
-                            onClick={() => updateConfig({ baseId: bs.id })}
-                            className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-all ${
-                              (config.baseId ?? 'wood') === bs.id
-                                ? 'border-amber-300 bg-amber-300/20 text-white'
-                                : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
-                            }`}
-                          >
-                            <span>{bs.emoji}</span>
-                            <span className="truncate">{bs.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {workshopControls}
               </aside>
             )}
           </div>
 
-          {/* Mobile/Tablet Customizer Controls */}
+          {/* Mobile/Tablet Full Customizer Workshop (Exact parity with Desktop) */}
           {dockExpanded && (
-            <div className="lg:hidden mt-4 p-4 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                    Đặt tên cây
-                  </label>
-                  <input
-                    type="text"
-                    value={config.treeName}
-                    onChange={(e) => updateConfig({ treeName: e.target.value })}
-                    className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
-                  />
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-300 mb-1">Đỉnh cây &amp; Đế cây</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TREE_TOPPER_LIST.map((tp) => (
-                      <button
-                        key={tp.id}
-                        type="button"
-                        onClick={() => updateConfig({ topperId: tp.id })}
-                        className={`w-8 h-8 rounded-lg border text-sm ${
-                          (config.topperId ?? 'star') === tp.id
-                            ? 'border-amber-300 bg-amber-300/20'
-                            : 'border-white/10 bg-white/5'
-                        }`}
-                      >
-                        {tp.emoji}
-                      </button>
-                    ))}
-                    {TREE_BASE_LIST.map((bs) => (
-                      <button
-                        key={bs.id}
-                        type="button"
-                        onClick={() => updateConfig({ baseId: bs.id })}
-                        className={`px-2 py-1 rounded-lg border text-[11px] ${
-                          (config.baseId ?? 'wood') === bs.id
-                            ? 'border-amber-300 bg-amber-300/20'
-                            : 'border-white/10 bg-white/5'
-                        }`}
-                      >
-                        {bs.emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+            <div className="lg:hidden mt-4 p-4 rounded-2xl bg-[#0d1424]/95 border border-white/15 text-white flex flex-col gap-3">
+              {workshopControls}
             </div>
           )}
 

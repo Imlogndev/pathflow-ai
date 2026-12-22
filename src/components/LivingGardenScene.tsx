@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Sparkles, Trees } from 'lucide-react';
 import {
+  countGardenTreeTiers,
   FocusGardenTree,
   getEffectiveGardenUnlocks,
   IslandPetId,
   loadFocusGarden,
-  TREE_SPECIES_META,
+  resolveGardenSkyMode,
 } from '../utils/focusGarden';
 
 interface LivingGardenSceneProps {
@@ -188,11 +189,23 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
   onOpenSanctuary,
 }) => {
   const [gardenVersion, setGardenVersion] = useState(0);
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
 
   useEffect(() => {
     const onUpdated = () => setGardenVersion((v) => v + 1);
     window.addEventListener('pathflow:garden-updated', onUpdated);
     return () => window.removeEventListener('pathflow:garden-updated', onUpdated);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncDark = () => setIsDarkTheme(document.documentElement.classList.contains('dark'));
+    syncDark();
+    const obs = new MutationObserver(syncDark);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
   }, []);
 
   const trees = useMemo(() => loadFocusGarden(userId), [userId, gardenVersion]);
@@ -201,22 +214,11 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
     [userId, fullUnlock, gardenVersion]
   );
 
-  const tierCounts = useMemo(() => {
-    let basic = 0;
-    let medium = 0;
-    let rare = 0;
-    for (const t of trees) {
-      const tier = TREE_SPECIES_META[t.species]?.tier ?? 'basic';
-      if (tier === 'rare') rare++;
-      else if (tier === 'medium') medium++;
-      else basic++;
-    }
-    return { basic, medium, rare };
-  }, [trees]);
+  const tierCounts = useMemo(() => countGardenTreeTiers(trees), [trees]);
 
-  const hour = new Date().getHours();
-  const isNight = hour >= 19 || hour < 6;
-  const isSunset = hour >= 16 && hour < 19;
+  const skyMode = resolveGardenSkyMode(new Date().getHours(), isDarkTheme);
+  const isNight = skyMode === 'night';
+  const isSunset = skyMode === 'sunset';
 
   const skyTop = isNight ? '#0f172a' : isSunset ? '#312e81' : '#38bdf8';
   const skyBottom = isNight ? '#1e1b4b' : isSunset ? '#f472b6' : '#e0f2fe';

@@ -213,3 +213,5 @@ begin
 end;
 $$;
 grant execute on function public.get_investor_metrics() to authenticated;
+
+notify pgrst, 'reload schema';

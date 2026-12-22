@@ -234,6 +234,19 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     };
   }, [open, initialTaskTitle, initialMinutes, initialSpecies, useCustomTreeArtwork, fullUnlock, userId]);
 
+  // Allow closing Focus Sanctuary cleanly via Escape key
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        engineRef.current?.dispose();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   // Ensure selected species remains eligible when user changes duration
   const applyDurationMinutes = (nextMins: number) => {
     const safe = clampMinutes(nextMins);
@@ -752,7 +765,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 </span>
               </button>
 
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {TREE_SPECIES_CATALOG.map((sp) => {
                   const rawEv = evaluateSpeciesAvailability(sp.id, totalMinutes, unlocks);
                   const lockedByDuration = bypassDurationForQa ? false : rawEv.lockedByDuration;
@@ -786,7 +799,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                     >
                       <span className="text-base shrink-0">{sp.emoji}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-bold truncate leading-tight">{sp.label}</p>
+                        <p className="text-[11px] font-bold leading-tight">{sp.label}</p>
                         <p className="text-[9px] text-indigo-200/75 truncate leading-tight mt-0.5">
                           {rawEv.lockedByPoints
                             ? `🔒 ${sp.unlockCost}đ`

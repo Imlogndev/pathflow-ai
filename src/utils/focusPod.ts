@@ -183,6 +183,32 @@ export function upsertPodMember(
   return { ...pod, members };
 }
 
+export function reconcilePodMembers(
+  pod: FocusPodState,
+  selfMember: FocusPodMember,
+  liveMembers: FocusPodMember[]
+): FocusPodState {
+  const prevMap = new Map(pod.members.map((m) => [m.id, m]));
+  const nextMap = new Map<string, FocusPodMember>();
+  const prevSelf = prevMap.get(selfMember.id);
+  nextMap.set(selfMember.id, {
+    ...selfMember,
+    sessionsDone: Math.max(prevSelf?.sessionsDone ?? 0, selfMember.sessionsDone ?? 0),
+  });
+  for (const lm of liveMembers) {
+    const prev = nextMap.get(lm.id) ?? prevMap.get(lm.id);
+    nextMap.set(lm.id, {
+      ...lm,
+      status: prev?.status ?? lm.status,
+      sessionsDone: Math.max(prev?.sessionsDone ?? 0, lm.sessionsDone ?? 0),
+    });
+  }
+  return {
+    ...pod,
+    members: Array.from(nextMap.values()).slice(0, 12),
+  };
+}
+
 export function addPodCheer(
   pod: FocusPodState,
   from: string,

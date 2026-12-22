@@ -14,6 +14,20 @@ import {
   createDemoWorkspaceData,
 } from '../data/seedData';
 import { createId } from './date';
+import { isGuestAccount } from './guestMode';
+
+export function shouldUseCloudSync(
+  isCloud: boolean,
+  account: UserAccount | null | undefined
+): boolean {
+  return Boolean(isCloud && account && !isGuestAccount(account));
+}
+
+export function shouldSubscribePresence(
+  account: UserAccount | null | undefined
+): boolean {
+  return Boolean(account && !isGuestAccount(account));
+}
 
 const ACCOUNTS_KEY = 'pathflow_accounts_v2';
 const SESSION_KEY = 'pathflow_session_v2';

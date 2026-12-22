@@ -133,7 +133,7 @@ export const PillarRingsCard: React.FC<PillarRingsCardProps> = ({
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: ring.color }}
                     />
-                    <span className="truncate">{ring.label}</span>
+                    <span className="leading-tight">{ring.label}</span>
                   </span>
                   <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100 shrink-0">
                     {formatDurationVi(val)}

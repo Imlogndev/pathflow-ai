@@ -618,7 +618,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tra cứu tên bài học, tài liệu, câu hỏi Flashcard, bài tập, ghi chú..."
+              placeholder="Tìm bài học, tài liệu, Flashcard, ghi chú..."
               className="w-full pl-8 pr-3 py-2 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
             />
           </div>

@@ -137,7 +137,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
         <button
           type="button"
           onClick={() => setAdding((v) => !v)}
-          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>Tự tạo phần thưởng mới</span>
@@ -167,7 +167,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
             <button
               type="button"
               onClick={handleCopyReferral}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors inline-flex items-center justify-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white transition-colors inline-flex items-center justify-center gap-1.5"
             >
               {copiedRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedRef ? 'Đã chép link mời' : 'Sao chép Link mời'}

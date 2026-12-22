@@ -46,9 +46,11 @@ import {
   loadLocalFocusPod,
   mergeFocusPodStates,
   parseFocusPodInput,
+  reconcilePodMembers,
   saveLocalFocusPod,
   upsertPodMember,
 } from '../utils/focusPod';
+import { shouldSubscribePresence } from '../utils/accounts';
 import {
   FOCUS_YOUTUBE_STATIONS,
   buildYouTubeEmbedUrl,
@@ -447,15 +449,18 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   ) => {
     const safeMins = clampPodDuration(minutes);
     const existing = loadLocalFocusPod(code);
+    const selfMember: FocusPodMember = {
+      id: account.id,
+      name: account.displayName,
+      status: 'focusing',
+      sessionsDone:
+        existing?.members.find((m) => m.id === account.id)?.sessionsDone ?? 0,
+      lastActiveAt: new Date().toISOString(),
+    };
     const joined: FocusPodState = existing
-      ? upsertPodMember(existing, {
-          id: account.id,
-          name: account.displayName,
-          status: 'focusing',
-          sessionsDone:
-            existing.members.find((m) => m.id === account.id)?.sessionsDone ?? 0,
-          lastActiveAt: new Date().toISOString(),
-        })
+      ? shouldSubscribePresence(account)
+        ? upsertPodMember(existing, selfMember)
+        : { ...existing, members: [selfMember] }
       : createInitialFocusPod(code, name, account.id, account.displayName, safeMins);
 
     setActivePod(joined);
@@ -582,7 +587,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       }
     }
 
-    if (supabase) {
+    if (supabase && shouldSubscribePresence(account)) {
       const ch = supabase.channel(`focus-pod-${activePod.code}`, {
         config: {
           broadcast: { self: false },
@@ -622,15 +627,15 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
         if (liveMembers.length > 0) {
           setActivePod((prev) => {
             if (!prev) return prev;
-            let next = prev;
-            for (const lm of liveMembers) {
-              const ex = next.members.find((m) => m.id === lm.id);
-              next = upsertPodMember(next, {
-                ...lm,
-                status: ex?.status ?? lm.status,
-                sessionsDone: Math.max(ex?.sessionsDone ?? 0, lm.sessionsDone),
-              });
-            }
+            const selfMember: FocusPodMember = {
+              id: account.id,
+              name: account.displayName,
+              status: 'focusing',
+              sessionsDone:
+                prev.members.find((m) => m.id === account.id)?.sessionsDone ?? 0,
+              lastActiveAt: new Date().toISOString(),
+            };
+            const next = reconcilePodMembers(prev, selfMember, liveMembers);
             saveLocalFocusPod(next);
             return next;
           });
@@ -935,7 +940,9 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 <span className="text-white/20">|</span>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-emerald-400">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  {realtimeConnected ? `${onlineCount} ONLINE` : '1 ONLINE'}
+                  {realtimeConnected
+                    ? `${activePod.members.length} ONLINE`
+                    : `${activePod.members.length} ONLINE`}
                 </span>
                 <span className="text-white/20 hidden sm:inline">|</span>
                 <button

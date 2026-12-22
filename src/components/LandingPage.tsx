@@ -452,7 +452,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* SHOWCASE TAB 1: INTERACTIVE TIMELINE + LIVE 4-PILLAR RINGS */}
               {showcaseTab === 'timeline' && (
-                <div className="pf-view-enter p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <div className="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                   <div className="lg:col-span-7 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">

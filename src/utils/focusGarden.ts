@@ -307,6 +307,38 @@ export function pickBestAvailableSpecies(
   return eligible.length > 0 ? eligible[eligible.length - 1].id : 'sprout';
 }
 
+export function countGardenTreeTiers(trees: FocusGardenTree[]): {
+  basic: number;
+  medium: number;
+  rare: number;
+} {
+  let basic = 0;
+  let medium = 0;
+  let rare = 0;
+  for (const t of trees) {
+    const speciesTier = TREE_SPECIES_META[t.species]?.tier ?? 'basic';
+    const mins = Number(t.minutes) || 0;
+    if (speciesTier === 'rare' && mins >= 90) {
+      rare++;
+    } else if ((speciesTier === 'medium' || speciesTier === 'rare') && mins >= 45) {
+      medium++;
+    } else {
+      basic++;
+    }
+  }
+  return { basic, medium, rare };
+}
+
+export function resolveGardenSkyMode(
+  hour: number,
+  isDarkTheme: boolean
+): 'day' | 'sunset' | 'night' {
+  if (isDarkTheme) return 'night';
+  if (hour >= 19 || hour < 6) return 'night';
+  if (hour >= 16 && hour < 19) return 'sunset';
+  return 'day';
+}
+
 export function getGrowthStage(progressPercent: number): {
   stage: 1 | 2 | 3 | 4 | 5;
   label: string;

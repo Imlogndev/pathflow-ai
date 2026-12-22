@@ -20,7 +20,7 @@ import {
   subscribeGlobalPresence,
 } from '../services/friendsService';
 import { fetchCloudAnnouncement } from '../services/cloudService';
-import { loadLocalAnnouncement } from '../utils/accounts';
+import { loadLocalAnnouncement, shouldSubscribePresence } from '../utils/accounts';
 import { syncNativeBlockReminders, syncNativeStatusBar } from '../utils/nativeBridge';
 
 export function usePresenceAndTheme(params: {
@@ -85,6 +85,11 @@ export function usePresenceAndTheme(params: {
         setFriends(res.friends);
         showToast(`Đã tự động kết bạn với @${res.added.username} qua link mời!`);
       }
+    }
+
+    if (!shouldSubscribePresence(activeAccount)) {
+      setOnlinePeers([]);
+      return;
     }
 
     return subscribeGlobalPresence(activeAccount, activeStudyRoom, setOnlinePeers);

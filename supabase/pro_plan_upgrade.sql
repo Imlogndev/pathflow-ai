@@ -85,3 +85,5 @@ drop policy if exists "Users can create own orders" on public.payment_orders;
 create policy "Users can create own orders"
   on public.payment_orders for insert
   with check (auth.uid() = user_id);
+
+notify pgrst, 'reload schema';

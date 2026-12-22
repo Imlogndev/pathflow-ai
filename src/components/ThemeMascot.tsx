@@ -155,7 +155,7 @@ export const ThemeMascotCompanion: React.FC<{ mascot: ThemeMascotId }> = ({ masc
         <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300 leading-none">
           {meta.name}
         </p>
-        <p className="text-[11px] font-medium text-zinc-700 dark:text-zinc-200 truncate mt-1">
+        <p className="text-[11px] font-medium text-zinc-700 dark:text-zinc-200 leading-snug mt-1">
           {quote}
         </p>
       </div>
