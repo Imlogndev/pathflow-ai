@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797929764.6008189,
-    "seen": 1797929767.4855993,
+    "mtime": 1797930022.4540546,
+    "seen": 1797930024.2038023,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797929764.5998077,
-    "seen": 1797929767.4855993,
+    "mtime": 1797930022.4540546,
+    "seen": 1797930024.2038023,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "src/components/TreeCustomizerStudio.tsx": {
-    "mtime": 1797929668.2018478,
-    "seen": 1797929767.4887824,
-    "ast_hash": "0f3365c13f580d69b1bdd2c22ea104e6",
+    "mtime": 1797930003.1331377,
+    "seen": 1797930024.2038023,
+    "ast_hash": "a5bf5a45a42f60f6e379c32ef433c22f",
     "semantic_hash": ""
   },
   "src/components/UpgradeModal.tsx": {

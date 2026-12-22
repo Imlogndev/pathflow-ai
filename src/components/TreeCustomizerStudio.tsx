@@ -52,6 +52,7 @@ import { FreeformTreeCreator } from './FreeformTreeCreator';
 interface TreeCustomizerStudioProps {
   userId: string;
   fullUnlock?: boolean;
+  scrollToGardenToken?: number;
   freeformUnlocked?: boolean;
   availablePoints?: number;
   onUnlockFreeform?: () => void;
@@ -398,6 +399,7 @@ export const TreeArtworkSvg: React.FC<{
 export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   userId,
   fullUnlock = false,
+  scrollToGardenToken = 0,
   freeformUnlocked = false,
   availablePoints = 0,
   onUnlockFreeform,
@@ -419,12 +421,27 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   const [dockTab, setDockTab] = useState<'style' | 'custom'>('style');
   const [savedPulse, setSavedPulse] = useState(false);
   const [gardenTick, setGardenTick] = useState(0);
+  const [highlightGarden, setHighlightGarden] = useState(false);
 
   useEffect(() => {
     const refresh = () => setGardenTick((v) => v + 1);
     window.addEventListener('pathflow:garden-updated', refresh);
     return () => window.removeEventListener('pathflow:garden-updated', refresh);
   }, []);
+
+  // Auto-scroll directly to the Planted Garden Island when triggered from Focus Sanctuary ("Xem cây trên Đảo Cây")
+  useEffect(() => {
+    if (!scrollToGardenToken) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById('pf-planted-garden');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setHighlightGarden(true);
+        window.setTimeout(() => setHighlightGarden(false), 1800);
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [scrollToGardenToken]);
 
   const plantedTrees: FocusGardenTree[] = useMemo(
     () => loadFocusGarden(userId),
@@ -777,7 +794,19 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                document
+                  .getElementById('pf-planted-garden')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200 transition-colors"
+            >
+              <Trees className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Đảo cây ({gardenCount})</span>
+            </button>
             <button
               type="button"
               onClick={() => setDockExpanded((v) => !v)}
@@ -1158,7 +1187,14 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
       </section>
 
       {/* Planted Focus Trees Garden & History (Shows exactly where every focused tree lives!) */}
-      <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 space-y-4">
+      <section
+        id="pf-planted-garden"
+        className={`scroll-mt-6 rounded-3xl border bg-white dark:bg-zinc-900 p-5 sm:p-6 space-y-4 transition-all duration-500 ${
+          highlightGarden
+            ? 'border-emerald-400 ring-2 ring-emerald-400/40 shadow-lg shadow-emerald-500/15'
+            : 'border-zinc-200 dark:border-zinc-800'
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">

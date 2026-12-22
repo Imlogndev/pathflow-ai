@@ -1,7 +1,7 @@
 # Graph Report - study-timeline-app  (2026-12-22)
 
 ## Corpus Check
-- 142 files · ~177,268 words
+- 142 files · ~177,269 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 23 file(s) not represented in the graph (top: .xml 11, (none) 5, .properties 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8d82b025`
+- Built from commit: `1d919c29`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -90,12 +90,12 @@
   docs/STORE_LAUNCH_KIT.md → src/utils/platform.ts
 - `Security, Performance & Engineering Standards` --references--> `canShowExternalWebCheckout()`  [INFERRED]
   README.md → src/utils/platform.ts
-- `handleApplyCustomYoutube()` --calls--> `extractYouTubeVideoId()`  [EXTRACTED]
-  src/components/FocusSanctuaryModal.tsx → src/utils/focusSanctuaryRules.ts
-- `handleCreateReward()` --calls--> `createId()`  [EXTRACTED]
-  src/components/RewardsView.tsx → src/utils/date.ts
-- `BatchCourseModalProps` --references--> `Roadmap`  [EXTRACTED]
-  src/components/BatchCourseModal.tsx → src/types/index.ts
+- `WorkspaceRow` --references--> `AppData`  [EXTRACTED]
+  src/services/cloudService.ts → src/types/index.ts
+- `BlockModalProps` --references--> `TimelineBlock`  [EXTRACTED]
+  src/components/BlockModal.tsx → src/types/index.ts
+- `HangoutRescheduleResult` --references--> `TimelineBlock`  [EXTRACTED]
+  src/utils/scheduler.ts → src/types/index.ts
 
 ## Import Cycles
 - None detected.
@@ -315,16 +315,16 @@ Nodes (6): RFC-5545, handleExportCalendarIcs(), escapeIcsText(), exportBlocksToI
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `App()` connect `App` to `createId`, `studyStudioService.ts`, `themeEngine.ts`, `TimelineBlock`, `date.ts`, `awardPoints`, `ProfileView.tsx`, `cloudService.ts`, `RewardsView.tsx`, `OverviewView.tsx`, `focusPod.ts`, `UpgradeModal.tsx`, `referral.ts`, `guestMode.ts`, `StudyNowModal.tsx`, `react`, `LegalPagesView.tsx`, `SrsReviewModal.tsx`, `calendarExport.ts`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._
 - **What connects `RFC-5545` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `createId` be split into smaller, more focused modules?**
   _Cohesion score 0.05336951605608322 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `react` to `createId`, `studyStudioService.ts`, `App`, `themeEngine.ts`, `FocusSanctuaryModal.tsx`, `AiAdvisorView.tsx`, `TimelineBlock`, `date.ts`, `TreeCustomizerStudio.tsx`, `ProfileView.tsx`, `cloudService.ts`, `RewardsView.tsx`, `UserAccount`, `getTodayKey`, `index.ts`, `package.json`, `OverviewView.tsx`, `devDependencies`, `FocusSanctuaryModal.tsx`, `UpgradeModal.tsx`, `guestMode.ts`, `StudyNowModal.tsx`, `FreeSlotModal.tsx`, `GuestWizardModal.tsx`, `LegalPagesView.tsx`, `LibraryView.tsx`, `focusGarden.ts`, `scheduler.ts`, `SrsReviewModal.tsx`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Should `studyStudioService.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.09528214616096208 - nodes in this community are weakly interconnected._
-- **Why does `createId()` connect `createId` to `studyStudioService.ts`, `App`, `TimelineBlock`, `date.ts`, `TreeCustomizerStudio.tsx`, `awardPoints`, `ProfileView.tsx`, `cloudService.ts`, `RewardsView.tsx`, `getTodayKey`, `index.ts`, `UpgradeModal.tsx`, `guestMode.ts`, `StudyNowModal.tsx`, `LibraryView.tsx`, `scheduler.ts`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `lucide-react` connect `react` to `createId`, `studyStudioService.ts`, `App`, `themeEngine.ts`, `FocusSanctuaryModal.tsx`, `AiAdvisorView.tsx`, `TimelineBlock`, `date.ts`, `TreeCustomizerStudio.tsx`, `ProfileView.tsx`, `cloudService.ts`, `RewardsView.tsx`, `UserAccount`, `getTodayKey`, `index.ts`, `package.json`, `OverviewView.tsx`, `devDependencies`, `FocusSanctuaryModal.tsx`, `UpgradeModal.tsx`, `StudyNowModal.tsx`, `FreeSlotModal.tsx`, `GuestWizardModal.tsx`, `LegalPagesView.tsx`, `LibraryView.tsx`, `focusGarden.ts`, `SrsReviewModal.tsx`?**
+  _High betweenness centrality (0.053) - this node is a cross-community bridge._
 - **Should `App` be split into smaller, more focused modules?**
   _Cohesion score 0.06509803921568627 - nodes in this community are weakly interconnected._

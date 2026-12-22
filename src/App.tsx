@@ -315,6 +315,7 @@ export function App() {
     species?: TreeSpeciesId;
     useCustomTreeArtwork?: boolean;
   }>({ open: false });
+  const [scrollToGardenToken, setScrollToGardenToken] = useState(0);
   const [voiceReplannerOpen, setVoiceReplannerOpen] = useState(false);
   const [themeStudioOpen, setThemeStudioOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
@@ -2232,6 +2233,7 @@ export function App() {
               key={activeAccount.id}
               userId={activeAccount.id}
               fullUnlock={isFullUnlocked}
+              scrollToGardenToken={scrollToGardenToken}
               freeformUnlocked={isFreeformCreatorUnlocked(
                 data.rewards,
                 isAccountPro(activeAccount),
@@ -2667,6 +2669,7 @@ export function App() {
             onOpenGarden={() => {
               setSanctuaryTarget({ open: false });
               setActiveTab('tree-studio');
+              setScrollToGardenToken((t) => t + 1);
             }}
             onNotify={showToast}
           />
