@@ -8,6 +8,7 @@ import {
   loadFocusGarden,
   resolveGardenSkyMode,
 } from '../utils/focusGarden';
+import { FreeformTreeSvg } from './FreeformTreeSvg';
 
 interface LivingGardenSceneProps {
   userId: string;
@@ -335,6 +336,29 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
           ) : (
             trees.slice(0, ISLAND_SLOTS.length).map((tree, idx) => {
               const slot = ISLAND_SLOTS[idx];
+              if (tree.customTree?.mode === 'freeform' && tree.customTree.freeform) {
+                const w = 44 * slot.scale;
+                const h = 50 * slot.scale;
+                return (
+                  <g
+                    key={tree.id}
+                    style={{
+                      transformOrigin: `${slot.x}px ${slot.y}px`,
+                      animation: `garden-sway 4.8s ease-in-out ${idx * 400}ms infinite`,
+                    }}
+                  >
+                    <svg x={slot.x - w / 2} y={slot.y - h + 6} width={w} height={h} viewBox="0 0 220 250">
+                      <FreeformTreeSvg
+                        design={tree.customTree.freeform}
+                        topperId={tree.customTree.topperId}
+                        baseId={tree.customTree.baseId}
+                        glowIntensity={tree.customTree.glowIntensity}
+                        className="w-full h-full"
+                      />
+                    </svg>
+                  </g>
+                );
+              }
               return (
                 <VectorTree
                   key={tree.id}

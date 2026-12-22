@@ -764,6 +764,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       title: `Focus Room: ${activePod.name}`,
       minutes: creditedMins,
       species: chosenSpecies,
+      customTree: customTree,
     });
     setActivePod(updated);
     broadcastState(updated);
@@ -1130,6 +1131,8 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                       customColors={customTree.customColors}
                       topperId={customTree.topperId}
                       baseId={customTree.baseId}
+                      mode={customTree.mode}
+                      freeform={customTree.freeform}
                       className="w-12 h-14 group-hover:scale-105 transition-transform"
                     />
                     <div className="text-left pr-1.5 hidden sm:block">
@@ -1936,7 +1939,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                         </span>
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-black/55 border border-white/15 text-zinc-100 backdrop-blur-md">
                           <Users className="w-3 h-3 text-emerald-400" />
-                          {room.basePresenceHint}
+                          {shouldSubscribePresence(account) ? room.basePresenceHint : 'Phòng mẫu · Chế độ Khách'}
                         </span>
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium bg-black/55 border border-white/15 text-zinc-200 backdrop-blur-md">
                           <BookOpen className="w-3 h-3 text-indigo-300" />

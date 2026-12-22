@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797928128.4695213,
-    "seen": 1797928131.5190868,
+    "mtime": 1797929764.6008189,
+    "seen": 1797929767.4855993,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797928128.4695213,
-    "seen": 1797928131.5190868,
+    "mtime": 1797929764.5998077,
+    "seen": 1797929767.4855993,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1797928075.4684653,
-    "seen": 1797928131.520592,
-    "ast_hash": "d07edf8575f6e2da4cd8d6d27f0a6d57",
+    "mtime": 1797929668.3077009,
+    "seen": 1797929767.486607,
+    "ast_hash": "862a46395dc8ecce856ccab468bec942",
     "semantic_hash": ""
   },
   "src/components/AdminView.tsx": {
@@ -204,15 +204,15 @@
     "semantic_hash": ""
   },
   "src/components/FocusRoomHubView.tsx": {
-    "mtime": 1797928051.8436613,
-    "seen": 1797928131.520592,
-    "ast_hash": "811b0a521cda51a2898024c472d05a9a",
+    "mtime": 1797929668.2414668,
+    "seen": 1797929767.4877067,
+    "ast_hash": "fb5d06fd5d8c21ab51425f7668ba49f4",
     "semantic_hash": ""
   },
   "src/components/FocusSanctuaryModal.tsx": {
-    "mtime": 1797928018.674754,
-    "seen": 1797928131.520592,
-    "ast_hash": "d54c1855554709a9c08d85550771203c",
+    "mtime": 1797929668.223009,
+    "seen": 1797929767.4877067,
+    "ast_hash": "f6589efa11dba01f2bc9c941460c77a3",
     "semantic_hash": ""
   },
   "src/components/FreeSlotModal.tsx": {
@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "src/components/LibraryView.tsx": {
-    "mtime": 1797928052.0328076,
-    "seen": 1797928131.5215936,
-    "ast_hash": "1f8c27cd3fc7c4e4ed100fbca3fe3264",
+    "mtime": 1797929684.5264075,
+    "seen": 1797929767.4877067,
+    "ast_hash": "b0ecc0b28352e07e770069247a8864fa",
     "semantic_hash": ""
   },
   "src/components/LiveNowBanner.tsx": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "src/components/LivingGardenScene.tsx": {
-    "mtime": 1797928018.5945761,
-    "seen": 1797928131.5215936,
-    "ast_hash": "5823bf1a7a2236de87157a83390ad8e7",
+    "mtime": 1797929668.286224,
+    "seen": 1797929767.4877067,
+    "ast_hash": "8872db08d6644d84a81a83dc5432dde9",
     "semantic_hash": ""
   },
   "src/components/Modal.tsx": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/components/OverviewView.tsx": {
-    "mtime": 1797925473.0361216,
-    "seen": 1797925765.5366666,
-    "ast_hash": "a2df92ca9612d424dd729553baa4f4b9",
+    "mtime": 1797929684.4769645,
+    "seen": 1797929767.4877067,
+    "ast_hash": "43d63e0d222076f47c9430c8f960d4a4",
     "semantic_hash": ""
   },
   "src/components/PillarRingsCard.tsx": {
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "src/components/RewardsView.tsx": {
-    "mtime": 1797928052.0852067,
-    "seen": 1797928131.5215936,
-    "ast_hash": "c58f864af5a3e3bdeb0b22f2af03e50a",
+    "mtime": 1797929684.5026307,
+    "seen": 1797929767.4877067,
+    "ast_hash": "baa74b5a5672ee9765ffc233d4da1a27",
     "semantic_hash": ""
   },
   "src/components/RoadmapView.tsx": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "src/components/TreeCustomizerStudio.tsx": {
-    "mtime": 1797928018.7266512,
-    "seen": 1797928131.5215936,
-    "ast_hash": "abac4c793601eebab9b93c3da6cb1db8",
+    "mtime": 1797929668.2018478,
+    "seen": 1797929767.4887824,
+    "ast_hash": "0f3365c13f580d69b1bdd2c22ea104e6",
     "semantic_hash": ""
   },
   "src/components/UpgradeModal.tsx": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "src/types/index.ts": {
-    "mtime": 1797925096.2412815,
-    "seen": 1797925765.5451539,
-    "ast_hash": "dbab43d44fc91df518cf36a67ba13fe9",
+    "mtime": 1797929489.0742633,
+    "seen": 1797929767.4897878,
+    "ast_hash": "be2b11d23880aad26ed4eb499bb4d74f",
     "semantic_hash": ""
   },
   "src/utils/__tests__/core.test.ts": {
@@ -564,9 +564,9 @@
     "semantic_hash": ""
   },
   "src/utils/focusGarden.ts": {
-    "mtime": 1797927943.3547955,
-    "seen": 1797928131.5250926,
-    "ast_hash": "ca327649eebeb6836f1abbb75e93b9e1",
+    "mtime": 1797929489.1289215,
+    "seen": 1797929767.4908063,
+    "ast_hash": "c1ca15e1be381daa9a11370f6f45f5b6",
     "semantic_hash": ""
   },
   "src/utils/focusPod.ts": {
@@ -648,9 +648,9 @@
     "semantic_hash": ""
   },
   "src/utils/rewards.ts": {
-    "mtime": 1797925039.79189,
-    "seen": 1797925765.5518942,
-    "ast_hash": "243acd285aa5ee52bff284b471e33aec",
+    "mtime": 1797929489.0962083,
+    "seen": 1797929767.4918025,
+    "ast_hash": "27f02f36df6279e671d2b93258a70408",
     "semantic_hash": ""
   },
   "src/utils/roadmapShare.ts": {
@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   "src/utils/treeCustomizer.ts": {
-    "mtime": 1797917046.8301928,
-    "seen": 1797918844.3813715,
-    "ast_hash": "4a30bb6223dc06a40b5b37811fd69e38",
+    "mtime": 1797929489.112578,
+    "seen": 1797929767.4918025,
+    "ast_hash": "8aaa112fcac50de0ccc6665c77c83178",
     "semantic_hash": ""
   },
   "src/utils/voiceReplanner.ts": {
@@ -1077,6 +1077,36 @@
     "mtime": 1797928111.7277308,
     "seen": 1797928131.5240374,
     "ast_hash": "0c609853f53fe042ab420a379a9f92fb",
+    "semantic_hash": ""
+  },
+  "supabase/admin_upgrade.sql": {
+    "mtime": 1797924960.8278437,
+    "seen": 1797928159.2100863,
+    "ast_hash": "d592c62d749d38e503a89286023b12ef",
+    "semantic_hash": ""
+  },
+  "src/components/FreeformTreeCreator.tsx": {
+    "mtime": 1797929588.0868673,
+    "seen": 1797929767.4877067,
+    "ast_hash": "3809d381dad966e8325ce2d6b3bf56ec",
+    "semantic_hash": ""
+  },
+  "src/components/FreeformTreeSvg.tsx": {
+    "mtime": 1797929588.0682967,
+    "seen": 1797929767.4877067,
+    "ast_hash": "d060ffd97f623d684081c09d3242d6da",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/freeformTree.test.ts": {
+    "mtime": 1797929747.4160883,
+    "seen": 1797929767.4897878,
+    "ast_hash": "a4d8490045055c4945f959ddcefc09e3",
+    "semantic_hash": ""
+  },
+  "src/utils/freeformTree.ts": {
+    "mtime": 1797929747.380089,
+    "seen": 1797929767.4908063,
+    "ast_hash": "3d29ac315c6c860023bcd0d6dd61367a",
     "semantic_hash": ""
   },
   "package-lock.json": {

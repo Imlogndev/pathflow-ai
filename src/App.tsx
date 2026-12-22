@@ -47,6 +47,10 @@ import {
 import { exportAppDataToJson, validateImportedData } from './utils/storage';
 import { shouldUseCloudSync } from './utils/accounts';
 import {
+  isFreeformCreatorUnlocked,
+  unlockFreeformCreatorWithPoints,
+} from './utils/freeformTree';
+import {
   generateBalancedWeekSchedule,
   generateTermScheduleRange,
   insertHangoutAndReschedule,
@@ -2228,6 +2232,22 @@ export function App() {
               key={activeAccount.id}
               userId={activeAccount.id}
               fullUnlock={isFullUnlocked}
+              freeformUnlocked={isFreeformCreatorUnlocked(
+                data.rewards,
+                isAccountPro(activeAccount),
+                isFullUnlocked
+              )}
+              availablePoints={ensureRewardsState(data.rewards).points}
+              onUnlockFreeform={() => {
+                const res = unlockFreeformCreatorWithPoints(data.rewards);
+                if (!res.ok) {
+                  showToast(res.error || 'Chưa đủ điểm thưởng để mở khóa.', 'error');
+                  return;
+                }
+                setData((prev) => (prev ? { ...prev, rewards: res.nextState } : prev));
+                showToast('🎉 Đã mở khóa Xưởng Sáng Tạo Cây Độc Bản! (-200 điểm)');
+              }}
+              onOpenUpgrade={() => setUpgradeModalOpen(true)}
               onLaunchFocusWithTree={(treeName, speciesId) => {
                 setSanctuaryTarget({
                   open: true,

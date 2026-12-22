@@ -262,7 +262,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     <div className="pf-view-enter max-w-6xl mx-auto space-y-5">
       {/* GenZ Scrapbook Greeting + 7-Day Attendance Streak Header Card */}
       <header className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 shadow-xs space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
               Chào {account.displayName}.
@@ -272,7 +272,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             {activeMascot !== 'none' && <ThemeMascotCompanion mascot={activeMascot} />}
             {onOpenFriends && (
               <button
@@ -579,7 +579,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
                 {nearestExam ? `CÒN ${nearestExam.daysLeft} NGÀY THI` : 'TRỢ LÝ GEMINI AI'}
               </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1 truncate">
+              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1 line-clamp-2 leading-snug">
                 {nearestExam ? nearestExam.title : 'AI Cố vấn & Kỳ thi'}
               </h3>
               <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5 truncate">

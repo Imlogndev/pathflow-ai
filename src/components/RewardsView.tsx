@@ -223,7 +223,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
               <Star className="w-3.5 h-3.5" />
               Cấp độ {level.level} · {level.title}
             </p>
-            <span className="text-[11px] font-semibold tabular-nums text-zinc-500">
+            <span className="text-[11px] font-semibold tabular-nums text-zinc-500 whitespace-nowrap shrink-0">
               {level.currentXpInLevel}/{level.xpForNextLevel} XP
             </span>
           </div>

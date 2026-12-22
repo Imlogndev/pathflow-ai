@@ -1,3 +1,5 @@
+import type { CustomTreeConfig } from './treeCustomizer';
+
 export type TreeSpeciesId =
   | 'sprout'
   | 'clover'
@@ -19,6 +21,7 @@ export interface FocusGardenTree {
   minutes: number;
   species: TreeSpeciesId;
   plantedAt: string;
+  customTree?: CustomTreeConfig;
 }
 
 export interface TreeSpeciesSpec {

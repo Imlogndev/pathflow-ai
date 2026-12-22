@@ -1,3 +1,5 @@
+import { FreeformTreeDesign } from './freeformTree';
+
 export type CustomTreeStyleId =
   | 'frosted-pine'
   | 'neon-spiral'
@@ -26,6 +28,8 @@ export interface CustomTreeColors {
 
 export interface CustomTreeConfig {
   id?: string;
+  mode?: 'preset' | 'freeform';
+  freeform?: FreeformTreeDesign;
   styleId: CustomTreeStyleId;
   skyId: CustomTreeSkyId;
   paletteId: CustomTreePaletteId;
@@ -235,6 +239,27 @@ export function saveTreeToCollection(userId: string, config: CustomTreeConfig): 
 
 export function deleteSavedCustomTree(userId: string, treeId: string): CustomTreeConfig[] {
   const next = loadSavedCustomTrees(userId).filter((t) => t.id !== treeId);
+  try {
+    localStorage.setItem(`${SAVED_COLLECTION_PREFIX}${userId}`, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function duplicateSavedCustomTree(userId: string, treeId: string): CustomTreeConfig[] {
+  const existing = loadSavedCustomTrees(userId);
+  const src = existing.find((t) => t.id === treeId);
+  if (!src) return existing;
+  const copy: CustomTreeConfig = {
+    ...src,
+    id: `ctree_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    treeName: `${src.treeName} (Bản sao)`,
+    freeform: src.freeform
+      ? { ...src.freeform, stickers: src.freeform.stickers.map((s) => ({ ...s })) }
+      : undefined,
+  };
+  const next = [copy, ...existing].slice(0, 12);
   try {
     localStorage.setItem(`${SAVED_COLLECTION_PREFIX}${userId}`, JSON.stringify(next));
   } catch {

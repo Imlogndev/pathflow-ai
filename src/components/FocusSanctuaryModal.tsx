@@ -292,6 +292,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       title: taskTitle,
       minutes: check.creditedMinutes,
       species,
+      customTree: showCustomArtwork ? customTreeConfig : undefined,
     });
     onSessionCompleted(check.creditedMinutes, taskTitle);
   };
@@ -546,6 +547,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                     customColors={customTreeConfig.customColors}
                     topperId={customTreeConfig.topperId}
                     baseId={customTreeConfig.baseId}
+                    mode={customTreeConfig.mode}
+                    freeform={customTreeConfig.freeform}
                     className="w-16 h-20 drop-shadow-lg"
                   />
                 </div>
@@ -743,6 +746,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                     customColors={customTreeConfig.customColors}
                     topperId={customTreeConfig.topperId}
                     baseId={customTreeConfig.baseId}
+                    mode={customTreeConfig.mode}
+                    freeform={customTreeConfig.freeform}
                     className="w-7 h-8 shrink-0"
                   />
                   <span className="min-w-0">

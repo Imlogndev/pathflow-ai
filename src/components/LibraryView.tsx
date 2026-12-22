@@ -310,8 +310,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
-            <LinkIcon className="w-3 h-3" /> Đường dẫn
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap shrink-0 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+            <LinkIcon className="w-3 h-3 shrink-0" /> Đường dẫn
           </span>
         );
     }

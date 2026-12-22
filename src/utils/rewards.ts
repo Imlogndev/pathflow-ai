@@ -70,6 +70,9 @@ export function ensureRewardsState(raw?: UserRewardsState): UserRewardsState {
     streakDays: typeof raw.streakDays === 'number' ? raw.streakDays : 0,
     lastActiveDate: raw.lastActiveDate,
     unlockedAllGarden: raw.unlockedAllGarden,
+    unlockedItems: Array.isArray(raw.unlockedItems)
+      ? Array.from(new Set(raw.unlockedItems.filter((x): x is string => typeof x === 'string')))
+      : [],
     isTester: raw.isTester,
     catalog:
       Array.isArray(raw.catalog) && raw.catalog.length > 0

@@ -13,6 +13,8 @@ import {
   Plus,
   Trash2,
   Crown,
+  Copy,
+  Lock,
 } from 'lucide-react';
 import {
   CustomParticleMode,
@@ -24,6 +26,7 @@ import {
   CustomTreeStyleId,
   CustomTreeTopperId,
   deleteSavedCustomTree,
+  duplicateSavedCustomTree,
   loadCustomTreeConfig,
   loadSavedCustomTrees,
   resolveTreeColors,
@@ -35,6 +38,7 @@ import {
   TREE_STYLE_LIST,
   TREE_TOPPER_LIST,
 } from '../utils/treeCustomizer';
+import { FreeformTreeDesign } from '../utils/freeformTree';
 import {
   FocusGardenTree,
   loadFocusGarden,
@@ -42,10 +46,16 @@ import {
   TreeSpeciesId,
 } from '../utils/focusGarden';
 import { LivingGardenScene } from './LivingGardenScene';
+import { FreeformTreeSvg } from './FreeformTreeSvg';
+import { FreeformTreeCreator } from './FreeformTreeCreator';
 
 interface TreeCustomizerStudioProps {
   userId: string;
   fullUnlock?: boolean;
+  freeformUnlocked?: boolean;
+  availablePoints?: number;
+  onUnlockFreeform?: () => void;
+  onOpenUpgrade?: () => void;
   onLaunchFocusWithTree: (treeName: string, speciesId: TreeSpeciesId) => void;
   onReturnToFocusRoom?: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
@@ -176,6 +186,8 @@ export const TreeArtworkSvg: React.FC<{
   useCustomColors?: boolean;
   topperId?: CustomTreeTopperId;
   baseId?: CustomTreeBaseId;
+  mode?: 'preset' | 'freeform';
+  freeform?: FreeformTreeDesign;
   className?: string;
 }> = ({
   styleId,
@@ -185,9 +197,22 @@ export const TreeArtworkSvg: React.FC<{
   useCustomColors = false,
   topperId = 'star',
   baseId = 'wood',
+  mode,
+  freeform,
   className = 'w-64 h-72',
 }) => {
   const uid = useId().replace(/:/g, '');
+  if (mode === 'freeform' && freeform) {
+    return (
+      <FreeformTreeSvg
+        design={freeform}
+        topperId={topperId}
+        baseId={baseId}
+        glowIntensity={glowIntensity}
+        className={className}
+      />
+    );
+  }
   const pal = resolveTreeColors({ paletteId, useCustomColors, customColors });
   const glowOpacity = Math.max(0.12, Math.min(0.85, glowIntensity / 100));
 
@@ -373,11 +398,19 @@ export const TreeArtworkSvg: React.FC<{
 export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   userId,
   fullUnlock = false,
+  freeformUnlocked = false,
+  availablePoints = 0,
+  onUnlockFreeform,
+  onOpenUpgrade,
   onLaunchFocusWithTree,
   onReturnToFocusRoom,
   onNotify,
 }) => {
   const [config, setConfig] = useState<CustomTreeConfig>(() => loadCustomTreeConfig(userId));
+  const [studioMode, setStudioMode] = useState<'preset' | 'freeform'>(() =>
+    config.mode === 'freeform' && (freeformUnlocked || fullUnlock) ? 'freeform' : 'preset'
+  );
+  const canUseFreeform = Boolean(freeformUnlocked || fullUnlock);
   const [savedCollection, setSavedCollection] = useState<CustomTreeConfig[]>(() =>
     loadSavedCustomTrees(userId)
   );
@@ -728,17 +761,17 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   return (
     <div className="pf-view-enter max-w-6xl mx-auto space-y-5">
       <section className="rounded-3xl border border-zinc-800 bg-[#0d1322] text-white shadow-[0_24px_80px_-28px_rgba(2,6,23,0.75)] overflow-hidden">
-        {/* Top Bar */}
-        <div className="px-5 sm:px-6 h-14 border-b border-white/10 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Top Bar (Responsive flex-wrap so mobile title never crushes to "T...") */}
+        <div className="px-4 sm:px-6 min-h-14 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center shrink-0">
               <Trees className="w-4 h-4 text-amber-300" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold text-amber-100 truncate">
+              <h1 className="text-sm font-bold text-amber-100 leading-snug">
                 Trồng cây của tôi · Xưởng Tự Custom Cây
               </h1>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-slate-400 leading-snug">
                 Đã trồng {gardenCount} cây · {savedCollection.length} mẫu tự thiết kế
               </p>
             </div>
@@ -748,7 +781,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             <button
               type="button"
               onClick={() => setDockExpanded((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 transition-colors"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
               <span>{dockExpanded ? 'Ẩn xưởng' : 'Tùy chỉnh'}</span>
@@ -756,7 +789,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             <button
               type="button"
               onClick={handleSaveTree}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors"
             >
               {savedPulse ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
               <span>{savedPulse ? 'Đã lưu!' : 'Lưu mẫu cây'}</span>
@@ -764,8 +797,66 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
           </div>
         </div>
 
+        {/* Studio Mode Switcher: 5 Preset Trees vs Free-Form Custom Creator */}
+        <div className="px-4 sm:px-6 pt-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex p-1 rounded-2xl bg-white/[0.06] border border-white/10">
+            <button
+              type="button"
+              onClick={() => {
+                setStudioMode('preset');
+                updateConfig({ mode: 'preset' });
+              }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
+                studioMode === 'preset'
+                  ? 'bg-white text-slate-950 shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <span>🌲 5 Dáng cây mẫu</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStudioMode('freeform');
+                if (canUseFreeform) {
+                  updateConfig({ mode: 'freeform' });
+                }
+              }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
+                studioMode === 'freeform'
+                  ? 'bg-gradient-to-r from-amber-300 to-rose-300 text-slate-950 shadow-xs'
+                  : 'text-amber-200 hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Tự tạo cây mới</span>
+              {!canUseFreeform && <Lock className="w-3 h-3 opacity-80" />}
+            </button>
+          </div>
+          <span className="text-[11px] text-slate-400">
+            {canUseFreeform
+              ? '✨ Đã mở khóa Xưởng Sáng Tạo Cây Độc Bản'
+              : `🔒 Mở khóa tự thiết kế bằng 200đ (Hiện có: ${availablePoints}đ)`}
+          </span>
+        </div>
+
         {/* Interactive Stage + Floating Right Customizer Workshop */}
         <div className="p-4 sm:p-6">
+          {studioMode === 'freeform' ? (
+            <FreeformTreeCreator
+              config={config}
+              unlocked={canUseFreeform}
+              availablePoints={availablePoints}
+              dockExpanded={dockExpanded}
+              onUpdateConfig={updateConfig}
+              onUnlockWithPoints={() => {
+                if (onUnlockFreeform) onUnlockFreeform();
+              }}
+              onOpenUpgrade={onOpenUpgrade}
+              onLaunchFocus={handlePlantPreviewStarter}
+            />
+          ) : (
+          <>
           <div
             className="relative rounded-2xl border border-white/10 overflow-hidden min-h-[420px] sm:min-h-[460px] flex items-center justify-center"
             style={{ background: skyMeta.gradient }}
@@ -918,6 +1009,8 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               {workshopControls}
             </div>
           )}
+          </>
+          )}
 
           {/* Saved Custom Trees Collection Strip */}
           {savedCollection.length > 0 && (
@@ -930,12 +1023,17 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 {savedCollection.map((saved) => (
                   <div
                     key={saved.id}
-                    className="inline-flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:border-amber-300/40 transition-colors"
+                    className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:border-amber-300/40 transition-colors"
                   >
                     <button
                       type="button"
                       onClick={() => {
                         setConfig(saved);
+                        if (saved.mode === 'freeform' && canUseFreeform) {
+                          setStudioMode('freeform');
+                        } else {
+                          setStudioMode('preset');
+                        }
                         saveCustomTreeConfig(userId, saved);
                         onNotify(`Đã nạp mẫu cây "${saved.treeName}"!`);
                       }}
@@ -948,12 +1046,27 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                         customColors={saved.customColors}
                         topperId={saved.topperId}
                         baseId={saved.baseId}
+                        mode={saved.mode}
+                        freeform={saved.freeform}
                         glowIntensity={60}
                         className="w-7 h-8 shrink-0"
                       />
                       <span className="text-xs font-semibold text-white max-w-[130px] truncate">
                         {saved.treeName}
                       </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!saved.id) return;
+                        setSavedCollection(duplicateSavedCustomTree(userId, saved.id));
+                        onNotify(`Đã nhân bản cây "${saved.treeName}"!`);
+                      }}
+                      className="p-1 text-slate-400 hover:text-amber-300"
+                      aria-label="Nhân bản mẫu cây"
+                      title="Nhân bản mẫu cây"
+                    >
+                      <Copy className="w-3 h-3" />
                     </button>
                     <button
                       type="button"

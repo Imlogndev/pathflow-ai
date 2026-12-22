@@ -93,6 +93,7 @@ export interface UserRewardsState {
   catalog: RewardItem[];
   history: RewardHistoryEntry[];
   unlockedAllGarden?: boolean;
+  unlockedItems?: string[];
   isTester?: boolean;
 }
 
