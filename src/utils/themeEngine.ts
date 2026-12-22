@@ -288,6 +288,94 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
 
 const ACTIVE_THEME_KEY = 'pathflow_active_theme_id_v2';
 const CUSTOM_THEMES_KEY = 'pathflow_custom_themes_v1';
+const PINNED_THEMES_KEY = 'pathflow_pinned_themes_v1';
+const THEME_USAGE_KEY = 'pathflow_theme_usage_v1';
+const DEFAULT_PINNED_IDS = ['scrapbook', 'peach', 'matcha', 'lofi-cafe', 'cyber-neon'];
+
+export function loadThemeUsageCounts(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(THEME_USAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function recordThemeUsage(themeId: string): Record<string, number> {
+  const counts = loadThemeUsageCounts();
+  counts[themeId] = (counts[themeId] ?? 0) + 1;
+  try {
+    localStorage.setItem(THEME_USAGE_KEY, JSON.stringify(counts));
+  } catch {
+    // ignore
+  }
+  return counts;
+}
+
+export function loadPinnedThemeIds(): string[] {
+  try {
+    const raw = localStorage.getItem(PINNED_THEMES_KEY);
+    if (!raw) return [...DEFAULT_PINNED_IDS];
+    const parsed = JSON.parse(raw) as string[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed.slice(0, 5) : [...DEFAULT_PINNED_IDS];
+  } catch {
+    return [...DEFAULT_PINNED_IDS];
+  }
+}
+
+export function savePinnedThemeIds(ids: string[]): string[] {
+  const unique = Array.from(new Set(ids)).slice(0, 5);
+  try {
+    localStorage.setItem(PINNED_THEMES_KEY, JSON.stringify(unique));
+  } catch {
+    // ignore
+  }
+  return unique;
+}
+
+export function togglePinThemeId(themeId: string): string[] {
+  const cur = loadPinnedThemeIds();
+  if (cur.includes(themeId)) {
+    const next = cur.filter((id) => id !== themeId);
+    return savePinnedThemeIds(next.length > 0 ? next : [themeId]);
+  }
+  // Keep max 5 slots: push new pin to front (or replace oldest)
+  const next = [themeId, ...cur].slice(0, 5);
+  return savePinnedThemeIds(next);
+}
+
+export function autoPinMostFrequentThemes(): string[] {
+  const counts = loadThemeUsageCounts();
+  const all = getAllThemes();
+  const sorted = [...all].sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0));
+  const picked = sorted.slice(0, 5).map((t) => t.id);
+  return savePinnedThemeIds(picked);
+}
+
+export function getSidebarQuickThemes(pinnedIds?: string[]): AppThemeDefinition[] {
+  const all = getAllThemes();
+  const byId = new Map(all.map((t) => [t.id, t]));
+  const counts = loadThemeUsageCounts();
+  const pins = pinnedIds ?? loadPinnedThemeIds();
+
+  const resolved: AppThemeDefinition[] = [];
+  for (const id of pins) {
+    const found = byId.get(id);
+    if (found && !resolved.some((r) => r.id === found.id)) {
+      resolved.push(found);
+    }
+  }
+  if (resolved.length < 5) {
+    const remaining = all
+      .filter((t) => !resolved.some((r) => r.id === t.id))
+      .sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0));
+    for (const r of remaining) {
+      if (resolved.length >= 5) break;
+      resolved.push(r);
+    }
+  }
+  return resolved.slice(0, 5);
+}
 
 export function loadCustomThemes(): AppThemeDefinition[] {
   try {

@@ -13,6 +13,7 @@ import {
   extractYouTubeVideoId,
 } from '../focusSanctuaryRules';
 import {
+  calculateSharedFocusPoints,
   clampPodDuration,
   createInitialFocusPod,
   mergeFocusPodStates,
@@ -26,10 +27,12 @@ import {
 import {
   DEFAULT_FREE_SPECIES,
   evaluateSpeciesAvailability,
+  getEffectiveGardenUnlocks,
   ISLAND_PETS_CATALOG,
   pickBestAvailableSpecies,
   TREE_SPECIES_CATALOG,
 } from '../focusGarden';
+import { normalizeFriendUsername } from '../../services/friendsService';
 
 describe('V8 Full-Stack Investor & Production Readiness', () => {
   it('provides curated neutral UGC Community Study Packs with valid MCQs and SM-2 flashcards', () => {
@@ -158,5 +161,24 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
     expect(evaluateSpeciesAvailability('sakura', 90, upgradedUnlocks).canPlant).toBe(true);
     expect(pickBestAvailableSpecies(25, upgradedUnlocks)).toBe('mushroom');
     expect(pickBestAvailableSpecies(90, upgradedUnlocks)).toBe('sakura');
+
+    // Admin / Tester full unlock exposes all 9 species & 3 island pets immediately
+    const adminUnlocks = getEffectiveGardenUnlocks('admin_test', true);
+    expect(adminUnlocks.unlockedSpecies).toHaveLength(9);
+    expect(adminUnlocks.unlockedPets).toHaveLength(3);
+  });
+
+  it('scales shared Focus Room reward points by duration + co-study bonus and normalizes friend handles', () => {
+    const solo25 = calculateSharedFocusPoints(25, 1);
+    const solo90 = calculateSharedFocusPoints(90, 1);
+    const duo50 = calculateSharedFocusPoints(50, 2);
+    const squad50 = calculateSharedFocusPoints(50, 4);
+
+    expect(solo90.totalPoints).toBeGreaterThan(solo25.totalPoints * 3);
+    expect(duo50.totalPoints).toBeGreaterThan(duo50.basePoints);
+    expect(squad50.totalPoints).toBeGreaterThan(duo50.totalPoints);
+
+    expect(normalizeFriendUsername('https://pathflower.vercel.app/?friend=Minh_Anh')).toBe('minh_anh');
+    expect(normalizeFriendUsername('  @StudyBuddy01 ')).toBe('studybuddy01');
   });
 });

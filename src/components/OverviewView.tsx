@@ -74,6 +74,9 @@ interface OverviewViewProps {
   onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
   onOpenVoiceReplanner?: () => void;
   onOpenThemeStudio?: () => void;
+  onOpenFriends?: () => void;
+  onlineFriendsCount?: number;
+  fullUnlockGarden?: boolean;
   activeMascot?: ThemeMascotId;
 }
 
@@ -92,6 +95,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenSanctuary,
   onOpenVoiceReplanner,
   onOpenThemeStudio,
+  onOpenFriends,
+  onlineFriendsCount = 0,
+  fullUnlockGarden = false,
   activeMascot = 'none',
 }) => {
   const today = getTodayKey();
@@ -268,6 +274,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {activeMascot !== 'none' && <ThemeMascotCompanion mascot={activeMascot} />}
+            {onOpenFriends && (
+              <button
+                type="button"
+                onClick={onOpenFriends}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-200/90 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors inline-flex items-center gap-1.5"
+                title="Xem bạn bè đang online & ghép phòng học chung"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>
+                  {onlineFriendsCount > 0 ? `${onlineFriendsCount} bạn online` : 'Bạn bè'}
+                </span>
+              </button>
+            )}
             {onOpenThemeStudio && (
               <button
                 type="button"
@@ -616,6 +635,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="lg:col-span-5">
           <LivingGardenScene
             userId={account.id}
+            fullUnlock={fullUnlockGarden}
             onOpenSanctuary={() => onOpenSanctuary?.()}
           />
         </div>

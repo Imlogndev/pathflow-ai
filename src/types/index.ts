@@ -92,6 +92,8 @@ export interface UserRewardsState {
   lastActiveDate?: string;
   catalog: RewardItem[];
   history: RewardHistoryEntry[];
+  unlockedAllGarden?: boolean;
+  isTester?: boolean;
 }
 
 export type AccountRole = 'user' | 'admin';
@@ -235,6 +237,9 @@ export interface AdminUserSummary {
   userMode: UserMode;
   roadmapsCount: number;
   timelineBlocksCount: number;
+  points?: number;
+  isTester?: boolean;
+  unlockedAllGarden?: boolean;
   createdAt: string;
   updatedAt: string;
 }

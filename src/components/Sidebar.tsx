@@ -22,9 +22,10 @@ import {
   Users,
   Trees,
   Palette,
+  UserPlus,
 } from 'lucide-react';
 import { AppData, NavTab, Roadmap, UserAccount } from '../types';
-import { AppThemeDefinition, BUILT_IN_THEMES } from '../utils/themeEngine';
+import { AppThemeDefinition, getSidebarQuickThemes } from '../utils/themeEngine';
 import { ACCENT_STYLES } from '../utils/styles';
 import { getRoadmapStats } from '../utils/storage';
 import { getAiQuotaStatus } from '../utils/planLimits';
@@ -39,8 +40,12 @@ interface SidebarProps {
   onSelectRoadmap: (id: string) => void;
   theme: 'light' | 'dark';
   activeTheme?: AppThemeDefinition;
+  pinnedThemeIds?: string[];
   onSelectTheme?: (theme: AppThemeDefinition) => void;
   onOpenThemeStudio?: () => void;
+  onOpenFriends?: () => void;
+  onlineFriendsCount?: number;
+  totalFriendsCount?: number;
   onToggleTheme: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
@@ -90,8 +95,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectRoadmap,
   theme,
   activeTheme,
+  pinnedThemeIds,
   onSelectTheme,
   onOpenThemeStudio,
+  onOpenFriends,
+  onlineFriendsCount = 0,
+  totalFriendsCount = 0,
   onToggleTheme,
   onExportJson,
   onImportJson,
@@ -117,7 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-zinc-50/90 dark:bg-zinc-900/95 border-r border-zinc-200/80 dark:border-zinc-800/90 w-64 select-none">
+    <div className="pf-main-sidebar flex flex-col h-full bg-zinc-50/90 dark:bg-zinc-900/95 border-r border-zinc-200/80 dark:border-zinc-800/90 w-64 select-none">
       {/* Brand header */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-zinc-200/70 dark:border-zinc-800/80">
         <div className="flex items-center gap-2.5">
@@ -202,7 +211,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-all ${
                   active
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
+                    ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
                     : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
                 }`}
               >
@@ -216,7 +225,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </span>
                 {item.badge && (
                   <span
-                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
+                    className={`pf-nav-badge text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
                       active
                         ? 'bg-white/15 text-white dark:bg-zinc-900/15 dark:text-zinc-900'
                         : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
@@ -248,7 +257,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }}
                   className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
                     active
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
+                      ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
                       : 'text-zinc-600 dark:text-zinc-400 bg-white/60 dark:bg-zinc-950/40 border border-zinc-200/70 dark:border-zinc-800 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
                   }`}
                 >
@@ -262,6 +271,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
               );
             })}
           </div>
+
+          {onOpenFriends && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenFriends();
+                onCloseMobile();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 transition-colors"
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-300 shrink-0" />
+                <span className="truncate">Bạn bè ({totalFriendsCount})</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                {onlineFriendsCount} online
+              </span>
+            </button>
+          )}
 
           {account.role === 'admin' && (
             <button
@@ -395,17 +424,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             </div>
             <div className="grid grid-cols-5 gap-1">
-              {BUILT_IN_THEMES.filter((t) =>
-                ['scrapbook', 'peach', 'matcha', 'lofi-cafe', 'cyber-neon'].includes(t.id)
-              ).map((t) => {
+              {getSidebarQuickThemes(pinnedThemeIds).map((t) => {
                 const isSelected = activeTheme?.id === t.id;
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    title={`${t.emoji} ${t.name}`}
+                    title={`${t.emoji} ${t.name} (Ghim trên thanh nhanh)`}
                     onClick={() => onSelectTheme(t)}
-                    className={`h-6 rounded-lg border flex items-center justify-center text-[11px] transition-all ${
+                    className={`h-6 rounded-lg border flex items-center justify-center text-[11px] transition-transform ${
                       isSelected
                         ? 'ring-2 ring-indigo-500 scale-105 border-indigo-400'
                         : 'border-zinc-300/80 dark:border-zinc-700 opacity-85 hover:opacity-100'

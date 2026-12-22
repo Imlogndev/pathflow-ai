@@ -36,6 +36,7 @@ import { TimelineBlock, UserAccount } from '../types';
 import {
   addPodCheer,
   buildFocusPodInviteUrl,
+  calculateSharedFocusPoints,
   clampPodDuration,
   clearPendingFocusPodCode,
   createInitialFocusPod,
@@ -156,9 +157,13 @@ interface FocusRoomHubViewProps {
   account: UserAccount;
   todayBlocks: TimelineBlock[];
   initialRoomCode?: string | null;
+  onlineFriendsCount?: number;
   onConsumedInitialRoom?: () => void;
-  onSessionCompleted: (minutes: number, roomName: string) => void;
+  onSessionCompleted: (minutes: number, roomName: string, earnedPoints?: number) => void;
   onOpenTreeStudio: () => void;
+  onOpenSoloSanctuary?: () => void;
+  onOpenFriends?: () => void;
+  onActiveRoomChange?: (room: { roomCode: string; roomName: string } | null) => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -166,9 +171,13 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   account,
   todayBlocks,
   initialRoomCode,
+  onlineFriendsCount = 0,
   onConsumedInitialRoom,
   onSessionCompleted,
   onOpenTreeStudio,
+  onOpenSoloSanctuary,
+  onOpenFriends,
+  onActiveRoomChange,
   onNotify,
 }) => {
   const [lobbyTab, setLobbyTab] = useState<'featured' | 'favorites' | 'create'>('featured');
@@ -247,7 +256,10 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
 
   useEffect(() => {
     podRef.current = activePod;
-  }, [activePod]);
+    onActiveRoomChange?.(
+      activePod ? { roomCode: activePod.code, roomName: activePod.name } : null
+    );
+  }, [activePod, onActiveRoomChange]);
   useEffect(() => {
     runningRef.current = running;
   }, [running]);
@@ -588,9 +600,13 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
         account.displayName,
         `vừa hoàn thành trọn vẹn ${activePod.durationMinutes} phút tập trung! 🎉`
       );
+      const rewardInfo = calculateSharedFocusPoints(
+        activePod.durationMinutes,
+        Math.max(onlineCount, activePod.members.length)
+      );
       setActivePod(updated);
       broadcastState(updated);
-      onSessionCompleted(activePod.durationMinutes, activePod.name);
+      onSessionCompleted(activePod.durationMinutes, activePod.name, rewardInfo.totalPoints);
       return;
     }
     const id = setInterval(() => {
@@ -1102,6 +1118,22 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 )}
               </div>
 
+              {/* Duration-Scaled Shared Reward Points Preview */}
+              {(() => {
+                const effMembers = Math.max(onlineCount, activePod.members.length);
+                const reward = calculateSharedFocusPoints(activePod.durationMinutes, effMembers);
+                return (
+                  <div className="px-3 py-2 rounded-xl bg-amber-400/10 border border-amber-400/25 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-amber-200 font-medium">
+                      Thưởng phiên {activePod.durationMinutes}p:
+                    </span>
+                    <span className="font-bold text-amber-300 tabular-nums">
+                      +{reward.totalPoints}đ ({reward.multiplierLabel})
+                    </span>
+                  </div>
+                );
+              })()}
+
               {editingTime && !running && (
                 <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-2">
                   <div className="flex flex-wrap gap-1">
@@ -1471,6 +1503,30 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenFriends && (
+              <button
+                type="button"
+                onClick={onOpenFriends}
+                className="px-3 py-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>
+                  {onlineFriendsCount > 0
+                    ? `${onlineFriendsCount} bạn bè online`
+                    : 'Bạn bè trực tuyến'}
+                </span>
+              </button>
+            )}
+            {onOpenSoloSanctuary && (
+              <button
+                type="button"
+                onClick={onOpenSoloSanctuary}
+                className="px-3.5 py-2 rounded-xl border border-indigo-400/35 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+                <span>Phòng Focus Cá Nhân</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenTreeStudio}

@@ -6,7 +6,6 @@
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   /* Custom subtle scrollbars */
@@ -152,15 +151,14 @@ html[data-theme-active="1"] .pf-workspace-shell {
   background-color: transparent !important;
 }
 
-/* Sidebar surface across all themed modes */
-html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) aside > div,
-html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .bg-zinc-50\/90 {
+/* Main App Sidebar ONLY (NEVER targets FocusRoom / TreeStudio dark <aside> panels!) */
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .pf-main-sidebar {
   background-color: var(--pf-sidebar) !important;
   border-color: var(--pf-border) !important;
 }
 
-/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes */
-html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white {
+/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes (never touches dark studio panels) */
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white:not(.pf-keep-dark) {
   background-color: var(--pf-card);
 }
 
@@ -194,22 +192,48 @@ html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-indigo-100 {
   background-color: var(--pf-accent-soft);
 }
 
-/* Warm Pastel / Vintage active sidebar item styling */
-html[data-mood="scrapbook"] aside .bg-zinc-900,
-html[data-mood="peach"] aside .bg-zinc-900,
-html[data-mood="lavender"] aside .bg-zinc-900,
-html[data-mood="anime-sakura"] aside .bg-zinc-900,
-html[data-mood="vintage"] aside .bg-zinc-900 {
-  background-color: var(--pf-accent-soft);
-  color: var(--pf-text);
-  border: 1px solid var(--pf-border);
+/* High-contrast active item in main Sidebar for ALL pastel/vintage/custom light themes */
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]):not([data-mood="matcha"]) .pf-main-sidebar .pf-nav-active {
+  background-color: var(--pf-accent-soft) !important;
+  color: var(--pf-text) !important;
+  border: 1px solid var(--pf-border) !important;
 }
-html[data-mood="scrapbook"] aside .bg-zinc-900 svg,
-html[data-mood="peach"] aside .bg-zinc-900 svg,
-html[data-mood="lavender"] aside .bg-zinc-900 svg,
-html[data-mood="anime-sakura"] aside .bg-zinc-900 svg,
-html[data-mood="vintage"] aside .bg-zinc-900 svg {
-  color: var(--pf-accent);
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]):not([data-mood="matcha"]) .pf-main-sidebar .pf-nav-active svg {
+  color: var(--pf-accent) !important;
+}
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]):not([data-mood="matcha"]) .pf-main-sidebar .pf-nav-active .pf-nav-badge {
+  background-color: var(--pf-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Theme-harmonized LiveNowBanner gradients (all 10 themes stay rich, cohesive & high-contrast!) */
+html[data-mood="scrapbook"] .pf-live-banner {
+  background-image: linear-gradient(135deg, #3c2f26 0%, #573f30 58%, #3d2c24 100%) !important;
+  border-color: rgba(224, 122, 95, 0.35) !important;
+}
+html[data-mood="peach"] .pf-live-banner {
+  background-image: linear-gradient(135deg, #4b231b 0%, #7a3425 55%, #47211c 100%) !important;
+  border-color: rgba(251, 146, 60, 0.35) !important;
+}
+html[data-mood="lavender"] .pf-live-banner {
+  background-image: linear-gradient(135deg, #271b4a 0%, #432b7a 55%, #231842 100%) !important;
+  border-color: rgba(167, 139, 250, 0.35) !important;
+}
+html[data-mood="anime-sakura"] .pf-live-banner {
+  background-image: linear-gradient(135deg, #471932 0%, #70264c 55%, #37153a 100%) !important;
+  border-color: rgba(244, 114, 182, 0.38) !important;
+}
+html[data-mood="lofi-cafe"] .pf-live-banner {
+  background-image: linear-gradient(135deg, #261a14 0%, #3d281c 55%, #1e1511 100%) !important;
+  border-color: rgba(232, 155, 76, 0.35) !important;
+}
+html[data-mood="vintage"] .pf-live-banner {
+  background-image: linear-gradient(135deg, #2c2117 0%, #473321 55%, #2a1f16 100%) !important;
+  border-color: rgba(214, 178, 122, 0.35) !important;
+}
+html[data-mood="cyber-neon"] .pf-live-banner {
+  background-image: linear-gradient(135deg, #10162f 0%, #24174d 55%, #0c1f30 100%) !important;
+  border-color: rgba(139, 92, 246, 0.4) !important;
 }
 
 /* True UX/UI Modifiers: Serif Editorial (Vintage) & Bubbly Soft Icons (Pastel/Matcha/Anime) */

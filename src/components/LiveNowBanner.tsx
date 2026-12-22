@@ -66,7 +66,7 @@ export const LiveNowBanner: React.FC<LiveNowBannerProps> = ({
     : 0;
 
   return (
-    <section className="relative h-full overflow-hidden rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-900 text-white p-5 sm:p-6 shadow-lg shadow-indigo-500/10 flex flex-col justify-between gap-5">
+    <section className="pf-live-banner relative h-full overflow-hidden rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-900 text-white p-5 sm:p-6 shadow-lg shadow-indigo-500/10 flex flex-col justify-between gap-5">
       {/* Soft ambient aurora glow */}
       <div
         aria-hidden="true"

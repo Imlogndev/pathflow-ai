@@ -21,9 +21,9 @@ import { RewardItem, UserAccount, UserRewardsState } from '../types';
 import { createId } from '../utils/date';
 import { ensureRewardsState, getLevelInfo } from '../utils/rewards';
 import {
+  getEffectiveGardenUnlocks,
   ISLAND_PETS_CATALOG,
   IslandPetId,
-  loadGardenUnlocks,
   TREE_SPECIES_CATALOG,
   TreeSpeciesId,
 } from '../utils/focusGarden';
@@ -41,6 +41,7 @@ interface RewardsViewProps {
   onRedeemReward: (reward: RewardItem, addToTimelineToday: boolean) => void;
   onAddCustomReward: (reward: RewardItem) => void;
   onDeleteReward: (rewardId: string) => void;
+  fullUnlock?: boolean;
   onClaimReferralCode?: (code: string) => void;
   onUnlockGardenItem?: (
     kind: 'species' | 'pet',
@@ -59,6 +60,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
   onRedeemReward,
   onAddCustomReward,
   onDeleteReward,
+  fullUnlock = false,
   onClaimReferralCode,
   onUnlockGardenItem,
   onNotify,
@@ -67,7 +69,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
   const level = getLevelInfo(state.totalEarned);
   const [unlockTick, setUnlockTick] = useState(0);
   const gardenUnlocks = account
-    ? loadGardenUnlocks(account.id)
+    ? getEffectiveGardenUnlocks(account.id, fullUnlock)
     : { unlockedSpecies: [], unlockedPets: [] };
   void unlockTick;
 

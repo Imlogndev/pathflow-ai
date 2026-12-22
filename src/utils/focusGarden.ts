@@ -226,6 +226,19 @@ export function loadGardenUnlocks(userId: string): GardenUnlockState {
   }
 }
 
+export function getEffectiveGardenUnlocks(
+  userId: string,
+  fullUnlock = false
+): GardenUnlockState {
+  if (fullUnlock) {
+    return {
+      unlockedSpecies: TREE_SPECIES_CATALOG.map((s) => s.id),
+      unlockedPets: ISLAND_PETS_CATALOG.map((p) => p.id),
+    };
+  }
+  return loadGardenUnlocks(userId);
+}
+
 export function saveGardenUnlocks(userId: string, state: GardenUnlockState): void {
   try {
     localStorage.setItem(`${UNLOCK_PREFIX}${userId}`, JSON.stringify(state));

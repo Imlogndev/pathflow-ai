@@ -725,6 +725,9 @@ export async function fetchAllCloudUsersForAdmin(): Promise<AdminUserSummary[]> 
       timelineBlocksCount: Array.isArray(ws.timelineBlocks)
         ? ws.timelineBlocks.length
         : 0,
+      points: typeof ws.rewards?.points === 'number' ? ws.rewards.points : 0,
+      isTester: Boolean(ws.rewards?.isTester),
+      unlockedAllGarden: Boolean(ws.rewards?.unlockedAllGarden),
       createdAt: row.created_at,
       updatedAt: row.updated_at || row.created_at,
     };
@@ -755,6 +758,102 @@ export async function adminUpdateCloudUser(
   if (error) {
     throw new Error(error.message);
   }
+}
+
+export async function adminGrantCloudUserPerks(
+  userId: string,
+  grant: {
+    addPoints?: number;
+    unlockAllGarden?: boolean;
+    isTester?: boolean;
+    planTier?: PlanTier;
+    planExpiresAt?: string | null;
+    note?: string;
+  }
+): Promise<{ points: number; isTester: boolean; unlockedAllGarden: boolean }> {
+  if (!supabase) {
+    throw new Error('Chưa kết nối Supabase Cloud.');
+  }
+  const { data: row, error: fetchErr } = await supabase
+    .from('user_workspaces')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle<WorkspaceRow>();
+
+  if (fetchErr || !row) {
+    throw new Error(fetchErr?.message || 'Không tìm thấy hồ sơ người dùng trên Cloud.');
+  }
+
+  const ws = (row.data ?? {}) as Partial<AppData>;
+  const curRewards = ws.rewards ?? {
+    points: 0,
+    totalEarned: 0,
+    streakDays: 0,
+    catalog: [],
+    history: [],
+  };
+
+  const deltaPts = Math.round(grant.addPoints || 0);
+  const nextPoints = Math.max(0, (curRewards.points ?? 0) + deltaPts);
+  const nextTotalEarned =
+    deltaPts > 0 ? (curRewards.totalEarned ?? 0) + deltaPts : curRewards.totalEarned ?? 0;
+  const nextUnlockAll =
+    grant.unlockAllGarden !== undefined
+      ? grant.unlockAllGarden
+      : Boolean(curRewards.unlockedAllGarden);
+  const nextTester =
+    grant.isTester !== undefined ? grant.isTester : Boolean(curRewards.isTester);
+
+  const historyAdditions = [];
+  if (deltaPts !== 0) {
+    historyAdditions.push({
+      id: `adm_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      type: (deltaPts > 0 ? 'earn' : 'redeem') as 'earn' | 'redeem',
+      title: grant.note || `Admin cấp ${deltaPts > 0 ? '+' : ''}${deltaPts} điểm thưởng`,
+      points: deltaPts,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  if (grant.unlockAllGarden) {
+    historyAdditions.push({
+      id: `adm_g_${Date.now()}`,
+      type: 'earn' as const,
+      title: 'Admin mở khóa toàn bộ Giống cây hiếm & Thú cưng Đảo Năng Lượng',
+      points: 0,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  const nextData = {
+    ...ws,
+    rewards: {
+      ...curRewards,
+      points: nextPoints,
+      totalEarned: nextTotalEarned,
+      unlockedAllGarden: nextUnlockAll,
+      isTester: nextTester,
+      history: [...historyAdditions, ...(curRewards.history ?? [])].slice(0, 50),
+    },
+  };
+
+  const updateBody: Record<string, unknown> = { data: nextData };
+  if (grant.planTier !== undefined) updateBody.plan_tier = grant.planTier;
+  if (grant.planExpiresAt !== undefined) updateBody.plan_expires_at = grant.planExpiresAt;
+
+  const { error: updErr } = await supabase
+    .from('user_workspaces')
+    .update(updateBody)
+    .eq('user_id', userId);
+
+  if (updErr) {
+    throw new Error(updErr.message);
+  }
+
+  return {
+    points: nextPoints,
+    isTester: nextTester,
+    unlockedAllGarden: nextUnlockAll,
+  };
 }
 
 export async function adminDeleteCloudUserWorkspace(userId: string): Promise<void> {

@@ -23,11 +23,11 @@ import {
   TREE_SKY_META,
   TREE_STYLE_LIST,
 } from '../utils/treeCustomizer';
-import { loadFocusGarden, plantGardenTree } from '../utils/focusGarden';
+import { loadFocusGarden, plantGardenTree, TreeSpeciesId } from '../utils/focusGarden';
 
 interface TreeCustomizerStudioProps {
   userId: string;
-  onLaunchFocusWithTree: (treeName: string) => void;
+  onLaunchFocusWithTree: (treeName: string, speciesId: TreeSpeciesId) => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -331,12 +331,12 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
 
   const handlePlantPreviewStarter = () => {
     saveCustomTreeConfig(userId, config);
-    const mappedSpecies =
+    const mappedSpecies: TreeSpeciesId =
       config.styleId === 'sakura-moon'
         ? 'sakura'
         : config.styleId === 'zen-bamboo'
         ? 'lotus'
-        : config.styleId === 'crystal-aurora'
+        : config.styleId === 'crystal-aurora' || config.styleId === 'neon-spiral'
         ? 'lantern'
         : 'pine';
     plantGardenTree(userId, {
@@ -346,7 +346,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
     });
     setSavedPulse(true);
     onNotify(`Đã lưu & mở Phòng Focus cùng cây "${activeStyle.name}"!`);
-    onLaunchFocusWithTree(activeStyle.name);
+    onLaunchFocusWithTree(activeStyle.name, mappedSpecies);
   };
 
   return (
@@ -520,9 +520,9 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               </button>
             </div>
 
-            {/* Right Floating Glass Customizer Dock (Desktop overlay / Mobile below) */}
+            {/* Right Floating Glass Customizer Dock (Crisp dark slate, wide enough for full Vietnamese labels!) */}
             {dockExpanded && (
-              <aside className="hidden lg:flex flex-col gap-3.5 absolute right-4 top-1/2 -translate-y-1/2 z-20 w-52 p-3.5 rounded-2xl bg-slate-950/75 border border-white/15 backdrop-blur-md shadow-2xl">
+              <aside className="hidden lg:flex flex-col gap-3.5 absolute right-4 top-1/2 -translate-y-1/2 z-20 w-60 p-3.5 rounded-2xl bg-[#0d1424]/92 border border-white/15 backdrop-blur-md shadow-2xl text-white">
                 {/* Sky Mood */}
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
@@ -537,10 +537,10 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                           key={skyId}
                           type="button"
                           onClick={() => updateConfig({ skyId })}
-                          className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold border flex items-center gap-1.5 transition-all ${
+                          className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
                             active
-                              ? 'border-amber-300 bg-white/15 text-white'
-                              : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                              ? 'border-amber-300 bg-amber-300/20 text-white'
+                              : 'border-white/15 bg-white/8 text-slate-200 hover:bg-white/15'
                           }`}
                         >
                           <span

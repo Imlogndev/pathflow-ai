@@ -33,6 +33,26 @@ export function clampPodDuration(minutes: number): number {
   return Math.min(180, Math.max(5, Math.round(minutes)));
 }
 
+export function calculateSharedFocusPoints(
+  minutes: number,
+  memberCount = 1
+): {
+  totalPoints: number;
+  basePoints: number;
+  coStudyBonus: number;
+  multiplierLabel: string;
+} {
+  const safeMins = clampPodDuration(minutes);
+  // Scales transparently with duration (~1.6 pts/min: 15m=24, 25m=40, 45m=72, 50m=80, 90m=144, 120m=192)
+  const basePoints = Math.max(15, Math.round(safeMins * 1.6));
+  const multiplier = memberCount >= 4 ? 1.25 : memberCount >= 2 ? 1.15 : 1.0;
+  const totalPoints = Math.round(basePoints * multiplier);
+  const coStudyBonus = Math.max(0, totalPoints - basePoints);
+  const multiplierLabel =
+    memberCount >= 4 ? '+25% nhóm ≥4 người' : memberCount >= 2 ? '+15% học chung' : 'Chuẩn theo phút';
+  return { totalPoints, basePoints, coStudyBonus, multiplierLabel };
+}
+
 export function generateFocusPodCode(roomName?: string): string {
   const clean = (roomName || 'FLOW')
     .normalize('NFD')

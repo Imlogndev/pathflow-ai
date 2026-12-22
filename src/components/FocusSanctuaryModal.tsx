@@ -32,14 +32,16 @@ import {
 } from '../utils/ambientAudio';
 import {
   evaluateSpeciesAvailability,
+  getEffectiveGardenUnlocks,
   getGrowthStage,
   getTreeSpeciesSpec,
-  loadGardenUnlocks,
   pickBestAvailableSpecies,
   plantGardenTree,
   TREE_SPECIES_CATALOG,
   TreeSpeciesId,
 } from '../utils/focusGarden';
+import { loadCustomTreeConfig } from '../utils/treeCustomizer';
+import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import {
   FOCUS_YOUTUBE_STATIONS,
   buildYouTubeEmbedUrl,
@@ -59,8 +61,11 @@ interface FocusSanctuaryModalProps {
   onClose: () => void;
   userId: string;
   availablePoints?: number;
+  fullUnlock?: boolean;
   initialTaskTitle?: string;
   initialMinutes?: number;
+  initialSpecies?: TreeSpeciesId;
+  useCustomTreeArtwork?: boolean;
   onSessionCompleted: (minutes: number, taskTitle: string) => void;
   onUnlockSpecies?: (speciesId: TreeSpeciesId, costPoints: number, label: string) => void;
   onOpenFocusPod?: () => void;
@@ -83,8 +88,11 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   onClose,
   userId,
   availablePoints = 0,
+  fullUnlock = false,
   initialTaskTitle,
   initialMinutes = 50,
+  initialSpecies,
+  useCustomTreeArtwork = false,
   onSessionCompleted,
   onUnlockSpecies,
   onOpenFocusPod,
@@ -107,11 +115,17 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   const [running, setRunning] = useState(false);
   const [completedNow, setCompletedNow] = useState(false);
 
-  // Species unlock state & duration-gated selection
+  // Species unlock state & duration-gated selection (Admin/Tester auto-unlocks ALL!)
   const [unlocksTick, setUnlocksTick] = useState(0);
-  const unlocks = useMemo(() => loadGardenUnlocks(userId), [userId, unlocksTick, open]);
+  const [bypassDurationForQa, setBypassDurationForQa] = useState(fullUnlock);
+  const [showCustomArtwork, setShowCustomArtwork] = useState(useCustomTreeArtwork);
+  const customTreeConfig = useMemo(() => loadCustomTreeConfig(userId), [userId, open]);
+  const unlocks = useMemo(
+    () => getEffectiveGardenUnlocks(userId, fullUnlock),
+    [userId, fullUnlock, unlocksTick, open]
+  );
   const [species, setSpecies] = useState<TreeSpeciesId>(() =>
-    pickBestAvailableSpecies(initialMinutes || 50, loadGardenUnlocks(userId))
+    initialSpecies ?? pickBestAvailableSpecies(initialMinutes || 50, getEffectiveGardenUnlocks(userId, fullUnlock))
   );
   const [lockedSpeciesHint, setLockedSpeciesHint] = useState<{
     speciesId: TreeSpeciesId;
@@ -180,11 +194,27 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         initialMinutes <= MAX_CUSTOM_MINUTES
           ? initialMinutes
           : 50;
-      const freshUnlocks = loadGardenUnlocks(userId);
-      setTotalMinutes(mins);
-      setCustomMinutesInput(String(mins));
+      const freshUnlocks = getEffectiveGardenUnlocks(userId, fullUnlock);
+      setBypassDurationForQa(fullUnlock);
+      setShowCustomArtwork(Boolean(useCustomTreeArtwork));
+      let resolvedMins = mins;
+      let resolvedSpecies = initialSpecies
+        ? initialSpecies
+        : pickBestAvailableSpecies(mins, freshUnlocks);
+      if (initialSpecies) {
+        const spec = getTreeSpeciesSpec(initialSpecies);
+        if (!fullUnlock && resolvedMins < spec.minMinutes) {
+          resolvedMins = spec.minMinutes;
+        }
+        const ev = evaluateSpeciesAvailability(initialSpecies, resolvedMins, freshUnlocks);
+        if (!ev.canPlant && !fullUnlock) {
+          resolvedSpecies = pickBestAvailableSpecies(resolvedMins, freshUnlocks);
+        }
+      }
+      setTotalMinutes(resolvedMins);
+      setCustomMinutesInput(String(resolvedMins));
       setCustomTimeOpen(false);
-      setSpecies(pickBestAvailableSpecies(mins, freshUnlocks));
+      setSpecies(resolvedSpecies);
       setLockedSpeciesHint(null);
       setFocusedSeconds(0);
       setRunning(false);
@@ -198,7 +228,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     return () => {
       engineRef.current?.stopAll();
     };
-  }, [open, initialTaskTitle, initialMinutes, userId]);
+  }, [open, initialTaskTitle, initialMinutes, initialSpecies, useCustomTreeArtwork, fullUnlock, userId]);
 
   // Ensure selected species remains eligible when user changes duration
   const applyDurationMinutes = (nextMins: number) => {
@@ -209,9 +239,11 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     setCompletedNow(false);
     setLockedSpeciesHint(null);
     hasClaimedRef.current = false;
-    const ev = evaluateSpeciesAvailability(species, safe, unlocks);
-    if (!ev.canPlant) {
-      setSpecies(pickBestAvailableSpecies(safe, unlocks));
+    if (!bypassDurationForQa) {
+      const ev = evaluateSpeciesAvailability(species, safe, unlocks);
+      if (!ev.canPlant) {
+        setSpecies(pickBestAvailableSpecies(safe, unlocks));
+      }
     }
   };
 
@@ -465,25 +497,36 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-6">
-              <div
-                className="transition-transform duration-700"
-                style={{ transform: `scale(${0.8 + growth.stage * 0.1})` }}
-              >
-                <span className="text-4xl drop-shadow-lg" role="img" aria-label={spSpec.label}>
-                  {growth.stage === 1 && !completedNow
-                    ? spSpec.emoji
-                    : growth.stage === 2 && !completedNow
-                    ? '🌿'
-                    : spSpec.emoji}
-                </span>
-              </div>
+              {showCustomArtwork ? (
+                <div className="transition-transform duration-700 -mb-1">
+                  <TreeArtworkSvg
+                    styleId={customTreeConfig.styleId}
+                    paletteId={customTreeConfig.paletteId}
+                    glowIntensity={customTreeConfig.glowIntensity}
+                    className="w-16 h-20 drop-shadow-lg"
+                  />
+                </div>
+              ) : (
+                <div
+                  className="transition-transform duration-700"
+                  style={{ transform: `scale(${0.8 + growth.stage * 0.1})` }}
+                >
+                  <span className="text-4xl drop-shadow-lg" role="img" aria-label={spSpec.label}>
+                    {growth.stage === 1 && !completedNow
+                      ? spSpec.emoji
+                      : growth.stage === 2 && !completedNow
+                      ? '🌿'
+                      : spSpec.emoji}
+                  </span>
+                </div>
+              )}
               <p className="text-5xl font-bold font-mono tracking-tight tabular-nums">
                 {mm}:{ss}
               </p>
-              <span className="text-[11px] font-medium text-indigo-200/85">
+              <span className="text-[11px] font-medium text-indigo-200/85 truncate max-w-[180px]">
                 {completedNow
-                  ? `Đã trồng ${spSpec.emoji} ${spSpec.label} lên Đảo!`
-                  : `${progress}% · ${spSpec.label}`}
+                  ? `Đã trồng ${showCustomArtwork ? customTreeConfig.treeName : spSpec.label}!`
+                  : `${progress}% · ${showCustomArtwork ? customTreeConfig.treeName : spSpec.label}`}
               </span>
             </div>
           </div>
@@ -608,20 +651,37 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               </div>
             )}
 
-            {/* Tier-Gated Species Selector (Dims rare trees when duration < 45p / < 90p!) */}
+            {/* Tier-Gated Species Selector (Dims rare trees when duration < 45p / < 90p; Admin/Tester full unlock!) */}
             <div className="p-3 rounded-2xl bg-white/[0.05] border border-white/10 space-y-2 text-left">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                 <span className="font-semibold text-indigo-100">
                   Chọn giống cây theo thời lượng
                 </span>
-                <span className="text-[10px] text-indigo-200/75">
-                  15p Cơ bản · 45p Trung bình · 90p Hiếm
-                </span>
+                {fullUnlock ? (
+                  <button
+                    type="button"
+                    onClick={() => setBypassDurationForQa((v) => !v)}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                      bypassDurationForQa
+                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                        : 'bg-white/5 border-white/15 text-zinc-300'
+                    }`}
+                    title="Tài khoản Admin/Tester tự động mở khóa toàn bộ để kiểm thử"
+                  >
+                    {bypassDurationForQa ? '🔓 Admin/Tester: Full Unlock' : '🔒 Xem thử chế độ thường'}
+                  </button>
+                ) : (
+                  <span className="text-[10px] text-indigo-200/75">
+                    15p Cơ bản · 45p Trung bình · 90p Hiếm
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-3 gap-1.5">
                 {TREE_SPECIES_CATALOG.map((sp) => {
-                  const ev = evaluateSpeciesAvailability(sp.id, totalMinutes, unlocks);
+                  const rawEv = evaluateSpeciesAvailability(sp.id, totalMinutes, unlocks);
+                  const lockedByDuration = bypassDurationForQa ? false : rawEv.lockedByDuration;
+                  const canPlant = !rawEv.lockedByPoints && !lockedByDuration;
                   const isSelected = species === sp.id;
                   return (
                     <button
@@ -629,21 +689,22 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                       type="button"
                       disabled={running}
                       onClick={() => {
-                        if (ev.lockedByPoints) {
+                        if (rawEv.lockedByPoints) {
                           setLockedSpeciesHint({ speciesId: sp.id, reason: 'points' });
                           return;
                         }
-                        if (ev.lockedByDuration) {
+                        if (lockedByDuration) {
                           setLockedSpeciesHint({ speciesId: sp.id, reason: 'duration' });
                           return;
                         }
                         setSpecies(sp.id);
+                        setShowCustomArtwork(false);
                         setLockedSpeciesHint(null);
                       }}
                       className={`relative px-2 py-1.5 rounded-xl border text-left transition-all flex items-center gap-1.5 ${
                         isSelected
                           ? 'bg-indigo-500/30 border-indigo-400 text-white shadow-xs'
-                          : ev.canPlant
+                          : canPlant
                           ? 'bg-white/5 border-white/10 text-zinc-200 hover:bg-white/10'
                           : 'bg-black/25 border-white/5 text-zinc-400 opacity-50 hover:opacity-80'
                       }`}
@@ -652,9 +713,9 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                       <div className="min-w-0 flex-1">
                         <p className="text-[10px] font-bold truncate leading-tight">{sp.label}</p>
                         <p className="text-[9px] text-indigo-200/75 truncate leading-tight mt-0.5">
-                          {ev.lockedByPoints
+                          {rawEv.lockedByPoints
                             ? `🔒 ${sp.unlockCost}đ`
-                            : ev.lockedByDuration
+                            : lockedByDuration
                             ? `🔒 ≥${sp.minMinutes}p`
                             : `${sp.minMinutes}p+`}
                         </p>

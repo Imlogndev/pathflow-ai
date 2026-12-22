@@ -9,14 +9,20 @@ import {
   Sparkles,
   Sun,
   Moon,
+  Pin,
+  PinOff,
+  Wand2,
 } from 'lucide-react';
 import {
   AppThemeDefinition,
+  autoPinMostFrequentThemes,
   BUILT_IN_THEMES,
   decodeThemeShareCode,
   deleteCustomTheme,
   encodeThemeShareCode,
   loadCustomThemes,
+  loadPinnedThemeIds,
+  loadThemeUsageCounts,
   saveCustomTheme,
   ThemeCardStyleId,
   ThemeCategory,
@@ -24,6 +30,7 @@ import {
   ThemeIconShapeId,
   ThemeMascotId,
   ThemePatternId,
+  togglePinThemeId,
 } from '../utils/themeEngine';
 import { MascotAvatarSvg } from './ThemeMascot';
 import { Modal } from './Modal';
@@ -33,6 +40,7 @@ interface ThemeStudioModalProps {
   onClose: () => void;
   activeThemeId: string;
   onSelectTheme: (theme: AppThemeDefinition) => void;
+  onPinnedThemesChanged?: (pinnedIds: string[]) => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -134,11 +142,17 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   onClose,
   activeThemeId,
   onSelectTheme,
+  onPinnedThemesChanged,
   onNotify,
 }) => {
   const [tab, setTab] = useState<'gallery' | 'builder'>('gallery');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ThemeCategory>('all');
   const [customThemes, setCustomThemes] = useState<AppThemeDefinition[]>(() => loadCustomThemes());
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedThemeIds());
+  const [usageCounts, setUsageCounts] = useState<Record<string, number>>(() =>
+    loadThemeUsageCounts()
+  );
+  const [pinOnSave, setPinOnSave] = useState(true);
   const [importCode, setImportCode] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -204,10 +218,35 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
     };
     const nextList = saveCustomTheme(created);
     setCustomThemes(nextList);
+    if (pinOnSave) {
+      const nextPins = togglePinThemeId(created.id);
+      setPinnedIds(nextPins);
+      onPinnedThemesChanged?.(nextPins);
+    }
     onSelectTheme(created);
-    onNotify(`Đã tạo & áp dụng theme "${created.name}"!`);
+    onNotify(`Đã tạo & áp dụng theme "${created.name}"${pinOnSave ? ' (đã ghim vào thanh nhanh)' : ''}!`);
     setTab('gallery');
     setCategoryFilter('all');
+  };
+
+  const handleTogglePin = (themeId: string, themeName: string) => {
+    const next = togglePinThemeId(themeId);
+    setPinnedIds(next);
+    onPinnedThemesChanged?.(next);
+    const isNowPinned = next.includes(themeId);
+    onNotify(
+      isNowPinned
+        ? `Đã ghim "${themeName}" vào thanh đổi nhanh bên trái!`
+        : `Đã bỏ ghim "${themeName}" khỏi thanh đổi nhanh.`
+    );
+  };
+
+  const handleAutoPinFrequent = () => {
+    const next = autoPinMostFrequentThemes();
+    setPinnedIds(next);
+    setUsageCounts(loadThemeUsageCounts());
+    onPinnedThemesChanged?.(next);
+    onNotify('Đã tự động ghim 5 theme bạn dùng nhiều nhất vào thanh đổi nhanh!');
   };
 
   const handleDeleteCustom = (id: string) => {
@@ -260,7 +299,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
       maxWidthClass="max-w-4xl"
     >
       <div className="space-y-4">
-        {/* Top Mode Switcher */}
+        {/* Top Mode Switcher + Auto-Suggest Frequent Pins */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
             <button
@@ -288,6 +327,18 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               <span>Tự tạo Theme mới</span>
             </button>
           </div>
+
+          {tab === 'gallery' && (
+            <button
+              type="button"
+              onClick={handleAutoPinFrequent}
+              className="px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1.5 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors"
+              title="Tự động chọn 5 theme bạn dùng nhiều nhất để ghim lên thanh đổi nhanh ở góc dưới Sidebar"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>Đề xuất ghim theme hay dùng ({pinnedIds.length}/5)</span>
+            </button>
+          )}
         </div>
 
         {tab === 'gallery' ? (
@@ -413,23 +464,52 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     </button>
 
                     <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                      <button
-                        type="button"
-                        onClick={() => handleCopyShareCode(t)}
-                        className="text-[10px] font-semibold text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-300 inline-flex items-center gap-1"
-                      >
-                        {copiedId === t.id ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-500" />
-                            <span>Đã chép mã</span>
-                          </>
-                        ) : (
-                          <>
-                            <Share2 className="w-3 h-3" />
-                            <span>Chia sẻ mã</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(t.id, t.name)}
+                          className={`text-[10px] font-bold inline-flex items-center gap-0.5 transition-colors ${
+                            pinnedIds.includes(t.id)
+                              ? 'text-indigo-600 dark:text-indigo-300'
+                              : 'text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-300'
+                          }`}
+                          title={
+                            pinnedIds.includes(t.id)
+                              ? 'Đang ghim trên thanh nhanh Sidebar (bấm để bỏ ghim)'
+                              : 'Ghim lên thanh đổi nhanh Sidebar'
+                          }
+                        >
+                          {pinnedIds.includes(t.id) ? (
+                            <>
+                              <Pin className="w-3 h-3 fill-current" />
+                              <span>Đã ghim</span>
+                            </>
+                          ) : (
+                            <>
+                              <PinOff className="w-3 h-3" />
+                              <span>Ghim</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyShareCode(t)}
+                          className="text-[10px] font-semibold text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-300 inline-flex items-center gap-0.5"
+                        >
+                          {copiedId === t.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-500" />
+                              <span>Đã chép</span>
+                            </>
+                          ) : (
+                            <>
+                              <Share2 className="w-3 h-3" />
+                              <span>Mã</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
 
                       {t.isCustom ? (
                         <button
@@ -442,10 +522,12 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         </button>
                       ) : (
                         <span className="text-[10px] text-zinc-400">
-                          {t.cardStyle === 'washi'
+                          {(usageCounts[t.id] ?? 0) > 0
+                            ? `${usageCounts[t.id]} lượt dùng`
+                            : t.cardStyle === 'washi'
                             ? 'Washi'
-                            : t.cardStyle === 'glass'
-                            ? 'Kính mờ'
+                            : t.isDark
+                            ? 'Dark'
                             : 'Gọn nhẹ'}
                         </span>
                       )}
@@ -766,6 +848,16 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   Nút hành động chính
                 </div>
               </div>
+
+              <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pinOnSave}
+                  onChange={(e) => setPinOnSave(e.target.checked)}
+                  className="rounded accent-indigo-600"
+                />
+                <span>Tự động ghim theme mới này vào thanh đổi nhanh Sidebar</span>
+              </label>
 
               <button
                 type="button"

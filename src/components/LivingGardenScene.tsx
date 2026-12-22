@@ -2,14 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Sparkles, Trees } from 'lucide-react';
 import {
   FocusGardenTree,
+  getEffectiveGardenUnlocks,
   IslandPetId,
   loadFocusGarden,
-  loadGardenUnlocks,
   TREE_SPECIES_META,
 } from '../utils/focusGarden';
 
 interface LivingGardenSceneProps {
   userId: string;
+  fullUnlock?: boolean;
   onOpenSanctuary: () => void;
 }
 
@@ -183,6 +184,7 @@ const VectorTree: React.FC<{
 
 export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
   userId,
+  fullUnlock = false,
   onOpenSanctuary,
 }) => {
   const [gardenVersion, setGardenVersion] = useState(0);
@@ -194,7 +196,10 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
   }, []);
 
   const trees = useMemo(() => loadFocusGarden(userId), [userId, gardenVersion]);
-  const unlocks = useMemo(() => loadGardenUnlocks(userId), [userId, gardenVersion]);
+  const unlocks = useMemo(
+    () => getEffectiveGardenUnlocks(userId, fullUnlock),
+    [userId, fullUnlock, gardenVersion]
+  );
 
   const tierCounts = useMemo(() => {
     let basic = 0;

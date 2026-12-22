@@ -87,9 +87,21 @@ import {
   applyAppThemeToDocument,
   BUILT_IN_THEMES,
   getSavedActiveThemeId,
+  loadPinnedThemeIds,
   persistActiveThemeId,
+  recordThemeUsage,
   resolveThemeById,
 } from './utils/themeEngine';
+import { isAdminOrTesterAccount } from './utils/planLimits';
+import {
+  addFriendConnection,
+  clearPendingFriendInvite,
+  extractFriendInviteFromWindow,
+  FriendConnection,
+  loadFriendsList,
+  OnlinePresencePeer,
+  subscribeGlobalPresence,
+} from './services/friendsService';
 import {
   COMMUNITY_ROADMAP_TEMPLATES,
   instantiateCommunityTemplate,
@@ -167,6 +179,9 @@ const TreeCustomizerStudio = lazy(() =>
 );
 const ThemeStudioModal = lazy(() =>
   import('./components/ThemeStudioModal').then((m) => ({ default: m.ThemeStudioModal }))
+);
+const FriendsModal = lazy(() =>
+  import('./components/FriendsModal').then((m) => ({ default: m.FriendsModal }))
 );
 const TimelineView = lazy(() =>
   import('./components/TimelineView').then((m) => ({ default: m.TimelineView }))
@@ -281,9 +296,19 @@ export function App() {
     open: boolean;
     taskTitle?: string;
     minutes?: number;
+    species?: TreeSpeciesId;
+    useCustomTreeArtwork?: boolean;
   }>({ open: false });
   const [voiceReplannerOpen, setVoiceReplannerOpen] = useState(false);
   const [themeStudioOpen, setThemeStudioOpen] = useState(false);
+  const [friendsModalOpen, setFriendsModalOpen] = useState(false);
+  const [friends, setFriends] = useState<FriendConnection[]>([]);
+  const [onlinePeers, setOnlinePeers] = useState<OnlinePresencePeer[]>([]);
+  const [activeStudyRoom, setActiveStudyRoom] = useState<{
+    roomCode: string;
+    roomName: string;
+  } | null>(null);
+  const [pinnedThemeIds, setPinnedThemeIds] = useState<string[]>(() => loadPinnedThemeIds());
   const [activeTheme, setActiveTheme] = useState<AppThemeDefinition>(() =>
     resolveThemeById(getSavedActiveThemeId())
   );
@@ -518,6 +543,29 @@ export function App() {
     applyAppThemeToDocument(activeTheme);
     void syncNativeStatusBar(activeTheme.isDark ? 'dark' : 'light');
   }, [activeAccount, activeTheme]);
+
+  // Sync Friends list, process ?friend=... invite links & subscribe to live Supabase Presence
+  useEffect(() => {
+    if (!activeAccount) {
+      setFriends([]);
+      setOnlinePeers([]);
+      return;
+    }
+    const loaded = loadFriendsList(activeAccount.id);
+    setFriends(loaded);
+
+    const pendingFriend = extractFriendInviteFromWindow();
+    if (pendingFriend) {
+      clearPendingFriendInvite();
+      const res = addFriendConnection(activeAccount.id, activeAccount.username, pendingFriend);
+      if (res.ok) {
+        setFriends(res.friends);
+        showToast(`Đã tự động kết bạn với @${res.added.username} qua link mời!`);
+      }
+    }
+
+    return subscribeGlobalPresence(activeAccount, activeStudyRoom, setOnlinePeers);
+  }, [activeAccount, activeStudyRoom]);
 
   // Schedule upcoming Native Android/iOS local block reminders when running as Store App
   useEffect(() => {
@@ -832,15 +880,20 @@ export function App() {
     return Math.min(21 * 60 + 30, candidate);
   };
 
-  // --- Theme & Backup ---
+  // --- Theme & Backup (Instant zero-lag switching + usage tracking!) ---
   const handleSelectAppTheme = (nextTheme: AppThemeDefinition) => {
+    const darkFlipped = nextTheme.isDark !== activeTheme.isDark;
     setActiveTheme(nextTheme);
     persistActiveThemeId(nextTheme.id);
-    setData((prev) =>
-      prev
-        ? { ...prev, theme: nextTheme.isDark ? 'dark' : 'light' }
-        : prev
-    );
+    recordThemeUsage(nextTheme.id);
+    applyAppThemeToDocument(nextTheme);
+    if (darkFlipped) {
+      setData((prev) =>
+        prev
+          ? { ...prev, theme: nextTheme.isDark ? 'dark' : 'light' }
+          : prev
+      );
+    }
   };
 
   const handleToggleTheme = () => {
@@ -1701,9 +1754,16 @@ export function App() {
     if (correct > 0) launchCelebrationConfetti();
   };
 
-  const handleFocusSessionCompleted = (minutes: number, lessonTitle: string) => {
+  const handleFocusSessionCompleted = (
+    minutes: number,
+    lessonTitle: string,
+    overridePoints?: number
+  ) => {
     trackFunnelEvent('focus_complete');
-    const earned = Math.max(15, Math.round(minutes * 0.5));
+    const earned =
+      typeof overridePoints === 'number' && overridePoints > 0
+        ? Math.round(overridePoints)
+        : Math.max(15, Math.round(minutes * 1.2));
     setData((prev) => {
       if (!prev) return prev;
       const aw = awardPoints(
@@ -1913,6 +1973,13 @@ export function App() {
     );
   };
 
+  const isFullUnlocked =
+    isAdminOrTesterAccount(activeAccount, data.rewards) ||
+    Boolean(data.rewards?.unlockedAllGarden);
+  const onlineFriendsCount = friends.filter((f) =>
+    onlinePeers.some((p) => p.username === f.username)
+  ).length;
+
   return (
     <div className="pf-workspace-shell min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <Sidebar
@@ -1925,8 +1992,12 @@ export function App() {
         onSelectRoadmap={setSelectedRoadmapId}
         theme={data.theme}
         activeTheme={activeTheme}
+        pinnedThemeIds={pinnedThemeIds}
         onSelectTheme={handleSelectAppTheme}
         onOpenThemeStudio={() => setThemeStudioOpen(true)}
+        onOpenFriends={() => setFriendsModalOpen(true)}
+        onlineFriendsCount={onlineFriendsCount}
+        totalFriendsCount={friends.length}
         onToggleTheme={handleToggleTheme}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
@@ -2159,6 +2230,9 @@ export function App() {
               }
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
+              onOpenFriends={() => setFriendsModalOpen(true)}
+              onlineFriendsCount={onlineFriendsCount}
+              fullUnlockGarden={isFullUnlocked}
               activeMascot={activeTheme.mascot}
             />
           )}
@@ -2168,11 +2242,21 @@ export function App() {
               account={activeAccount}
               todayBlocks={data.timelineBlocks.filter((b) => b.date === getTodayKey())}
               initialRoomCode={initialPodCode}
+              onlineFriendsCount={onlineFriendsCount}
               onConsumedInitialRoom={() => setInitialPodCode(null)}
-              onSessionCompleted={(mins, roomName) =>
-                handleFocusSessionCompleted(mins, `Focus Room: ${roomName}`)
+              onSessionCompleted={(mins, roomName, earnedPoints) =>
+                handleFocusSessionCompleted(mins, `Focus Room: ${roomName}`, earnedPoints)
               }
               onOpenTreeStudio={() => setActiveTab('tree-studio')}
+              onOpenSoloSanctuary={() =>
+                setSanctuaryTarget({
+                  open: true,
+                  taskTitle: 'Phòng Focus Cá Nhân (Trồng cây & Ghi chú)',
+                  minutes: 50,
+                })
+              }
+              onOpenFriends={() => setFriendsModalOpen(true)}
+              onActiveRoomChange={setActiveStudyRoom}
               onNotify={showToast}
             />
           )}
@@ -2180,11 +2264,13 @@ export function App() {
           {activeTab === 'tree-studio' && (
             <TreeCustomizerStudio
               userId={activeAccount.id}
-              onLaunchFocusWithTree={(treeName) => {
+              onLaunchFocusWithTree={(treeName, speciesId) => {
                 setSanctuaryTarget({
                   open: true,
                   taskTitle: `Tập trung cùng ${treeName}`,
-                  minutes: 50,
+                  minutes: isFullUnlocked ? 50 : 90,
+                  species: speciesId,
+                  useCustomTreeArtwork: true,
                 });
               }}
               onNotify={showToast}
@@ -2282,6 +2368,7 @@ export function App() {
               onRedeemReward={handleRedeemReward}
               onAddCustomReward={handleAddCustomReward}
               onDeleteReward={handleDeleteReward}
+              fullUnlock={isFullUnlocked}
               onUnlockGardenItem={handleUnlockGardenItem}
               onClaimReferralCode={(code) => {
                 const res = validateAndClaimReferral(
@@ -2405,6 +2492,24 @@ export function App() {
               onAnnouncementUpdated={(ann) => {
                 setAnnouncement(ann);
                 setDismissedAnnAt('');
+              }}
+              onSelfGrantPoints={(deltaPts, unlockAll, testerFlag) => {
+                setData((prev) => {
+                  if (!prev) return prev;
+                  const rw = ensureRewardsState(prev.rewards);
+                  return {
+                    ...prev,
+                    rewards: {
+                      ...rw,
+                      points: Math.max(0, rw.points + deltaPts),
+                      totalEarned:
+                        deltaPts > 0 ? rw.totalEarned + deltaPts : rw.totalEarned,
+                      unlockedAllGarden:
+                        unlockAll !== undefined ? unlockAll : rw.unlockedAllGarden,
+                      isTester: testerFlag !== undefined ? testerFlag : rw.isTester,
+                    },
+                  };
+                });
               }}
               onNotify={showToast}
             />
@@ -2560,8 +2665,11 @@ export function App() {
             onClose={() => setSanctuaryTarget({ open: false })}
             userId={activeAccount.id}
             availablePoints={ensureRewardsState(data.rewards).points}
+            fullUnlock={isFullUnlocked}
             initialTaskTitle={sanctuaryTarget.taskTitle}
             initialMinutes={sanctuaryTarget.minutes}
+            initialSpecies={sanctuaryTarget.species}
+            useCustomTreeArtwork={sanctuaryTarget.useCustomTreeArtwork}
             onSessionCompleted={(mins, title) =>
               handleFocusSessionCompleted(mins, title)
             }
@@ -2603,6 +2711,23 @@ export function App() {
             onClose={() => setThemeStudioOpen(false)}
             activeThemeId={activeTheme.id}
             onSelectTheme={handleSelectAppTheme}
+            onPinnedThemesChanged={setPinnedThemeIds}
+            onNotify={showToast}
+          />
+        )}
+
+        {friendsModalOpen && (
+          <FriendsModal
+            open={friendsModalOpen}
+            onClose={() => setFriendsModalOpen(false)}
+            account={activeAccount}
+            friends={friends}
+            onlinePeers={onlinePeers}
+            onFriendsChanged={setFriends}
+            onJoinFriendRoom={(roomCode) => {
+              setInitialPodCode(roomCode);
+              setActiveTab('focus-rooms');
+            }}
             onNotify={showToast}
           />
         )}

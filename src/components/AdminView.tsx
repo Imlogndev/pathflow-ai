@@ -18,6 +18,10 @@ import {
   Sparkles,
   TrendingUp,
   Wallet,
+  Gift,
+  Trees,
+  FlaskConical,
+  Coins,
 } from 'lucide-react';
 import {
   AccountRole,
@@ -36,10 +40,17 @@ import {
 import { getCloudAccessToken, isSupabaseConfigured } from '../services/supabaseClient';
 import {
   adminDeleteCloudUserWorkspace,
+  adminGrantCloudUserPerks,
   adminUpdateCloudUser,
   fetchAllCloudUsersForAdmin,
   saveCloudAnnouncement,
 } from '../services/cloudService';
+import {
+  ISLAND_PETS_CATALOG,
+  TREE_SPECIES_CATALOG,
+  unlockGardenSpecies,
+  unlockIslandPet,
+} from '../utils/focusGarden';
 import {
   adminDeleteLocalUser,
   adminUpdateLocalUser,
@@ -52,6 +63,7 @@ interface AdminViewProps {
   currentAccount: UserAccount;
   announcement: SystemAnnouncement | null;
   onAnnouncementUpdated: (ann: SystemAnnouncement) => void;
+  onSelfGrantPoints?: (deltaPoints: number, unlockAllGarden?: boolean, isTester?: boolean) => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -59,11 +71,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
   currentAccount,
   announcement,
   onAnnouncementUpdated,
+  onSelfGrantPoints,
   onNotify,
 }) => {
   const isCloud = isSupabaseConfigured;
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [grantTargetId, setGrantTargetId] = useState<string | null>(null);
+  const [customPointsInput, setCustomPointsInput] = useState<string>('500');
+  const [grantBusy, setGrantBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'banned'>('all');
@@ -258,6 +274,101 @@ export const AdminView: React.FC<AdminViewProps> = ({
           : 'Lỗi cập nhật gói Pro.',
         'error'
       );
+    }
+  };
+
+  const handleAdminGrantPerks = async (
+    target: AdminUserSummary,
+    opts: {
+      addPoints?: number;
+      unlockAllGarden?: boolean;
+      isTester?: boolean;
+      proDays?: number | 'lifetime' | 'free';
+      label: string;
+    }
+  ) => {
+    setGrantBusy(true);
+    try {
+      let planTier: PlanTier | undefined;
+      let planExpiresAt: string | null | undefined;
+      if (opts.proDays === 'free') {
+        planTier = 'free';
+        planExpiresAt = null;
+      } else if (opts.proDays === 'lifetime') {
+        planTier = 'pro';
+        planExpiresAt = null;
+      } else if (typeof opts.proDays === 'number' && opts.proDays > 0) {
+        planTier = 'pro';
+        const exp = new Date();
+        exp.setDate(exp.getDate() + opts.proDays);
+        planExpiresAt = exp.toISOString().slice(0, 10);
+      }
+
+      if (isCloud) {
+        const res = await adminGrantCloudUserPerks(target.userId, {
+          addPoints: opts.addPoints,
+          unlockAllGarden: opts.unlockAllGarden,
+          isTester: opts.isTester,
+          planTier,
+          planExpiresAt,
+          note: `Admin cấp: ${opts.label}`,
+        });
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.userId === target.userId
+              ? {
+                  ...u,
+                  points: res.points,
+                  isTester: res.isTester,
+                  unlockedAllGarden: res.unlockedAllGarden,
+                  planTier: planTier ?? u.planTier,
+                  planExpiresAt:
+                    planExpiresAt === null
+                      ? undefined
+                      : planExpiresAt ?? u.planExpiresAt,
+                }
+              : u
+          )
+        );
+      } else {
+        if (planTier !== undefined) {
+          adminUpdateLocalUser(target.userId, {
+            planTier,
+            planExpiresAt: planExpiresAt ?? undefined,
+          });
+        }
+        if (opts.unlockAllGarden) {
+          for (const sp of TREE_SPECIES_CATALOG) unlockGardenSpecies(target.userId, sp.id);
+          for (const pet of ISLAND_PETS_CATALOG) unlockIslandPet(target.userId, pet.id);
+        }
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.userId === target.userId
+              ? {
+                  ...u,
+                  points: Math.max(0, (u.points ?? 0) + (opts.addPoints ?? 0)),
+                  isTester: opts.isTester ?? u.isTester,
+                  unlockedAllGarden: opts.unlockAllGarden ?? u.unlockedAllGarden,
+                  planTier: planTier ?? u.planTier,
+                }
+              : u
+          )
+        );
+      }
+
+      if (target.userId === currentAccount.id) {
+        if (opts.unlockAllGarden) {
+          for (const sp of TREE_SPECIES_CATALOG) unlockGardenSpecies(currentAccount.id, sp.id);
+          for (const pet of ISLAND_PETS_CATALOG) unlockIslandPet(currentAccount.id, pet.id);
+        }
+        onSelfGrantPoints?.(opts.addPoints ?? 0, opts.unlockAllGarden, opts.isTester);
+      }
+
+      onNotify(`Đã cấp "${opts.label}" cho ${target.displayName} (@${target.username})!`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Lỗi khi cấp quyền/quà.', 'error');
+    } finally {
+      setGrantBusy(false);
     }
   };
 
@@ -744,8 +855,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
               return (
                 <div
                   key={u.userId}
-                  className="px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30 transition-colors"
+                  className="px-5 py-3.5 hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30 transition-colors"
                 >
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-xl ${av.dot} text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5`}
@@ -761,6 +873,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         {u.role === 'admin' && (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
                             Admin
+                          </span>
+                        )}
+                        {u.isTester && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-300">
+                            Tester QA
+                          </span>
+                        )}
+                        {u.unlockedAllGarden && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                            Full Đảo Cây
+                          </span>
+                        )}
+                        {typeof u.points === 'number' && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 tabular-nums">
+                            {u.points.toLocaleString('vi-VN')}đ
                           </span>
                         )}
                         {u.planTier === 'pro' && (
@@ -805,57 +932,195 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
 
                   {/* Admin controls */}
-                  {!isSelf && (
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleTogglePlan(u)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border ${
-                          u.planTier === 'pro'
-                            ? 'border-amber-300 bg-amber-50/70 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
-                            : 'border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15'
-                        }`}
-                      >
-                        <Sparkles className="w-3 h-3" />
-                        <span>{u.planTier === 'pro' ? 'Hạ Free' : 'Kích hoạt Pro'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleRole(u)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                      >
-                        <Crown className="w-3 h-3 text-amber-500" />
-                        <span>{u.role === 'admin' ? 'Hạ User' : 'Cấp Admin'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleBan(u)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border ${
-                          u.isBanned
-                            ? 'border-emerald-300 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
-                            : 'border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10'
-                        }`}
-                      >
-                        {u.isBanned ? (
-                          <>
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Mở khoá</span>
-                          </>
-                        ) : (
-                          <>
-                            <Ban className="w-3 h-3" />
-                            <span>Khoá</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteUser(u)}
-                        className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400"
-                        title="Xoá dữ liệu người dùng"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGrantTargetId((prev) => (prev === u.userId ? null : u.userId))
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${
+                        grantTargetId === u.userId
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25'
+                      }`}
+                    >
+                      <Gift className="w-3 h-3" />
+                      <span>Cấp quyền &amp; Quà</span>
+                    </button>
+
+                    {!isSelf && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePlan(u)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border ${
+                            u.planTier === 'pro'
+                              ? 'border-amber-300 bg-amber-50/70 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
+                              : 'border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15'
+                          }`}
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>{u.planTier === 'pro' ? 'Hạ Free' : 'Kích hoạt Pro'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleRole(u)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        >
+                          <Crown className="w-3 h-3 text-amber-500" />
+                          <span>{u.role === 'admin' ? 'Hạ User' : 'Cấp Admin'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBan(u)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border ${
+                            u.isBanned
+                              ? 'border-emerald-300 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
+                              : 'border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10'
+                          }`}
+                        >
+                          {u.isBanned ? (
+                            <>
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Mở khoá</span>
+                            </>
+                          ) : (
+                            <>
+                              <Ban className="w-3 h-3" />
+                              <span>Khoá</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteUser(u)}
+                          className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400"
+                          title="Xoá dữ liệu người dùng"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  </div>
+
+                  {/* Expandable Admin Grant Center Drawer */}
+                  {grantTargetId === u.userId && (
+                    <div className="mt-3 p-3.5 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/25 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                          <Gift className="w-3.5 h-3.5" />
+                          Cấp đặc quyền &amp; vật phẩm cho {u.displayName} (@{u.username})
+                        </p>
+                        <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                          Hiện có: {(u.points ?? 0).toLocaleString('vi-VN')} điểm
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          disabled={grantBusy}
+                          onClick={() =>
+                            handleAdminGrantPerks(u, {
+                              proDays: 30,
+                              label: 'PathFlow Pro (+30 ngày)',
+                            })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 inline-flex items-center gap-1"
+                        >
+                          <Crown className="w-3 h-3" /> Pro +30 ngày
+                        </button>
+                        <button
+                          type="button"
+                          disabled={grantBusy}
+                          onClick={() =>
+                            handleAdminGrantPerks(u, {
+                              proDays: 'lifetime',
+                              label: 'PathFlow Pro Vĩnh viễn',
+                            })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500 text-white hover:bg-amber-600 inline-flex items-center gap-1"
+                        >
+                          <Crown className="w-3 h-3" /> Pro Vĩnh viễn
+                        </button>
+                        <button
+                          type="button"
+                          disabled={grantBusy}
+                          onClick={() =>
+                            handleAdminGrantPerks(u, {
+                              unlockAllGarden: true,
+                              label: 'Mở khóa toàn bộ 9 giống cây & 3 thú cưng',
+                            })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1"
+                        >
+                          <Trees className="w-3 h-3" /> Mở Full Cây &amp; Thú cưng
+                        </button>
+                        <button
+                          type="button"
+                          disabled={grantBusy}
+                          onClick={() =>
+                            handleAdminGrantPerks(u, {
+                              isTester: !u.isTester,
+                              unlockAllGarden: !u.isTester ? true : undefined,
+                              proDays: !u.isTester ? 'lifetime' : undefined,
+                              label: !u.isTester
+                                ? 'Quyền Tester QA (Mở khóa toàn bộ hệ thống)'
+                                : 'Gỡ quyền Tester QA',
+                            })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-600 text-white hover:bg-cyan-700 inline-flex items-center gap-1"
+                        >
+                          <FlaskConical className="w-3 h-3" />
+                          {u.isTester ? 'Gỡ Tester QA' : 'Cấp Tester QA (Mở toàn bộ)'}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-indigo-200/60 dark:border-indigo-500/20">
+                        <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 inline-flex items-center gap-1 mr-1">
+                          <Coins className="w-3.5 h-3.5 text-amber-500" />
+                          Cấp điểm thưởng:
+                        </span>
+                        {[500, 1500, 5000].map((pts) => (
+                          <button
+                            key={pts}
+                            type="button"
+                            disabled={grantBusy}
+                            onClick={() =>
+                              handleAdminGrantPerks(u, {
+                                addPoints: pts,
+                                label: `+${pts.toLocaleString('vi-VN')} điểm thưởng`,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-indigo-400"
+                          >
+                            +{pts}đ
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          value={customPointsInput}
+                          onChange={(e) => setCustomPointsInput(e.target.value)}
+                          className="w-20 px-2 py-1 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-center"
+                          placeholder="Điểm"
+                        />
+                        <button
+                          type="button"
+                          disabled={grantBusy}
+                          onClick={() => {
+                            const val = Math.round(Number(customPointsInput) || 0);
+                            if (!val) return;
+                            handleAdminGrantPerks(u, {
+                              addPoints: val,
+                              label: `${val > 0 ? '+' : ''}${val.toLocaleString('vi-VN')} điểm thưởng`,
+                            });
+                          }}
+                          className="px-3 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+                        >
+                          Cấp điểm
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
