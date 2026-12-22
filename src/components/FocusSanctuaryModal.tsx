@@ -69,6 +69,7 @@ interface FocusSanctuaryModalProps {
   onSessionCompleted: (minutes: number, taskTitle: string) => void;
   onUnlockSpecies?: (speciesId: TreeSpeciesId, costPoints: number, label: string) => void;
   onOpenFocusPod?: () => void;
+  onOpenGarden?: () => void;
   onNotify?: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -96,6 +97,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   onSessionCompleted,
   onUnlockSpecies,
   onOpenFocusPod,
+  onOpenGarden,
   onNotify,
 }) => {
   const clampMinutes = (m: number) =>
@@ -681,12 +683,57 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 )}
               </div>
 
+              {/* Dedicated Custom Tree Companion Toggle */}
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => {
+                  setShowCustomArtwork(true);
+                  setLockedSpeciesHint(null);
+                }}
+                className={`w-full px-2.5 py-2 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
+                  showCustomArtwork
+                    ? 'bg-amber-400/20 border-amber-300/70 text-amber-50 shadow-xs'
+                    : 'bg-white/5 border-white/10 text-zinc-200 hover:bg-white/10'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <TreeArtworkSvg
+                    styleId={customTreeConfig.styleId}
+                    paletteId={customTreeConfig.paletteId}
+                    glowIntensity={customTreeConfig.glowIntensity}
+                    useCustomColors={customTreeConfig.useCustomColors}
+                    customColors={customTreeConfig.customColors}
+                    topperId={customTreeConfig.topperId}
+                    baseId={customTreeConfig.baseId}
+                    className="w-7 h-8 shrink-0"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-bold truncate">
+                      ✨ Cây tự thiết kế: {customTreeConfig.treeName}
+                    </span>
+                    <span className="block text-[9px] text-amber-200/80 truncate">
+                      Trồng cây nghệ thuật bạn đã custom vào Đảo Cây
+                    </span>
+                  </span>
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[9px] font-bold shrink-0 ${
+                    showCustomArtwork
+                      ? 'bg-amber-300 text-slate-950'
+                      : 'bg-white/10 text-zinc-300'
+                  }`}
+                >
+                  {showCustomArtwork ? 'Đang chọn ✓' : 'Dùng cây này'}
+                </span>
+              </button>
+
               <div className="grid grid-cols-3 gap-1.5">
                 {TREE_SPECIES_CATALOG.map((sp) => {
                   const rawEv = evaluateSpeciesAvailability(sp.id, totalMinutes, unlocks);
                   const lockedByDuration = bypassDurationForQa ? false : rawEv.lockedByDuration;
                   const canPlant = !rawEv.lockedByPoints && !lockedByDuration;
-                  const isSelected = species === sp.id;
+                  const isSelected = !showCustomArtwork && species === sp.id;
                   return (
                     <button
                       key={sp.id}
@@ -823,7 +870,33 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white shadow-md inline-flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Nhận {spSpec.emoji} ({eligibility.creditedMinutes}p)
+                  Nhận {showCustomArtwork ? '✨' : spSpec.emoji} ({eligibility.creditedMinutes}p)
+                </button>
+              )}
+
+              {!completedNow && fullUnlock && !eligibility.eligible && (
+                <button
+                  type="button"
+                  onClick={() => finishFocusSession(totalSeconds)}
+                  className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md inline-flex items-center gap-1.5"
+                  title="Đặc quyền Admin/Tester: Trồng cây & nhận điểm ngay để kiểm thử"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Trồng ngay (Admin Test)
+                </button>
+              )}
+
+              {completedNow && onOpenGarden && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    engineRef.current?.stopAll();
+                    onOpenGarden();
+                  }}
+                  className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white shadow-md inline-flex items-center gap-1.5"
+                >
+                  <Trees className="w-4 h-4" />
+                  Xem cây trên Đảo Cây →
                 </button>
               )}
             </div>
@@ -832,7 +905,14 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-indigo-200/80">
                 <Lock className="w-3 h-3 text-amber-300 shrink-0" />
                 <span>
-                  Học tối thiểu <strong>80% phiên</strong> (còn <strong>{unlockMinsLeft} phút</strong>) để mở khóa {spSpec.emoji} &amp; điểm
+                  {fullUnlock
+                    ? 'Chế độ thường cần ≥80% phiên — Admin có thể bấm "Trồng ngay (Admin Test)" để kiểm thử.'
+                    : (
+                      <>
+                        Học tối thiểu <strong>80% phiên</strong> (còn <strong>{unlockMinsLeft} phút</strong>) để mở khóa{' '}
+                        {showCustomArtwork ? customTreeConfig.treeName : spSpec.emoji} &amp; điểm
+                      </>
+                    )}
                 </span>
               </div>
             )}

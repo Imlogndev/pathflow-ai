@@ -56,6 +56,7 @@ import {
 } from '../utils/focusSanctuaryRules';
 import { AmbientSoundEngine } from '../utils/ambientAudio';
 import { loadCustomTreeConfig } from '../utils/treeCustomizer';
+import { plantGardenTree } from '../utils/focusGarden';
 import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
 import { launchCelebrationConfetti } from '../utils/confetti';
@@ -158,6 +159,7 @@ interface FocusRoomHubViewProps {
   todayBlocks: TimelineBlock[];
   initialRoomCode?: string | null;
   onlineFriendsCount?: number;
+  fullUnlock?: boolean;
   onConsumedInitialRoom?: () => void;
   onSessionCompleted: (minutes: number, roomName: string, earnedPoints?: number) => void;
   onOpenTreeStudio: () => void;
@@ -172,6 +174,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   todayBlocks,
   initialRoomCode,
   onlineFriendsCount = 0,
+  fullUnlock = false,
   onConsumedInitialRoom,
   onSessionCompleted,
   onOpenTreeStudio,
@@ -655,6 +658,16 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
         activePod.durationMinutes,
         Math.max(onlineCount, activePod.members.length)
       );
+      plantGardenTree(account.id, {
+        title: `Focus Room: ${activePod.name}`,
+        minutes: activePod.durationMinutes,
+        species:
+          activePod.durationMinutes >= 90
+            ? 'sakura'
+            : activePod.durationMinutes >= 45
+            ? 'sunflower'
+            : 'sprout',
+      });
       setActivePod(updated);
       broadcastState(updated);
       onSessionCompleted(activePod.durationMinutes, activePod.name, rewardInfo.totalPoints);
@@ -1204,13 +1217,27 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 const effMembers = Math.max(onlineCount, activePod.members.length);
                 const reward = calculateSharedFocusPoints(activePod.durationMinutes, effMembers);
                 return (
-                  <div className="px-3 py-2 rounded-xl bg-amber-400/10 border border-amber-400/25 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="text-amber-200 font-medium">
-                      Thưởng phiên {activePod.durationMinutes}p:
-                    </span>
-                    <span className="font-bold text-amber-300 tabular-nums">
-                      +{reward.totalPoints}đ ({reward.multiplierLabel})
-                    </span>
+                  <div className="px-3 py-2 rounded-xl bg-amber-400/10 border border-amber-400/25 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-amber-200 font-medium">
+                        Thưởng phiên {activePod.durationMinutes}p:
+                      </span>
+                      <span className="font-bold text-amber-300 tabular-nums">
+                        +{reward.totalPoints}đ ({reward.multiplierLabel})
+                      </span>
+                    </div>
+                    {fullUnlock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRunning(true);
+                          setSecondsLeft(0);
+                        }}
+                        className="w-full py-1 rounded-lg bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/40 text-amber-100 font-bold text-[10px] transition-colors"
+                      >
+                        ⚡ Test hoàn thành &amp; trồng cây ngay (Admin)
+                      </button>
+                    )}
                   </div>
                 );
               })()}

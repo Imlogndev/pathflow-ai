@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   LayoutDashboard,
   Map,
@@ -23,6 +23,8 @@ import {
   Trees,
   Palette,
   UserPlus,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { AppData, NavTab, Roadmap, UserAccount } from '../types';
 import { AppThemeDefinition, getSidebarQuickThemes } from '../utils/themeEngine';
@@ -114,6 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   syncStatus,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [roadmapsExpanded, setRoadmapsExpanded] = useState(false);
   const avatarStyle = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
   const quota = getAiQuotaStatus(account, appData);
 
@@ -192,8 +195,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Main navigation — Cleanly grouped Linear-style */}
-      <div className="px-3 pt-2.5 pb-1.5 space-y-3">
+      {/* Main navigation — Cleanly grouped Linear-style with single smooth scroll */}
+      <div className="px-3 pt-2.5 pb-2 space-y-3 flex-1 overflow-y-auto overscroll-contain">
         <div className="space-y-0.5">
           <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             Hằng ngày
@@ -201,40 +204,107 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {PRIMARY_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
+            const isRoadmapsItem = item.id === 'roadmaps';
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  onChangeTab(item.id);
-                  onCloseMobile();
-                }}
-                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-all ${
-                  active
-                    ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? 'text-indigo-300 dark:text-indigo-600' : ''
-                    }`}
-                  />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {item.badge && (
-                  <span
-                    className={`pf-nav-badge text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
+              <div key={item.id} className="space-y-0.5">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeTab(item.id);
+                      onCloseMobile();
+                    }}
+                    className={`flex-1 flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-all min-w-0 ${
                       active
-                        ? 'bg-white/15 text-white dark:bg-zinc-900/15 dark:text-zinc-900'
-                        : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
+                        ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
                     }`}
                   >
-                    {item.badge}
-                  </span>
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          active ? 'text-indigo-300 dark:text-indigo-600' : ''
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge && (
+                      <span
+                        className={`pf-nav-badge text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
+                          active
+                            ? 'bg-white/15 text-white dark:bg-zinc-900/15 dark:text-zinc-900'
+                            : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                    {isRoadmapsItem && roadmaps.length > 0 && (
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
+                          active
+                            ? 'bg-white/15 text-white dark:bg-zinc-900/15 dark:text-zinc-900'
+                            : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                        }`}
+                      >
+                        {roadmaps.length}
+                      </span>
+                    )}
+                  </button>
+
+                  {isRoadmapsItem && roadmaps.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setRoadmapsExpanded((v) => !v)}
+                      title={roadmapsExpanded ? 'Thu gọn Lộ trình riêng' : 'Mở rộng Lộ trình riêng'}
+                      aria-label={roadmapsExpanded ? 'Thu gọn Lộ trình riêng' : 'Mở rộng Lộ trình riêng'}
+                      aria-expanded={roadmapsExpanded}
+                      className="p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors shrink-0"
+                    >
+                      {roadmapsExpanded ? (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {/* Collapsible Private Roadmaps Accordion inside Taskbar */}
+                {isRoadmapsItem && roadmapsExpanded && roadmaps.length > 0 && (
+                  <div className="ml-4 pl-2.5 border-l border-zinc-200/80 dark:border-zinc-800 space-y-0.5 py-1">
+                    {roadmaps.map((rm) => {
+                      const accent = ACCENT_STYLES[rm.color] || ACCENT_STYLES.indigo;
+                      const stats = getRoadmapStats(rm);
+                      const isSelected = activeTab === 'roadmaps' && selectedRoadmapId === rm.id;
+                      return (
+                        <button
+                          key={rm.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectRoadmap(rm.id);
+                            onChangeTab('roadmaps');
+                            onCloseMobile();
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left text-xs transition-colors ${
+                            isSelected
+                              ? 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-semibold'
+                              : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/45 dark:hover:bg-zinc-800/50 hover:text-zinc-900 dark:hover:text-zinc-100'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${accent.dot}`} />
+                            <span className="truncate">{rm.title}</span>
+                          </div>
+                          <span className="text-[10px] tabular-nums text-zinc-400 dark:text-zinc-500 shrink-0">
+                            {stats.percent}%
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>
@@ -321,52 +391,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           )}
         </div>
-      </div>
-
-      {/* Roadmaps quick list */}
-      <div className="px-3 py-2 flex-1 overflow-y-auto">
-        <div className="flex items-center justify-between px-2.5 pb-1.5">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Lộ trình riêng ({roadmaps.length})
-          </p>
-        </div>
-        {roadmaps.length === 0 ? (
-          <p className="px-2.5 py-2 text-xs text-zinc-400 dark:text-zinc-500">
-            Chưa có lộ trình nào.
-          </p>
-        ) : (
-          <div className="space-y-0.5">
-            {roadmaps.map((rm) => {
-              const accent = ACCENT_STYLES[rm.color] || ACCENT_STYLES.indigo;
-              const stats = getRoadmapStats(rm);
-              const isSelected = activeTab === 'roadmaps' && selectedRoadmapId === rm.id;
-              return (
-                <button
-                  key={rm.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectRoadmap(rm.id);
-                    onChangeTab('roadmaps');
-                    onCloseMobile();
-                  }}
-                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors ${
-                    isSelected
-                      ? 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/45 dark:hover:bg-zinc-800/50 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${accent.dot}`} />
-                    <span className="truncate">{rm.title}</span>
-                  </div>
-                  <span className="text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500 shrink-0">
-                    {stats.percent}%
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* Footer actions */}

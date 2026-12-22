@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -35,11 +35,19 @@ import {
   TREE_STYLE_LIST,
   TREE_TOPPER_LIST,
 } from '../utils/treeCustomizer';
-import { loadFocusGarden, plantGardenTree, TreeSpeciesId } from '../utils/focusGarden';
+import {
+  FocusGardenTree,
+  loadFocusGarden,
+  TREE_SPECIES_META,
+  TreeSpeciesId,
+} from '../utils/focusGarden';
+import { LivingGardenScene } from './LivingGardenScene';
 
 interface TreeCustomizerStudioProps {
   userId: string;
+  fullUnlock?: boolean;
   onLaunchFocusWithTree: (treeName: string, speciesId: TreeSpeciesId) => void;
+  onReturnToFocusRoom?: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -361,7 +369,9 @@ export const TreeArtworkSvg: React.FC<{
 
 export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   userId,
+  fullUnlock = false,
   onLaunchFocusWithTree,
+  onReturnToFocusRoom,
   onNotify,
 }) => {
   const [config, setConfig] = useState<CustomTreeConfig>(() => loadCustomTreeConfig(userId));
@@ -372,8 +382,19 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   const [dockExpanded, setDockExpanded] = useState(true);
   const [dockTab, setDockTab] = useState<'style' | 'custom'>('style');
   const [savedPulse, setSavedPulse] = useState(false);
+  const [gardenTick, setGardenTick] = useState(0);
 
-  const gardenCount = useMemo(() => loadFocusGarden(userId).length, [userId, savedPulse]);
+  useEffect(() => {
+    const refresh = () => setGardenTick((v) => v + 1);
+    window.addEventListener('pathflow:garden-updated', refresh);
+    return () => window.removeEventListener('pathflow:garden-updated', refresh);
+  }, []);
+
+  const plantedTrees: FocusGardenTree[] = useMemo(
+    () => loadFocusGarden(userId),
+    [userId, savedPulse, gardenTick]
+  );
+  const gardenCount = plantedTrees.length;
 
   const currentIdx = TREE_STYLE_LIST.findIndex((t) => t.id === config.styleId);
   const safeIdx = currentIdx >= 0 ? currentIdx : 0;
@@ -445,11 +466,6 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
         : config.styleId === 'crystal-aurora' || config.styleId === 'neon-spiral'
         ? 'lantern'
         : 'pine';
-    plantGardenTree(userId, {
-      title: `Mẫu cây tùy chỉnh: ${config.treeName || activeStyle.name}`,
-      minutes: 25,
-      species: mappedSpecies,
-    });
     setSavedPulse(true);
     onNotify(`Đã mở Phòng Focus cùng cây "${config.treeName || activeStyle.name}"!`);
     onLaunchFocusWithTree(config.treeName || activeStyle.name, mappedSpecies);
@@ -1022,14 +1038,27 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleSaveTree}
-                className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold transition-colors"
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold transition-colors"
               >
                 Lưu vào Bộ sưu tập
               </button>
+              {onReturnToFocusRoom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveCustomTreeConfig(userId, config);
+                    onNotify(`Đã mang cây "${config.treeName || activeStyle.name}" vào Focus Room!`);
+                    onReturnToFocusRoom();
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-violet-600/90 hover:bg-violet-500 text-white text-xs font-bold transition-colors"
+                >
+                  Mang vào Focus Room
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1039,14 +1068,74 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                     handlePlantPreviewStarter();
                   }
                 }}
-                className="px-6 py-2.5 rounded-xl bg-[#ecd299] hover:bg-[#f3dfa9] text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors shadow-sm"
+                className="px-5 py-2.5 rounded-xl bg-[#ecd299] hover:bg-[#f3dfa9] text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors shadow-sm"
               >
-                <span>{guideStep < GUIDE_STEPS.length - 1 ? 'Tiếp' : 'Vào Phòng Focus ngay'}</span>
+                <span>{guideStep < GUIDE_STEPS.length - 1 ? 'Tiếp' : 'Học Focus cá nhân ngay'}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Planted Focus Trees Garden & History (Shows exactly where every focused tree lives!) */}
+      <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Trees className="w-5 h-5 text-emerald-500" />
+              <span>Khu vườn Đảo Cây đã trồng ({plantedTrees.length} cây)</span>
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Mỗi phiên học tập trung hoàn thành (Phòng Focus Đắm Chìm hoặc Focus Room) sẽ tự động trồng 1 cây thật lên Đảo Năng Lượng và lưu nhật ký bên dưới.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handlePlantPreviewStarter}
+            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Trồng thêm cây mới</span>
+          </button>
+        </div>
+
+        <LivingGardenScene
+          userId={userId}
+          fullUnlock={fullUnlock}
+          onOpenSanctuary={handlePlantPreviewStarter}
+        />
+
+        {plantedTrees.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Nhật ký cây đã trồng gần đây ({plantedTrees.length})
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+              {plantedTrees.slice(0, 18).map((tree) => {
+                const sp = TREE_SPECIES_META[tree.species] ?? TREE_SPECIES_META.sprout;
+                return (
+                  <div
+                    key={tree.id}
+                    className="flex items-center gap-3 p-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/60"
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-xl shrink-0">
+                      {sp.emoji}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                        {tree.title}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {sp.label} · {tree.minutes} phút · {new Date(tree.plantedAt).toLocaleDateString('vi-VN')}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

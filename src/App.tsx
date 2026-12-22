@@ -2243,6 +2243,7 @@ export function App() {
               todayBlocks={data.timelineBlocks.filter((b) => b.date === getTodayKey())}
               initialRoomCode={initialPodCode}
               onlineFriendsCount={onlineFriendsCount}
+              fullUnlock={isFullUnlocked}
               onConsumedInitialRoom={() => setInitialPodCode(null)}
               onSessionCompleted={(mins, roomName, earnedPoints) =>
                 handleFocusSessionCompleted(mins, `Focus Room: ${roomName}`, earnedPoints)
@@ -2264,6 +2265,7 @@ export function App() {
           {activeTab === 'tree-studio' && (
             <TreeCustomizerStudio
               userId={activeAccount.id}
+              fullUnlock={isFullUnlocked}
               onLaunchFocusWithTree={(treeName, speciesId) => {
                 setSanctuaryTarget({
                   open: true,
@@ -2273,6 +2275,7 @@ export function App() {
                   useCustomTreeArtwork: true,
                 });
               }}
+              onReturnToFocusRoom={() => setActiveTab('focus-rooms')}
               onNotify={showToast}
             />
           )}
@@ -2677,6 +2680,10 @@ export function App() {
               handleUnlockGardenItem('species', spId, cost, label)
             }
             onOpenFocusPod={() => setActiveTab('focus-rooms')}
+            onOpenGarden={() => {
+              setSanctuaryTarget({ open: false });
+              setActiveTab('tree-studio');
+            }}
             onNotify={showToast}
           />
         )}
