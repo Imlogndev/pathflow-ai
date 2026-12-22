@@ -33,6 +33,12 @@ import {
   TREE_SPECIES_CATALOG,
 } from '../focusGarden';
 import { normalizeFriendUsername } from '../../services/friendsService';
+import {
+  DEFAULT_CUSTOM_TREE_CONFIG,
+  resolveTreeColors,
+  TREE_BASE_LIST,
+  TREE_TOPPER_LIST,
+} from '../treeCustomizer';
 
 describe('V8 Full-Stack Investor & Production Readiness', () => {
   it('provides curated neutral UGC Community Study Packs with valid MCQs and SM-2 flashcards', () => {
@@ -180,5 +186,28 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
 
     expect(normalizeFriendUsername('https://pathflower.vercel.app/?friend=Minh_Anh')).toBe('minh_anh');
     expect(normalizeFriendUsername('  @StudyBuddy01 ')).toBe('studybuddy01');
+  });
+
+  it('resolves preset vs custom tree colors and provides 5 toppers + 4 pot/base styles', () => {
+    expect(TREE_TOPPER_LIST).toHaveLength(5);
+    expect(TREE_BASE_LIST).toHaveLength(4);
+
+    const preset = resolveTreeColors({
+      paletteId: DEFAULT_CUSTOM_TREE_CONFIG.paletteId,
+      useCustomColors: false,
+    });
+    expect(preset.primary).toBe('#4f7053');
+
+    const custom = resolveTreeColors({
+      paletteId: DEFAULT_CUSTOM_TREE_CONFIG.paletteId,
+      useCustomColors: true,
+      customColors: {
+        ...preset,
+        primary: '#ff55aa',
+        accent: '#00ffd5',
+      },
+    });
+    expect(custom.primary).toBe('#ff55aa');
+    expect(custom.accent).toBe('#00ffd5');
   });
 });

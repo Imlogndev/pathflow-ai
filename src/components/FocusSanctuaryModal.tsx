@@ -503,6 +503,10 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                     styleId={customTreeConfig.styleId}
                     paletteId={customTreeConfig.paletteId}
                     glowIntensity={customTreeConfig.glowIntensity}
+                    useCustomColors={customTreeConfig.useCustomColors}
+                    customColors={customTreeConfig.customColors}
+                    topperId={customTreeConfig.topperId}
+                    baseId={customTreeConfig.baseId}
                     className="w-16 h-20 drop-shadow-lg"
                   />
                 </div>

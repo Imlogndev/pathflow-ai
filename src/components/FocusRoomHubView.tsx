@@ -213,6 +213,8 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   const [rainOn, setRainOn] = useState(false);
   const [micMuted, setMicMuted] = useState(true);
   const [cameraOn, setCameraOn] = useState(false);
+  const [cameraMirror, setCameraMirror] = useState(true);
+  const [cameraSoftBlur, setCameraSoftBlur] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -283,11 +285,23 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     };
   }, []);
 
+  // Bind live camera MediaStream reliably whenever <video> mounts
+  useEffect(() => {
+    if (!cameraOn || stageMode !== 'camera') return;
+    const videoEl = videoRef.current;
+    const stream = mediaStreamRef.current;
+    if (videoEl && stream) {
+      videoEl.srcObject = stream;
+      videoEl.play().catch(() => undefined);
+    }
+  }, [cameraOn, stageMode]);
+
   const stopCamera = () => {
     mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
     mediaStreamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraOn(false);
+    setMicMuted(true);
   };
 
   const toggleCamera = async () => {
@@ -298,23 +312,60 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     }
     setStageMode('camera');
     setCameraError('');
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Trình duyệt không hỗ trợ truy cập camera.');
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        'Trình duyệt hiện tại không hỗ trợ truy cập camera (hãy mở bằng Chrome/Edge trên HTTPS).'
+      );
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
       mediaStreamRef.current = stream;
       setCameraOn(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => undefined);
-        }
-      }, 60);
-    } catch {
-      setCameraError('Quyền truy cập camera đang bị chặn hoặc thiết bị không có camera.');
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setCameraError('Không tìm thấy thiết bị camera trên máy này. Bạn có thể chuyển sang Nền Chill!');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setCameraError(
+          'Camera đang được dùng bởi ứng dụng khác (Zoom/Meet/Teams). Hãy tắt ứng dụng đó rồi bấm Thử lại.'
+        );
+      } else {
+        setCameraError(
+          'Trình duyệt đang chặn quyền camera — hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Camera rồi bấm Thử lại.'
+        );
+      }
       setCameraOn(false);
+    }
+  };
+
+  const toggleMic = async () => {
+    if (!micMuted) {
+      mediaStreamRef.current?.getAudioTracks().forEach((t) => {
+        t.enabled = false;
+        t.stop();
+      });
+      setMicMuted(true);
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      onNotify('Trình duyệt không hỗ trợ micro.', 'error');
+      return;
+    }
+    try {
+      const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (mediaStreamRef.current) {
+        audioStream.getAudioTracks().forEach((t) => mediaStreamRef.current?.addTrack(t));
+      } else {
+        mediaStreamRef.current = audioStream;
+      }
+      setMicMuted(false);
+    } catch {
+      onNotify('Không thể bật micro — hãy cấp quyền Micro ở thanh địa chỉ trình duyệt.', 'error');
+      setMicMuted(true);
     }
   };
 
@@ -864,13 +915,39 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
             <div className="relative flex-1 min-h-[340px] sm:min-h-[410px] rounded-2xl border border-white/10 bg-[#151923] overflow-hidden flex items-center justify-center">
               {stageMode === 'camera' ? (
                 cameraOn ? (
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="w-full h-full object-cover scale-x-[-1]"
-                  />
+                  <div className="relative w-full h-full">
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={`w-full h-full object-cover transition-all ${
+                        cameraMirror ? 'scale-x-[-1]' : ''
+                      } ${cameraSoftBlur ? 'blur-[2px]' : ''}`}
+                    />
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                      <span className="px-2.5 py-1 rounded-full bg-black/60 border border-emerald-400/40 text-[10px] font-bold text-emerald-300 inline-flex items-center gap-1.5 backdrop-blur-md">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        CAM LIVE · {account.displayName}
+                      </span>
+                    </div>
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCameraMirror((v) => !v)}
+                        className="px-2.5 py-1 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-[10px] font-semibold text-white backdrop-blur-md"
+                      >
+                        {cameraMirror ? 'Lật gương: Bật' : 'Lật gương: Tắt'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCameraSoftBlur((v) => !v)}
+                        className="px-2.5 py-1 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-[10px] font-semibold text-white backdrop-blur-md"
+                      >
+                        {cameraSoftBlur ? 'Làm dịu: Bật' : 'Làm dịu: Tắt'}
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="text-center space-y-3 p-6">
                     <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto">
@@ -931,6 +1008,10 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                       styleId={customTree.styleId}
                       paletteId={customTree.paletteId}
                       glowIntensity={customTree.glowIntensity}
+                      useCustomColors={customTree.useCustomColors}
+                      customColors={customTree.customColors}
+                      topperId={customTree.topperId}
+                      baseId={customTree.baseId}
                       className="w-12 h-14 group-hover:scale-105 transition-transform"
                     />
                     <div className="text-left pr-1.5 hidden sm:block">
@@ -980,7 +1061,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               <div className="inline-flex flex-wrap items-center justify-center gap-2 p-2 rounded-full bg-[#151924] border border-white/10 shadow-xl">
                 <button
                   type="button"
-                  onClick={() => setMicMuted((m) => !m)}
+                  onClick={toggleMic}
                   className={`w-10 h-10 rounded-full flex items-center justify-center border transition-colors ${
                     micMuted
                       ? 'bg-rose-500/15 border-rose-500/35 text-rose-400 hover:bg-rose-500/25'

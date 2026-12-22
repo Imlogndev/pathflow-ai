@@ -10,18 +10,30 @@ import {
   Check,
   Play,
   SlidersHorizontal,
+  Plus,
+  Trash2,
+  Crown,
 } from 'lucide-react';
 import {
   CustomParticleMode,
+  CustomTreeBaseId,
+  CustomTreeColors,
   CustomTreeConfig,
   CustomTreePaletteId,
   CustomTreeSkyId,
   CustomTreeStyleId,
+  CustomTreeTopperId,
+  deleteSavedCustomTree,
   loadCustomTreeConfig,
+  loadSavedCustomTrees,
+  resolveTreeColors,
   saveCustomTreeConfig,
+  saveTreeToCollection,
+  TREE_BASE_LIST,
   TREE_PALETTE_META,
   TREE_SKY_META,
   TREE_STYLE_LIST,
+  TREE_TOPPER_LIST,
 } from '../utils/treeCustomizer';
 import { loadFocusGarden, plantGardenTree, TreeSpeciesId } from '../utils/focusGarden';
 
@@ -33,30 +45,141 @@ interface TreeCustomizerStudioProps {
 
 const GUIDE_STEPS = [
   {
-    title: 'Tùy chỉnh cây của bạn',
-    desc: 'Dùng các mũi tên trái / phải để chọn 5 kiểu cây nghệ thuật. Mở bảng "Tùy chỉnh" bên phải để đổi nền trời, màu cây và hiệu ứng tuyết rơi.',
+    title: 'Tự tay thiết kế cây đồng hành của bạn',
+    desc: 'Chọn 1 trong 5 dáng cây nghệ thuật, tự phối màu tán lá/tuyết/quả châu, gắn đỉnh cây (Sao, Trăng, Nơ, Vương miện) và chọn chậu cây theo đúng gu của bạn.',
   },
   {
-    title: 'Đổi bầu trời & ánh sáng cực chill',
-    desc: 'Chọn không gian Đêm Sao, Cực Quang, Quán Cafe Ấm hoặc Đêm Matcha rồi kéo thanh ánh sáng để cây phát sáng dịu mắt khi học đêm.',
+    title: 'Đổi bầu trời & hiệu ứng không khí cực chill',
+    desc: 'Phối không gian Đêm Sao, Cực Quang, Cafe Ấm hoặc Đêm Matcha cùng Tuyết rơi, Đom đóm hay Hoa anh đào lững lờ.',
   },
   {
-    title: 'Thêm tuyết rơi, đom đóm hoặc hoa anh đào',
-    desc: 'Kéo thanh mật độ hạt để tạo cảm giác sống động thư giãn mà không gây xao nhãng trong lúc tập trung sâu.',
+    title: 'Lưu nhiều mẫu cây tự tạo vào bộ sưu tập',
+    desc: 'Đặt tên cho từng tác phẩm và lưu vào Bộ sưu tập cây tự tạo để đổi vibe mỗi ngày.',
   },
   {
-    title: 'Mang cây vào Phòng Focus & Đảo Cây',
-    desc: 'Lưu thiết kế của bạn — mỗi phiên tập trung thật sẽ nuôi lớn cây này và trưng bày trong bộ sưu tập Đảo Cây cá nhân.',
+    title: 'Mang cây vào Phòng Focus & Đảo Năng Lượng',
+    desc: 'Cây bạn tự thiết kế sẽ xuất hiện trực tiếp trong Phòng Focus Đắm Chìm và góc Focus Room của bạn!',
   },
 ] as const;
+
+const TreeTopperSvg: React.FC<{ topperId: CustomTreeTopperId; color: string; y?: number }> = ({
+  topperId,
+  color,
+  y = 26,
+}) => {
+  if (topperId === 'moon') {
+    return (
+      <g transform={`translate(110 ${y})`}>
+        <circle cx="0" cy="0" r="13" fill={color} />
+        <circle cx="5" cy="-3" r="11" fill="#131c2e" />
+      </g>
+    );
+  }
+  if (topperId === 'bow') {
+    return (
+      <g transform={`translate(110 ${y + 6})`}>
+        <ellipse cx="-11" cy="0" rx="10" ry="6" transform="rotate(-18 -11 0)" fill="#f43f5e" />
+        <ellipse cx="11" cy="0" rx="10" ry="6" transform="rotate(18 11 0)" fill="#f43f5e" />
+        <circle cx="0" cy="0" r="5" fill="#fb7185" />
+        <path d="M-3 4 L-9 16 M3 4 L9 16" stroke="#f43f5e" strokeWidth="3.5" strokeLinecap="round" />
+      </g>
+    );
+  }
+  if (topperId === 'crown') {
+    return (
+      <g transform={`translate(110 ${y + 6})`}>
+        <path
+          d="M-14 6 L-12 -8 L-5 0 L0 -12 L5 0 L12 -8 L14 6 Z"
+          fill={color}
+          stroke="#fff"
+          strokeWidth="1.2"
+          strokeLinejoin="round"
+        />
+        <circle cx="0" cy="-12" r="2.2" fill="#fff" />
+      </g>
+    );
+  }
+  if (topperId === 'halo') {
+    return (
+      <g transform={`translate(110 ${y + 2})`}>
+        <ellipse cx="0" cy="0" rx="18" ry="5.5" stroke={color} strokeWidth="3" fill="none" />
+        <ellipse cx="0" cy="0" rx="12" ry="3" stroke="#fff" strokeWidth="1" fill="none" opacity="0.7" />
+      </g>
+    );
+  }
+  // Default star
+  return (
+    <g transform={`translate(110 ${y + 4})`}>
+      <polygon
+        points="0,-16 4,-4 17,-4 7,4 11,16 0,8 -11,16 -7,4 -17,-4 -4,-4"
+        fill={color}
+      />
+    </g>
+  );
+};
+
+const TreeBaseSvg: React.FC<{ baseId: CustomTreeBaseId; accent: string }> = ({ baseId, accent }) => {
+  if (baseId === 'ceramic') {
+    return (
+      <g>
+        <ellipse cx="110" cy="242" rx="48" ry="9" fill="rgba(0,0,0,0.4)" />
+        <path d="M84 210 L136 210 L128 242 L92 242 Z" fill="#c26a4a" />
+        <rect x="80" y="204" width="60" height="9" rx="4" fill="#d97c5a" />
+        <line x1="90" y1="224" x2="130" y2="224" stroke="#f5d0b5" strokeWidth="2" opacity="0.65" />
+      </g>
+    );
+  }
+  if (baseId === 'island') {
+    return (
+      <g>
+        <path d="M62 224 Q110 236 158 224 L138 250 Q110 258 82 250 Z" fill="#475569" />
+        <ellipse cx="110" cy="222" rx="50" ry="11" fill="#10b981" />
+        <ellipse cx="110" cy="220" rx="40" ry="7" fill="#34d399" opacity="0.55" />
+      </g>
+    );
+  }
+  if (baseId === 'snow-base') {
+    return (
+      <g>
+        <ellipse cx="110" cy="240" rx="64" ry="12" fill="rgba(186,230,253,0.22)" />
+        <ellipse cx="110" cy="234" rx="56" ry="11" fill="#e2f2fc" />
+        <ellipse cx="110" cy="232" rx="42" ry="7" fill="#ffffff" />
+        <circle cx="80" cy="232" r="3" fill={accent} opacity="0.8" />
+        <circle cx="142" cy="234" r="2.5" fill={accent} opacity="0.8" />
+      </g>
+    );
+  }
+  // Default: wood trunk + shadow
+  return (
+    <g>
+      <ellipse cx="110" cy="240" rx="58" ry="10" fill="rgba(0,0,0,0.4)" />
+      <rect x="97" y="206" width="26" height="32" rx="6" fill="#7c562c" />
+      <rect x="97" y="214" width="26" height="4" fill="#63421f" opacity="0.6" />
+      <rect x="97" y="224" width="26" height="4" fill="#63421f" opacity="0.6" />
+    </g>
+  );
+};
 
 export const TreeArtworkSvg: React.FC<{
   styleId: CustomTreeStyleId;
   paletteId: CustomTreePaletteId;
   glowIntensity: number;
+  customColors?: CustomTreeColors;
+  useCustomColors?: boolean;
+  topperId?: CustomTreeTopperId;
+  baseId?: CustomTreeBaseId;
   className?: string;
-}> = ({ styleId, paletteId, glowIntensity, className = 'w-64 h-72' }) => {
-  const pal = TREE_PALETTE_META[paletteId];
+}> = ({
+  styleId,
+  paletteId,
+  glowIntensity,
+  customColors,
+  useCustomColors = false,
+  topperId = 'star',
+  baseId = 'wood',
+  className = 'w-64 h-72',
+}) => {
+  const pal = resolveTreeColors({ paletteId, useCustomColors, customColors });
   const glowOpacity = Math.max(0.12, Math.min(0.85, glowIntensity / 100));
 
   if (styleId === 'neon-spiral') {
@@ -71,10 +194,7 @@ export const TreeArtworkSvg: React.FC<{
             </feMerge>
           </filter>
         </defs>
-        <ellipse cx="110" cy="236" rx="56" ry="10" fill="rgba(0,0,0,0.38)" />
-        {/* Trunk */}
-        <rect x="103" y="208" width="14" height="28" rx="4" fill="#6b4f3a" />
-        {/* Luminous Spiral Ribbon */}
+        <TreeBaseSvg baseId={baseId} accent={pal.accent} />
         <path
           d="M110 48 C132 62, 82 78, 134 94 C158 104, 62 118, 152 136 C178 148, 44 164, 168 182 C182 192, 46 206, 174 214"
           stroke={pal.frost}
@@ -90,19 +210,13 @@ export const TreeArtworkSvg: React.FC<{
           strokeLinecap="round"
           opacity={glowOpacity}
         />
-        {/* Floating Ornaments */}
         <circle cx="92" cy="96" r="4.5" fill={pal.ornamentA} />
         <circle cx="136" cy="126" r="5" fill={pal.ornamentB} />
         <circle cx="76" cy="158" r="5" fill={pal.ornamentB} />
         <circle cx="148" cy="176" r="4.5" fill={pal.ornamentA} />
         <circle cx="104" cy="196" r="5.5" fill={pal.frost} />
-        {/* Radiant Star */}
-        <g transform="translate(110 34)" filter={`url(#glow-${paletteId}-sp)`}>
-          <path
-            d="M0 -18 L4 -4 L18 0 L4 4 L0 18 L-4 4 L-18 0 L-4 -4 Z"
-            fill={pal.accent}
-          />
-          <circle cx="0" cy="0" r="4" fill="#fff" />
+        <g filter={`url(#glow-${paletteId}-sp)`}>
+          <TreeTopperSvg topperId={topperId} color={pal.accent} y={28} />
         </g>
       </svg>
     );
@@ -111,29 +225,25 @@ export const TreeArtworkSvg: React.FC<{
   if (styleId === 'sakura-moon') {
     return (
       <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
-        <ellipse cx="110" cy="236" rx="58" ry="10" fill="rgba(0,0,0,0.38)" />
-        {/* Moon halo */}
+        <TreeBaseSvg baseId={baseId} accent={pal.accent} />
         <circle cx="110" cy="108" r="68" fill={pal.accent} opacity={glowOpacity * 0.22} />
-        {/* Sculpted dark trunk & branches */}
         <path
-          d="M112 232 C106 196, 118 168, 108 134 C102 118, 86 106, 68 96 M109 156 C126 140, 142 128, 158 118"
+          d="M112 222 C106 190, 118 164, 108 134 C102 118, 86 106, 68 96 M109 156 C126 140, 142 128, 158 118"
           stroke="#5c3d38"
           strokeWidth="12"
           strokeLinecap="round"
         />
-        {/* Layered lush blossom clouds */}
         <circle cx="74" cy="112" r="34" fill={pal.secondary} />
         <circle cx="148" cy="118" r="32" fill={pal.secondary} />
         <circle cx="112" cy="84" r="42" fill={pal.primary} />
         <circle cx="80" cy="102" r="28" fill={pal.primary} />
         <circle cx="144" cy="108" r="26" fill={pal.primary} />
         <circle cx="110" cy="76" r="28" fill={pal.frost} opacity="0.65" />
-        {/* Glowing petals & blossoms */}
         <circle cx="92" cy="78" r="4" fill="#fff" opacity="0.9" />
         <circle cx="132" cy="96" r="4.5" fill={pal.accent} />
         <circle cx="66" cy="116" r="4" fill={pal.frost} />
         <circle cx="152" cy="122" r="4" fill={pal.ornamentA} />
-        <circle cx="114" cy="106" r="3.5" fill="#fff" />
+        <TreeTopperSvg topperId={topperId} color={pal.accent} y={32} />
       </svg>
     );
   }
@@ -141,12 +251,8 @@ export const TreeArtworkSvg: React.FC<{
   if (styleId === 'zen-bamboo') {
     return (
       <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
-        <ellipse cx="110" cy="236" rx="58" ry="10" fill="rgba(0,0,0,0.38)" />
-        {/* Crescent Moon Aura */}
+        <TreeBaseSvg baseId={baseId} accent={pal.accent} />
         <circle cx="138" cy="76" r="32" fill={pal.accent} opacity={glowOpacity * 0.35} />
-        <circle cx="138" cy="76" r="22" fill={pal.frost} opacity="0.85" />
-        <circle cx="147" cy="70" r="19" fill="#131c2e" />
-        {/* 3 Bamboo Stalks */}
         {[
           { x: 82, top: 68, w: 10 },
           { x: 108, top: 44, w: 12 },
@@ -157,7 +263,7 @@ export const TreeArtworkSvg: React.FC<{
               x={b.x}
               y={b.top}
               width={b.w}
-              height={232 - b.top}
+              height={224 - b.top}
               rx="4"
               fill={idx === 1 ? pal.primary : pal.secondary}
             />
@@ -165,7 +271,7 @@ export const TreeArtworkSvg: React.FC<{
               <rect
                 key={seg}
                 x={b.x - 1}
-                y={b.top + 32 + seg * 38}
+                y={b.top + 30 + seg * 36}
                 width={b.w + 2}
                 height="3"
                 rx="1.5"
@@ -175,14 +281,13 @@ export const TreeArtworkSvg: React.FC<{
             ))}
           </g>
         ))}
-        {/* Bamboo Leaves */}
         <ellipse cx="72" cy="84" rx="22" ry="6" transform="rotate(-24 72 84)" fill={pal.primary} />
         <ellipse cx="148" cy="108" rx="24" ry="6" transform="rotate(20 148 108)" fill={pal.primary} />
         <ellipse cx="94" cy="56" rx="20" ry="5.5" transform="rotate(-18 94 56)" fill={pal.frost} opacity="0.7" />
         <ellipse cx="132" cy="64" rx="22" ry="5.5" transform="rotate(15 132 64)" fill={pal.primary} />
-        {/* Floating Lantern */}
         <circle cx="62" cy="144" r="9" fill={pal.accent} opacity={glowOpacity} />
         <circle cx="62" cy="144" r="4" fill="#fff" />
+        <TreeTopperSvg topperId={topperId} color={pal.accent} y={26} />
       </svg>
     );
   }
@@ -190,26 +295,20 @@ export const TreeArtworkSvg: React.FC<{
   if (styleId === 'crystal-aurora') {
     return (
       <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
-        <ellipse cx="110" cy="236" rx="56" ry="10" fill="rgba(0,0,0,0.4)" />
+        <TreeBaseSvg baseId={baseId} accent={pal.accent} />
         <polygon points="110,36 146,104 110,118 74,104" fill={pal.frost} opacity="0.88" />
         <polygon points="110,36 146,104 110,118" fill={pal.primary} opacity="0.7" />
         <polygon points="110,84 162,158 110,174 58,158" fill={pal.primary} />
         <polygon points="110,84 162,158 110,174" fill={pal.secondary} />
         <polygon points="110,132 176,208 110,224 44,208" fill={pal.secondary} />
         <polygon points="110,132 176,208 110,224" fill={pal.primary} opacity="0.85" />
-        <rect x="102" y="216" width="16" height="20" rx="4" fill="#5e4b40" />
-        {/* Star Crown */}
-        <polygon
-          points="110,14 115,27 128,27 118,35 122,48 110,40 98,48 102,35 92,27 105,27"
-          fill={pal.accent}
-          opacity={0.95}
-        />
+        <TreeTopperSvg topperId={topperId} color={pal.accent} y={24} />
         <circle cx="110" cy="118" r="32" fill={pal.accent} opacity={glowOpacity * 0.2} />
       </svg>
     );
   }
 
-  // Default: 'frosted-pine' (Iconic Cozy Felt Snow-Frosted Pine inspired by user's reference!)
+  // Default: 'frosted-pine'
   return (
     <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
       <defs>
@@ -221,45 +320,30 @@ export const TreeArtworkSvg: React.FC<{
           </feMerge>
         </filter>
       </defs>
-      {/* Soft Ground Shadow */}
-      <ellipse cx="110" cy="240" rx="58" ry="10" fill="rgba(0,0,0,0.4)" />
-      {/* Warm Back Glow */}
       <circle cx="110" cy="132" r="78" fill={pal.accent} opacity={glowOpacity * 0.16} />
-      {/* Textured Wooden Trunk */}
-      <rect x="97" y="206" width="26" height="32" rx="6" fill="#7c562c" />
-      <rect x="97" y="214" width="26" height="4" fill="#63421f" opacity="0.6" />
-      <rect x="97" y="224" width="26" height="4" fill="#63421f" opacity="0.6" />
+      <TreeBaseSvg baseId={baseId} accent={pal.accent} />
 
-      {/* Bottom Scalloped Canopy Tier */}
       <path
         d="M110 132 L176 200 C179 209, 166 216, 154 211 C146 218, 132 218, 124 211 C116 218, 104 218, 96 211 C88 218, 74 218, 66 211 C54 216, 41 209, 44 200 Z"
         fill={pal.primary}
       />
-      {/* Frosted Middle-Lower Snow Tier */}
       <path
         d="M110 100 L164 162 C167 170, 155 177, 144 172 C136 178, 124 178, 117 172 C110 178, 98 178, 91 172 C80 177, 68 170, 71 162 Z"
         fill={pal.frost}
       />
-      {/* Upper-Middle Pine Tier */}
       <path
         d="M110 72 L152 126 C154 134, 144 140, 134 135 C127 141, 117 141, 110 135 C103 141, 93 141, 86 135 C76 140, 66 134, 68 126 Z"
         fill={pal.secondary}
       />
-      {/* Top Frosted Snow Cap */}
       <path
         d="M110 44 L138 88 C140 94, 132 99, 124 95 C118 100, 102 100, 96 95 C88 99, 80 94, 82 88 Z"
         fill={pal.frost}
       />
 
-      {/* Glowing Golden Top Star */}
       <g filter={`url(#pine-glow-${paletteId})`}>
-        <polygon
-          points="110,16 115,30 130,30 118,39 122,53 110,44 98,53 102,39 90,30 105,30"
-          fill={pal.accent}
-        />
+        <TreeTopperSvg topperId={topperId} color={pal.accent} y={28} />
       </g>
 
-      {/* Cozy Ornaments */}
       <circle cx="96" cy="78" r="4" fill={pal.ornamentA} />
       <circle cx="122" cy="86" r="4" fill={pal.ornamentB} />
       <circle cx="96" cy="116" r="5" fill={pal.ornamentB} />
@@ -281,8 +365,12 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   onNotify,
 }) => {
   const [config, setConfig] = useState<CustomTreeConfig>(() => loadCustomTreeConfig(userId));
+  const [savedCollection, setSavedCollection] = useState<CustomTreeConfig[]>(() =>
+    loadSavedCustomTrees(userId)
+  );
   const [guideStep, setGuideStep] = useState(0);
   const [dockExpanded, setDockExpanded] = useState(true);
+  const [dockTab, setDockTab] = useState<'style' | 'custom'>('style');
   const [savedPulse, setSavedPulse] = useState(false);
 
   const gardenCount = useMemo(() => loadFocusGarden(userId).length, [userId, savedPulse]);
@@ -293,11 +381,24 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   const activeStyle = TREE_STYLE_LIST[safeIdx];
   const nextStyle = TREE_STYLE_LIST[(safeIdx + 1) % TREE_STYLE_LIST.length];
 
+  const resolvedColors = resolveTreeColors(config);
+
   const updateConfig = (patch: Partial<CustomTreeConfig>) => {
     setConfig((prev) => {
       const next = { ...prev, ...patch };
       saveCustomTreeConfig(userId, next);
       return next;
+    });
+  };
+
+  const updateCustomColorField = (field: keyof CustomTreeColors, value: string) => {
+    const base = resolveTreeColors(config);
+    updateConfig({
+      useCustomColors: true,
+      customColors: {
+        ...base,
+        [field]: value,
+      },
     });
   };
 
@@ -307,7 +408,6 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
     updateConfig({ styleId: chosen.id, treeName: chosen.name });
   };
 
-  // Deterministic ambient particle coordinates
   const particles = useMemo(() => {
     const count = config.particleMode === 'none' ? 0 : Math.round((config.particleDensity / 100) * 34);
     return Array.from({ length: count }, (_, i) => ({
@@ -324,8 +424,14 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
 
   const handleSaveTree = () => {
     saveCustomTreeConfig(userId, config);
+    const updatedCol = saveTreeToCollection(userId, {
+      ...config,
+      id: `ctree_${Date.now()}`,
+      treeName: config.treeName.trim() || activeStyle.name,
+    });
+    setSavedCollection(updatedCol);
     setSavedPulse(true);
-    onNotify(`Đã lưu mẫu cây "${activeStyle.name}" cho Phòng Focus & Đảo Cây của bạn!`);
+    onNotify(`Đã lưu cây "${config.treeName.trim() || activeStyle.name}" vào bộ sưu tập của bạn!`);
     setTimeout(() => setSavedPulse(false), 1800);
   };
 
@@ -340,18 +446,17 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
         ? 'lantern'
         : 'pine';
     plantGardenTree(userId, {
-      title: `Mẫu cây tùy chỉnh: ${activeStyle.name}`,
+      title: `Mẫu cây tùy chỉnh: ${config.treeName || activeStyle.name}`,
       minutes: 25,
       species: mappedSpecies,
     });
     setSavedPulse(true);
-    onNotify(`Đã lưu & mở Phòng Focus cùng cây "${activeStyle.name}"!`);
-    onLaunchFocusWithTree(activeStyle.name, mappedSpecies);
+    onNotify(`Đã mở Phòng Focus cùng cây "${config.treeName || activeStyle.name}"!`);
+    onLaunchFocusWithTree(config.treeName || activeStyle.name, mappedSpecies);
   };
 
   return (
     <div className="pf-view-enter max-w-6xl mx-auto space-y-5">
-      {/* Main GenZ Dark Atmospheric Customizer Frame */}
       <section className="rounded-3xl border border-zinc-800 bg-[#0d1322] text-white shadow-[0_24px_80px_-28px_rgba(2,6,23,0.75)] overflow-hidden">
         {/* Top Bar */}
         <div className="px-5 sm:px-6 h-14 border-b border-white/10 flex items-center justify-between gap-3">
@@ -360,9 +465,11 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               <Trees className="w-4 h-4 text-amber-300" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold text-amber-100 truncate">Trồng cây của tôi</h1>
+              <h1 className="text-sm font-bold text-amber-100 truncate">
+                Trồng cây của tôi · Xưởng Tự Custom Cây
+              </h1>
               <p className="text-[11px] text-slate-400 truncate">
-                Bộ sưu tập hiện có {gardenCount} cây · Tùy chỉnh cây đồng hành trong mỗi phiên Focus
+                Đã trồng {gardenCount} cây · {savedCollection.length} mẫu tự thiết kế
               </p>
             </div>
           </div>
@@ -374,23 +481,23 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 transition-colors"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
-              <span>{dockExpanded ? 'Ẩn tùy chỉnh' : 'Tùy chỉnh'}</span>
+              <span>{dockExpanded ? 'Ẩn xưởng' : 'Tùy chỉnh'}</span>
             </button>
             <button
               type="button"
               onClick={handleSaveTree}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors"
             >
-              {savedPulse ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-              <span>{savedPulse ? 'Đã lưu' : 'Lưu cây'}</span>
+              {savedPulse ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+              <span>{savedPulse ? 'Đã lưu!' : 'Lưu mẫu cây'}</span>
             </button>
           </div>
         </div>
 
-        {/* Interactive Starry Night Stage + Floating Right Customizer Dock */}
+        {/* Interactive Stage + Floating Right Customizer Workshop */}
         <div className="p-4 sm:p-6">
           <div
-            className="relative rounded-2xl border border-white/10 overflow-hidden min-h-[380px] sm:min-h-[430px] flex items-center justify-center"
+            className="relative rounded-2xl border border-white/10 overflow-hidden min-h-[420px] sm:min-h-[460px] flex items-center justify-center"
             style={{ background: skyMeta.gradient }}
           >
             {/* Twinkling Starfield */}
@@ -411,7 +518,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               ))}
             </div>
 
-            {/* Ambient Snow / Fireflies / Sakura Petals */}
+            {/* Ambient Particles */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
               {particles.map((pt) => (
                 <span
@@ -440,8 +547,8 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               ))}
             </div>
 
-            {/* Top Floating Pill Tag */}
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20">
+            {/* Top Floating Launch Pill */}
+            <div className="absolute top-4 left-1/2 lg:left-[38%] -translate-x-1/2 z-20">
               <button
                 type="button"
                 onClick={handlePlantPreviewStarter}
@@ -452,9 +559,8 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               </button>
             </div>
 
-            {/* 3-Tree Carousel Showcase */}
-            <div className="relative z-10 w-full max-w-3xl px-4 sm:px-10 pt-10 pb-6 flex items-center justify-center gap-2 sm:gap-6">
-              {/* Left Ghost Preview */}
+            {/* 3-Tree Carousel Showcase (shifted slightly left on lg so it never collides with right workshop!) */}
+            <div className="relative z-10 w-full max-w-3xl lg:mr-64 px-4 sm:px-8 pt-12 pb-6 flex items-center justify-center gap-2 sm:gap-5">
               <button
                 type="button"
                 onClick={() => handleCycleStyle(-1)}
@@ -464,12 +570,15 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 <TreeArtworkSvg
                   styleId={prevStyle.id}
                   paletteId={config.paletteId}
+                  useCustomColors={config.useCustomColors}
+                  customColors={config.customColors}
+                  topperId={config.topperId}
+                  baseId={config.baseId}
                   glowIntensity={40}
-                  className="w-36 h-44"
+                  className="w-32 h-40"
                 />
               </button>
 
-              {/* Left Arrow */}
               <button
                 type="button"
                 onClick={() => handleCycleStyle(-1)}
@@ -479,22 +588,24 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 <ChevronLeft className="w-5 h-5" />
               </button>
 
-              {/* Center Active Hero Tree */}
               <div className="flex flex-col items-center">
                 <div className="transition-transform duration-500 hover:scale-[1.03]">
                   <TreeArtworkSvg
                     styleId={activeStyle.id}
                     paletteId={config.paletteId}
+                    useCustomColors={config.useCustomColors}
+                    customColors={config.customColors}
+                    topperId={config.topperId}
+                    baseId={config.baseId}
                     glowIntensity={config.glowIntensity}
                     className="w-52 h-60 sm:w-64 sm:h-72 drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
                   />
                 </div>
-                <span className="mt-1 px-3 py-1 rounded-full text-[11px] font-semibold bg-black/35 border border-white/15 text-amber-100 backdrop-blur-sm">
-                  {activeStyle.name} · {safeIdx + 1}/{TREE_STYLE_LIST.length}
+                <span className="mt-1 px-3 py-1 rounded-full text-[11px] font-semibold bg-black/45 border border-white/15 text-amber-100 backdrop-blur-sm">
+                  {config.treeName || activeStyle.name} · {safeIdx + 1}/{TREE_STYLE_LIST.length}
                 </span>
               </div>
 
-              {/* Right Arrow */}
               <button
                 type="button"
                 onClick={() => handleCycleStyle(1)}
@@ -504,7 +615,6 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 <ChevronRight className="w-5 h-5" />
               </button>
 
-              {/* Right Ghost Preview */}
               <button
                 type="button"
                 onClick={() => handleCycleStyle(1)}
@@ -514,209 +624,374 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 <TreeArtworkSvg
                   styleId={nextStyle.id}
                   paletteId={config.paletteId}
+                  useCustomColors={config.useCustomColors}
+                  customColors={config.customColors}
+                  topperId={config.topperId}
+                  baseId={config.baseId}
                   glowIntensity={40}
-                  className="w-36 h-44"
+                  className="w-32 h-40"
                 />
               </button>
             </div>
 
-            {/* Right Floating Glass Customizer Dock (Crisp dark slate, wide enough for full Vietnamese labels!) */}
+            {/* Right Floating Dark Glass Customizer Workshop (Desktop) */}
             {dockExpanded && (
-              <aside className="hidden lg:flex flex-col gap-3.5 absolute right-4 top-1/2 -translate-y-1/2 z-20 w-60 p-3.5 rounded-2xl bg-[#0d1424]/92 border border-white/15 backdrop-blur-md shadow-2xl text-white">
-                {/* Sky Mood */}
-                <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                    <Sun className="w-3 h-3 text-amber-300" />
-                    Bầu trời
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(Object.keys(TREE_SKY_META) as CustomTreeSkyId[]).map((skyId) => {
-                      const active = config.skyId === skyId;
-                      return (
-                        <button
-                          key={skyId}
-                          type="button"
-                          onClick={() => updateConfig({ skyId })}
-                          className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
-                            active
-                              ? 'border-amber-300 bg-amber-300/20 text-white'
-                              : 'border-white/15 bg-white/8 text-slate-200 hover:bg-white/15'
-                          }`}
-                        >
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
-                            style={{ backgroundColor: TREE_SKY_META[skyId].swatch }}
-                          />
-                          <span className="truncate">{TREE_SKY_META[skyId].label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+              <aside className="hidden lg:flex flex-col gap-3 absolute right-4 top-4 bottom-4 z-20 w-64 p-3.5 rounded-2xl bg-[#0d1424]/95 border border-white/15 backdrop-blur-md shadow-2xl text-white overflow-y-auto">
+                {/* Dock Sub-Tabs: Nhanh vs Tự Custom */}
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5 border border-white/10 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setDockTab('style')}
+                    className={`py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                      dockTab === 'style'
+                        ? 'bg-amber-300 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Không khí
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDockTab('custom')}
+                    className={`py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                      dockTab === 'custom'
+                        ? 'bg-amber-300 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Tự Custom 🎨
+                  </button>
                 </div>
 
-                {/* Tree Color Palette */}
-                <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                    <Palette className="w-3 h-3 text-emerald-300" />
-                    Màu sắc cây
-                  </p>
-                  <div className="flex items-center justify-between gap-1.5">
-                    {(Object.keys(TREE_PALETTE_META) as CustomTreePaletteId[]).map((pid) => {
-                      const active = config.paletteId === pid;
-                      return (
-                        <button
-                          key={pid}
-                          type="button"
-                          onClick={() => updateConfig({ paletteId: pid })}
-                          title={TREE_PALETTE_META[pid].label}
-                          className={`w-7 h-7 rounded-full border-2 transition-transform ${
-                            active ? 'border-amber-300 scale-110' : 'border-white/25 hover:scale-105'
-                          }`}
-                          style={{ backgroundColor: TREE_PALETTE_META[pid].primary }}
+                {dockTab === 'style' ? (
+                  <>
+                    {/* Sky Mood */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <Sun className="w-3 h-3 text-amber-300" />
+                        Bầu trời
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(Object.keys(TREE_SKY_META) as CustomTreeSkyId[]).map((skyId) => {
+                          const active = config.skyId === skyId;
+                          return (
+                            <button
+                              key={skyId}
+                              type="button"
+                              onClick={() => updateConfig({ skyId })}
+                              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
+                                active
+                                  ? 'border-amber-300 bg-amber-300/20 text-white'
+                                  : 'border-white/15 bg-white/8 text-slate-200 hover:bg-white/15'
+                              }`}
+                            >
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/30"
+                                style={{ backgroundColor: TREE_SKY_META[skyId].swatch }}
+                              />
+                              <span className="truncate">{TREE_SKY_META[skyId].label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Quick Tree Color Palettes */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <Palette className="w-3 h-3 text-emerald-300" />
+                        Bảng màu có sẵn
+                      </p>
+                      <div className="flex items-center justify-between gap-1.5">
+                        {(Object.keys(TREE_PALETTE_META) as CustomTreePaletteId[]).map((pid) => {
+                          const active = !config.useCustomColors && config.paletteId === pid;
+                          return (
+                            <button
+                              key={pid}
+                              type="button"
+                              onClick={() => updateConfig({ paletteId: pid, useCustomColors: false })}
+                              title={TREE_PALETTE_META[pid].label}
+                              className={`w-8 h-8 rounded-full border-2 transition-transform ${
+                                active ? 'border-amber-300 scale-110' : 'border-white/25 hover:scale-105'
+                              }`}
+                              style={{ backgroundColor: TREE_PALETTE_META[pid].primary }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Particle Effects */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <Snowflake className="w-3 h-3 text-sky-300" />
+                        Hiệu ứng không khí
+                      </p>
+                      <div className="grid grid-cols-2 gap-1">
+                        {(
+                          [
+                            { id: 'snow', label: '❄️ Tuyết' },
+                            { id: 'fireflies', label: '✨ Đom đóm' },
+                            { id: 'petals', label: '🌸 Hoa rơi' },
+                            { id: 'none', label: 'Tắt hạt' },
+                          ] as { id: CustomParticleMode; label: string }[]
+                        ).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => updateConfig({ particleMode: m.id })}
+                            className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold border transition-colors ${
+                              config.particleMode === m.id
+                                ? 'border-amber-300 bg-amber-300/20 text-amber-100'
+                                : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Sliders */}
+                    <div className="space-y-2 pt-1 border-t border-white/10">
+                      <div>
+                        <div className="flex justify-between text-[10px] text-slate-300 mb-1">
+                          <span>Mật độ hạt</span>
+                          <span className="tabular-nums">{config.particleDensity}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={config.particleDensity}
+                          onChange={(e) => updateConfig({ particleDensity: Number(e.target.value) })}
+                          className="w-full accent-amber-300 cursor-pointer"
                         />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Particle Effects */}
-                <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                    <Snowflake className="w-3 h-3 text-sky-300" />
-                    Hiệu ứng không khí
-                  </p>
-                  <div className="grid grid-cols-2 gap-1">
-                    {(
-                      [
-                        { id: 'snow', label: '❄️ Tuyết' },
-                        { id: 'fireflies', label: '✨ Đom đóm' },
-                        { id: 'petals', label: '🌸 Hoa rơi' },
-                        { id: 'none', label: 'Tắt hạt' },
-                      ] as { id: CustomParticleMode; label: string }[]
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => updateConfig({ particleMode: m.id })}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition-colors ${
-                          config.particleMode === m.id
-                            ? 'border-amber-300 bg-amber-300/20 text-amber-100'
-                            : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Density & Glow Sliders */}
-                <div className="space-y-2 pt-1 border-t border-white/10">
-                  <div>
-                    <div className="flex justify-between text-[10px] text-slate-300 mb-1">
-                      <span>Mật độ hạt</span>
-                      <span className="tabular-nums">{config.particleDensity}%</span>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[10px] text-slate-300 mb-1">
+                          <span>Ánh sáng sao</span>
+                          <span className="tabular-nums">{config.glowIntensity}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={15}
+                          max={100}
+                          value={config.glowIntensity}
+                          onChange={(e) => updateConfig({ glowIntensity: Number(e.target.value) })}
+                          className="w-full accent-amber-300 cursor-pointer"
+                        />
+                      </div>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={config.particleDensity}
-                      onChange={(e) => updateConfig({ particleDensity: Number(e.target.value) })}
-                      className="w-full accent-amber-300 cursor-pointer"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-[10px] text-slate-300 mb-1">
-                      <span>Ánh sáng sao</span>
-                      <span className="tabular-nums">{config.glowIntensity}%</span>
+                  </>
+                ) : (
+                  /* FULL CUSTOM WORKSHOP TAB */
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        Đặt tên cho cây
+                      </label>
+                      <input
+                        type="text"
+                        value={config.treeName}
+                        onChange={(e) => updateConfig({ treeName: e.target.value })}
+                        placeholder="VD: Cây Đậu Đại Học..."
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-300"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={15}
-                      max={100}
-                      value={config.glowIntensity}
-                      onChange={(e) => updateConfig({ glowIntensity: Number(e.target.value) })}
-                      className="w-full accent-amber-300 cursor-pointer"
-                    />
+
+                    {/* Custom Color Pickers */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <Palette className="w-3 h-3 text-pink-300" />
+                        Tự phối màu tự do
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { label: 'Tán chính', field: 'primary' as const, val: resolvedColors.primary },
+                          { label: 'Tán phụ', field: 'secondary' as const, val: resolvedColors.secondary },
+                          { label: 'Lớp tuyết', field: 'frost' as const, val: resolvedColors.frost },
+                          { label: 'Đỉnh & Sao', field: 'accent' as const, val: resolvedColors.accent },
+                          { label: 'Quả châu 1', field: 'ornamentA' as const, val: resolvedColors.ornamentA },
+                          { label: 'Quả châu 2', field: 'ornamentB' as const, val: resolvedColors.ornamentB },
+                        ].map((cp) => (
+                          <label
+                            key={cp.field}
+                            className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-white/5 border border-white/10 cursor-pointer"
+                          >
+                            <span className="text-[10px] text-slate-200 truncate">{cp.label}</span>
+                            <input
+                              type="color"
+                              value={cp.val}
+                              onChange={(e) => updateCustomColorField(cp.field, e.target.value)}
+                              className="w-5 h-5 rounded border-0 bg-transparent cursor-pointer shrink-0"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Topper Selector */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <Crown className="w-3 h-3 text-amber-300" />
+                        Phụ kiện đỉnh cây
+                      </p>
+                      <div className="grid grid-cols-5 gap-1">
+                        {TREE_TOPPER_LIST.map((tp) => (
+                          <button
+                            key={tp.id}
+                            type="button"
+                            title={tp.label}
+                            onClick={() => updateConfig({ topperId: tp.id })}
+                            className={`h-8 rounded-lg border text-sm flex items-center justify-center transition-all ${
+                              (config.topperId ?? 'star') === tp.id
+                                ? 'border-amber-300 bg-amber-300/20 scale-105'
+                                : 'border-white/10 bg-white/5 hover:bg-white/10'
+                            }`}
+                          >
+                            {tp.emoji}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Pot / Base Selector */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Chậu / Đế cây
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {TREE_BASE_LIST.map((bs) => (
+                          <button
+                            key={bs.id}
+                            type="button"
+                            onClick={() => updateConfig({ baseId: bs.id })}
+                            className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-all ${
+                              (config.baseId ?? 'wood') === bs.id
+                                ? 'border-amber-300 bg-amber-300/20 text-white'
+                                : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                            }`}
+                          >
+                            <span>{bs.emoji}</span>
+                            <span className="truncate">{bs.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
               </aside>
             )}
           </div>
 
-          {/* Mobile/Tablet Customizer Controls (shown cleanly below stage on <lg screens) */}
+          {/* Mobile/Tablet Customizer Controls */}
           {dockExpanded && (
-            <div className="lg:hidden mt-4 p-4 rounded-2xl bg-slate-900/80 border border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-slate-300">Bầu trời</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(Object.keys(TREE_SKY_META) as CustomTreeSkyId[]).map((skyId) => (
-                    <button
-                      key={skyId}
-                      type="button"
-                      onClick={() => updateConfig({ skyId })}
-                      className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border ${
-                        config.skyId === skyId
-                          ? 'border-amber-300 bg-white/15 text-white'
-                          : 'border-white/10 bg-white/5 text-slate-300'
-                      }`}
-                    >
-                      {TREE_SKY_META[skyId].label}
-                    </button>
-                  ))}
+            <div className="lg:hidden mt-4 p-4 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    Đặt tên cây
+                  </label>
+                  <input
+                    type="text"
+                    value={config.treeName}
+                    onChange={(e) => updateConfig({ treeName: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-300 mb-1">Đỉnh cây &amp; Đế cây</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TREE_TOPPER_LIST.map((tp) => (
+                      <button
+                        key={tp.id}
+                        type="button"
+                        onClick={() => updateConfig({ topperId: tp.id })}
+                        className={`w-8 h-8 rounded-lg border text-sm ${
+                          (config.topperId ?? 'star') === tp.id
+                            ? 'border-amber-300 bg-amber-300/20'
+                            : 'border-white/10 bg-white/5'
+                        }`}
+                      >
+                        {tp.emoji}
+                      </button>
+                    ))}
+                    {TREE_BASE_LIST.map((bs) => (
+                      <button
+                        key={bs.id}
+                        type="button"
+                        onClick={() => updateConfig({ baseId: bs.id })}
+                        className={`px-2 py-1 rounded-lg border text-[11px] ${
+                          (config.baseId ?? 'wood') === bs.id
+                            ? 'border-amber-300 bg-amber-300/20'
+                            : 'border-white/10 bg-white/5'
+                        }`}
+                      >
+                        {bs.emoji}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
+            </div>
+          )}
 
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-slate-300">Màu sắc cây</p>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(TREE_PALETTE_META) as CustomTreePaletteId[]).map((pid) => (
+          {/* Saved Custom Trees Collection Strip */}
+          {savedCollection.length > 0 && (
+            <div className="mt-4 pt-3 border-t border-white/10 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200/90 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                Bộ sưu tập cây tự thiết kế của bạn ({savedCollection.length})
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {savedCollection.map((saved) => (
+                  <div
+                    key={saved.id}
+                    className="inline-flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:border-amber-300/40 transition-colors"
+                  >
                     <button
-                      key={pid}
                       type="button"
-                      onClick={() => updateConfig({ paletteId: pid })}
-                      className={`w-7 h-7 rounded-full border-2 ${
-                        config.paletteId === pid ? 'border-amber-300 scale-110' : 'border-white/25'
-                      }`}
-                      style={{ backgroundColor: TREE_PALETTE_META[pid].primary }}
-                      title={TREE_PALETTE_META[pid].label}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-slate-300">Hiệu ứng không khí</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      { id: 'snow', label: '❄️ Tuyết' },
-                      { id: 'fireflies', label: '✨ Đom đóm' },
-                      { id: 'petals', label: '🌸 Hoa rơi' },
-                      { id: 'none', label: 'Tắt hạt' },
-                    ] as { id: CustomParticleMode; label: string }[]
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => updateConfig({ particleMode: m.id })}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold border ${
-                        config.particleMode === m.id
-                          ? 'border-amber-300 bg-amber-300/20 text-amber-100'
-                          : 'border-white/10 bg-white/5 text-slate-300'
-                      }`}
+                      onClick={() => {
+                        setConfig(saved);
+                        saveCustomTreeConfig(userId, saved);
+                        onNotify(`Đã nạp mẫu cây "${saved.treeName}"!`);
+                      }}
+                      className="flex items-center gap-2 text-left"
                     >
-                      {m.label}
+                      <TreeArtworkSvg
+                        styleId={saved.styleId}
+                        paletteId={saved.paletteId}
+                        useCustomColors={saved.useCustomColors}
+                        customColors={saved.customColors}
+                        topperId={saved.topperId}
+                        baseId={saved.baseId}
+                        glowIntensity={60}
+                        className="w-7 h-8 shrink-0"
+                      />
+                      <span className="text-xs font-semibold text-white max-w-[130px] truncate">
+                        {saved.treeName}
+                      </span>
                     </button>
-                  ))}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!saved.id) return;
+                        setSavedCollection(deleteSavedCustomTree(userId, saved.id));
+                      }}
+                      className="p-1 text-slate-400 hover:text-rose-400"
+                      aria-label="Xóa mẫu cây"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           )}
         </div>
 
-        {/* Bottom Editorial Guide & Action Bar (matching warm cream gold aesthetic!) */}
+        {/* Bottom Editorial Guide & Action Bar */}
         <div className="px-5 sm:px-7 pb-6 pt-1 space-y-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
@@ -753,7 +1028,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 onClick={handleSaveTree}
                 className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold transition-colors"
               >
-                Lưu thiết kế
+                Lưu vào Bộ sưu tập
               </button>
               <button
                 type="button"

@@ -11,10 +11,28 @@ export type CustomTreePaletteId = 'forest' | 'sakura' | 'champagne' | 'neon-viol
 
 export type CustomParticleMode = 'snow' | 'fireflies' | 'petals' | 'none';
 
+export type CustomTreeTopperId = 'star' | 'moon' | 'bow' | 'crown' | 'halo';
+
+export type CustomTreeBaseId = 'wood' | 'ceramic' | 'island' | 'snow-base';
+
+export interface CustomTreeColors {
+  primary: string;
+  secondary: string;
+  frost: string;
+  accent: string;
+  ornamentA: string;
+  ornamentB: string;
+}
+
 export interface CustomTreeConfig {
+  id?: string;
   styleId: CustomTreeStyleId;
   skyId: CustomTreeSkyId;
   paletteId: CustomTreePaletteId;
+  useCustomColors?: boolean;
+  customColors?: CustomTreeColors;
+  topperId?: CustomTreeTopperId;
+  baseId?: CustomTreeBaseId;
   particleMode: CustomParticleMode;
   particleDensity: number; // 0..100
   glowIntensity: number; // 0..100
@@ -25,6 +43,9 @@ export const DEFAULT_CUSTOM_TREE_CONFIG: CustomTreeConfig = {
   styleId: 'frosted-pine',
   skyId: 'starry-night',
   paletteId: 'forest',
+  useCustomColors: false,
+  topperId: 'star',
+  baseId: 'wood',
   particleMode: 'snow',
   particleDensity: 65,
   glowIntensity: 75,
@@ -63,6 +84,21 @@ export const TREE_STYLE_LIST: {
   },
 ];
 
+export const TREE_TOPPER_LIST: { id: CustomTreeTopperId; emoji: string; label: string }[] = [
+  { id: 'star', emoji: '⭐', label: 'Sao vàng' },
+  { id: 'moon', emoji: '🌙', label: 'Trăng khuyết' },
+  { id: 'bow', emoji: '🎀', label: 'Nơ xinh' },
+  { id: 'crown', emoji: '👑', label: 'Vương miện' },
+  { id: 'halo', emoji: '✨', label: 'Hào quang' },
+];
+
+export const TREE_BASE_LIST: { id: CustomTreeBaseId; emoji: string; label: string }[] = [
+  { id: 'wood', emoji: '🪵', label: 'Gốc gỗ' },
+  { id: 'ceramic', emoji: '🪴', label: 'Chậu gốm' },
+  { id: 'island', emoji: '🏝️', label: 'Đảo cỏ' },
+  { id: 'snow-base', emoji: '❄️', label: 'Đế tuyết' },
+];
+
 export const TREE_SKY_META: Record<
   CustomTreeSkyId,
   { label: string; gradient: string; swatch: string }
@@ -79,7 +115,7 @@ export const TREE_SKY_META: Record<
     swatch: '#4c1d95',
   },
   'cozy-cafe': {
-    label: 'Quán Cafe Ấm',
+    label: 'Cafe Ấm',
     gradient: 'radial-gradient(ellipse at 50% 30%, #3b261d 0%, #1d1412 60%, #100b0a 100%)',
     swatch: '#5c3a28',
   },
@@ -92,15 +128,7 @@ export const TREE_SKY_META: Record<
 
 export const TREE_PALETTE_META: Record<
   CustomTreePaletteId,
-  {
-    label: string;
-    primary: string;
-    secondary: string;
-    frost: string;
-    accent: string;
-    ornamentA: string;
-    ornamentB: string;
-  }
+  { label: string } & CustomTreeColors
 > = {
   forest: {
     label: 'Xanh Thông',
@@ -149,7 +177,16 @@ export const TREE_PALETTE_META: Record<
   },
 };
 
+export function resolveTreeColors(config: Pick<CustomTreeConfig, 'paletteId' | 'useCustomColors' | 'customColors'>): CustomTreeColors {
+  const base = TREE_PALETTE_META[config.paletteId] ?? TREE_PALETTE_META.forest;
+  if (config.useCustomColors && config.customColors) {
+    return { ...base, ...config.customColors };
+  }
+  return base;
+}
+
 const STORAGE_PREFIX = 'pathflow_custom_tree_v1_';
+const SAVED_COLLECTION_PREFIX = 'pathflow_saved_custom_trees_v1_';
 
 export function loadCustomTreeConfig(userId: string): CustomTreeConfig {
   try {
@@ -167,4 +204,41 @@ export function saveCustomTreeConfig(userId: string, config: CustomTreeConfig): 
   } catch {
     // ignore
   }
+}
+
+export function loadSavedCustomTrees(userId: string): CustomTreeConfig[] {
+  try {
+    const raw = localStorage.getItem(`${SAVED_COLLECTION_PREFIX}${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as CustomTreeConfig[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTreeToCollection(userId: string, config: CustomTreeConfig): CustomTreeConfig[] {
+  const existing = loadSavedCustomTrees(userId);
+  const entry: CustomTreeConfig = {
+    ...config,
+    id: config.id || `ctree_${Date.now()}`,
+    treeName: config.treeName.trim() || 'Cây tự tạo của tôi',
+  };
+  const next = [entry, ...existing.filter((t) => t.id !== entry.id)].slice(0, 12);
+  try {
+    localStorage.setItem(`${SAVED_COLLECTION_PREFIX}${userId}`, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function deleteSavedCustomTree(userId: string, treeId: string): CustomTreeConfig[] {
+  const next = loadSavedCustomTrees(userId).filter((t) => t.id !== treeId);
+  try {
+    localStorage.setItem(`${SAVED_COLLECTION_PREFIX}${userId}`, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
 }
