@@ -1,5 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+
+function safeSecretEquals(provided: string, expected: string): boolean {
+  const a = createHash('sha256').update(provided).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
+}
 
 /**
  * PathFlow VietQR Payment Webhook & Status Endpoint
@@ -44,14 +51,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // Verify webhook secret header (SePay format: "Apikey <secret>" or "Bearer <secret>")
+  // Verify webhook secret header using constant-time comparison (SePay format: "Apikey <secret>" or "Bearer <secret>")
   const auth = String(req.headers.authorization || '').trim();
   const providedSecret = auth.replace(/^(Apikey|Bearer)\s+/i, '').trim();
-  if (!providedSecret || providedSecret !== webhookSecret) {
+  if (!providedSecret || !safeSecretEquals(providedSecret, webhookSecret)) {
     return res.status(401).json({ error: 'Invalid webhook signature/secret.' });
   }
 
   const body = (req.body ?? {}) as {
+    id?: string | number;
+    referenceCode?: string;
     content?: string;
     description?: string;
     transferAmount?: number;
@@ -92,38 +101,74 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const sb = createClient(supabaseUrl, serviceKey);
   const usernameLower = match[2].toLowerCase();
-  const { data: userRow } = await sb
+
+  // Exact match (never .ilike with user-supplied underscores/wildcards)
+  const { data: userRow, error: userErr } = await sb
     .from('user_workspaces')
-    .select('user_id')
-    .ilike('username', usernameLower)
+    .select('user_id, plan_expires_at')
+    .eq('username', usernameLower)
     .maybeSingle();
+
+  if (userErr) {
+    return res.status(500).json({ error: 'Failed to look up user workspace.' });
+  }
 
   if (!userRow?.user_id) {
     return res.status(200).json({ ok: true, ignored: true, reason: 'User not found' });
   }
 
-  const expDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  // Idempotency key from gateway transaction ID / referenceCode so retries never double-credit
+  const rawTxRef = String(body.id ?? body.referenceCode ?? '').trim();
+  const orderCode = rawTxRef
+    ? `PF_TX_${createHash('sha256').update(rawTxRef).digest('hex').slice(0, 16).toUpperCase()}`
+    : `PF_${Date.now().toString(36).toUpperCase()}`;
 
-  await sb
-    .from('user_workspaces')
-    .update({ plan_tier: 'pro', plan_expires_at: expDate })
-    .eq('user_id', userRow.user_id);
+  if (rawTxRef) {
+    const { data: existingOrder } = await sb
+      .from('payment_orders')
+      .select('id')
+      .eq('order_code', orderCode)
+      .maybeSingle();
+    if (existingOrder?.id) {
+      return res.status(200).json({ ok: true, duplicate: true, orderCode });
+    }
+  }
 
-  await sb.from('payment_orders').insert({
+  // Extend from current active plan_expires_at if still in the future
+  const existingExpMs = userRow.plan_expires_at
+    ? new Date(`${String(userRow.plan_expires_at).slice(0, 10)}T00:00:00Z`).getTime()
+    : 0;
+  const baseMs = Number.isFinite(existingExpMs) && existingExpMs > Date.now() ? existingExpMs : Date.now();
+  const expDate = new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  const { error: orderErr } = await sb.from('payment_orders').insert({
     user_id: userRow.user_id,
-    order_code: `PF_${Date.now().toString(36).toUpperCase()}`,
+    order_code: orderCode,
     plan_code: planCode,
     amount_vnd: amountVnd,
     status: 'paid',
     provider: 'vietqr-webhook',
     paid_at: new Date().toISOString(),
   });
+  if (orderErr) {
+    if (orderErr.code === '23505') {
+      return res.status(200).json({ ok: true, duplicate: true, orderCode });
+    }
+    return res.status(500).json({ error: 'Failed to record payment order.' });
+  }
+
+  const { error: updateErr } = await sb
+    .from('user_workspaces')
+    .update({ plan_tier: 'pro', plan_expires_at: expDate })
+    .eq('user_id', userRow.user_id);
+  if (updateErr) {
+    return res.status(500).json({ error: 'Failed to activate Pro plan.' });
+  }
 
   return res.status(200).json({
     ok: true,
     activated: true,
+    orderCode,
     planCode,
     expiresAt: expDate,
   });

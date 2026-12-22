@@ -61,10 +61,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
       }
       const token = authHeader.slice(7).trim();
-      const sb = createClient(supabaseUrl, supabaseAnon);
+      const sb = createClient(supabaseUrl, supabaseAnon, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
       const { data, error } = await sb.auth.getUser(token);
       if (error || !data.user) {
         return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ.' });
+      }
+      // Prevent arbitrary Telegram spam relay: verify chatId matches user's own saved profile
+      const { data: wsRow } = await sb
+        .from('user_workspaces')
+        .select('role, data')
+        .eq('user_id', data.user.id)
+        .maybeSingle();
+      const savedChatId = String(
+        (wsRow?.data as { profile?: { notifications?: { telegramChatId?: string } } } | null)
+          ?.profile?.notifications?.telegramChatId || ''
+      ).trim();
+      if (wsRow?.role !== 'admin' && savedChatId && savedChatId !== chatId) {
+        return res.status(403).json({
+          error: 'Telegram Chat ID không khớp với hồ sơ tài khoản của bạn.',
+        });
       }
     }
   }

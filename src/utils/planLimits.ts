@@ -164,9 +164,7 @@ export function isAdminOrTesterAccount(
 ): boolean {
   if (!account) return false;
   if (account.role === 'admin') return true;
-  if (rewards?.isTester) return true;
-  const u = (account.username || '').trim().toLowerCase();
-  return u === 'tester' || u === 'qa' || u === 'admin' || u.startsWith('tester_') || u.startsWith('qa_');
+  return Boolean(rewards?.isTester);
 }
 
 export function isAccountPro(account: UserAccount, rewards?: UserRewardsState | null): boolean {

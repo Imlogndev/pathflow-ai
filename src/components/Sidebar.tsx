@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   Map,
@@ -117,6 +117,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [roadmapsExpanded, setRoadmapsExpanded] = useState(false);
+
+  // Close mobile drawer on Escape & lock background scroll when open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [mobileOpen, onCloseMobile]);
   const avatarStyle = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
   const quota = getAiQuotaStatus(account, appData);
 
@@ -214,6 +229,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onChangeTab(item.id);
                       onCloseMobile();
                     }}
+                    aria-current={active ? 'page' : undefined}
                     className={`flex-1 flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-all min-w-0 ${
                       active
                         ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
@@ -241,10 +257,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )}
                     {isRoadmapsItem && roadmaps.length > 0 && (
                       <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
+                        className={`pf-nav-badge text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
                           active
                             ? 'bg-white/15 text-white dark:bg-zinc-900/15 dark:text-zinc-900'
-                            : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                            : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
                         }`}
                       >
                         {roadmaps.length}
@@ -455,15 +471,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     key={t.id}
                     type="button"
                     title={`${t.emoji} ${t.name} (Ghim trên thanh nhanh)`}
+                    aria-label={`Chọn giao diện ${t.name}`}
+                    aria-pressed={isSelected}
                     onClick={() => onSelectTheme(t)}
-                    className={`h-6 rounded-lg border flex items-center justify-center text-[11px] transition-transform ${
+                    className={`h-8 lg:h-6 rounded-lg border flex items-center justify-center text-[11px] transition-transform ${
                       isSelected
                         ? 'ring-2 ring-indigo-500 scale-105 border-indigo-400'
                         : 'border-zinc-300/80 dark:border-zinc-700 opacity-85 hover:opacity-100'
                     }`}
                     style={{ backgroundColor: t.colors.bg }}
                   >
-                    <span>{t.emoji}</span>
+                    <span aria-hidden="true">{t.emoji}</span>
                   </button>
                 );
               })}
@@ -537,12 +555,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {mobileOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng"
           className="fixed inset-0 z-40 lg:hidden bg-zinc-950/45 backdrop-blur-[1px] flex"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onCloseMobile();
           }}
         >
-          <div className="h-full">{sidebarContent}</div>
+          <div className="h-full pf-safe-top pf-safe-bottom bg-zinc-50 dark:bg-zinc-950">{sidebarContent}</div>
         </div>
       )}
     </>

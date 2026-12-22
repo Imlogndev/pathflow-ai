@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -187,14 +187,16 @@ export const TreeArtworkSvg: React.FC<{
   baseId = 'wood',
   className = 'w-64 h-72',
 }) => {
+  const uid = useId().replace(/:/g, '');
   const pal = resolveTreeColors({ paletteId, useCustomColors, customColors });
   const glowOpacity = Math.max(0.12, Math.min(0.85, glowIntensity / 100));
 
   if (styleId === 'neon-spiral') {
+    const spiralFilterId = `glow-${uid}-sp`;
     return (
       <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
         <defs>
-          <filter id={`glow-${paletteId}-sp`} x="-40%" y="-40%" width="180%" height="180%">
+          <filter id={spiralFilterId} x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation="5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -208,7 +210,7 @@ export const TreeArtworkSvg: React.FC<{
           stroke={pal.frost}
           strokeWidth="5.5"
           strokeLinecap="round"
-          filter={`url(#glow-${paletteId}-sp)`}
+          filter={`url(#${spiralFilterId})`}
           opacity={0.95}
         />
         <path
@@ -223,7 +225,7 @@ export const TreeArtworkSvg: React.FC<{
         <circle cx="76" cy="158" r="5" fill={pal.ornamentB} />
         <circle cx="148" cy="176" r="4.5" fill={pal.ornamentA} />
         <circle cx="104" cy="196" r="5.5" fill={pal.frost} />
-        <g filter={`url(#glow-${paletteId}-sp)`}>
+        <g filter={`url(#${spiralFilterId})`}>
           <TreeTopperSvg topperId={topperId} color={pal.accent} y={28} />
         </g>
       </svg>
@@ -317,10 +319,11 @@ export const TreeArtworkSvg: React.FC<{
   }
 
   // Default: 'frosted-pine'
+  const pineFilterId = `pine-glow-${uid}`;
   return (
     <svg viewBox="0 0 220 260" className={className} fill="none" aria-hidden="true">
       <defs>
-        <filter id={`pine-glow-${paletteId}`} x="-40%" y="-40%" width="180%" height="180%">
+        <filter id={pineFilterId} x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur stdDeviation="5" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
@@ -348,7 +351,7 @@ export const TreeArtworkSvg: React.FC<{
         fill={pal.frost}
       />
 
-      <g filter={`url(#pine-glow-${paletteId})`}>
+      <g filter={`url(#${pineFilterId})`}>
         <TreeTopperSvg topperId={topperId} color={pal.accent} y={28} />
       </g>
 
@@ -467,6 +470,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
         ? 'lantern'
         : 'pine';
     setSavedPulse(true);
+    setTimeout(() => setSavedPulse(false), 1800);
     onNotify(`Đã mở Phòng Focus cùng cây "${config.treeName || activeStyle.name}"!`);
     onLaunchFocusWithTree(config.treeName || activeStyle.name, mappedSpecies);
   };

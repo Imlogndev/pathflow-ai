@@ -20,6 +20,7 @@ import {
   decodeThemeShareCode,
   deleteCustomTheme,
   encodeThemeShareCode,
+  getReadableAccentTextColor,
   loadCustomThemes,
   loadPinnedThemeIds,
   loadThemeUsageCounts,
@@ -361,8 +362,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               ))}
             </div>
 
-            {/* Theme Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[54vh] overflow-y-auto pr-1">
+            {/* Theme Cards Grid (single scroll container on mobile, bounded scroll on desktop) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:max-h-[54vh] sm:overflow-y-auto pr-1">
               {filteredThemes.map((t) => {
                 const isSelected = activeThemeId === t.id;
                 return (
@@ -842,8 +843,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </div>
 
                 <div
-                  className="px-3 py-2 rounded-xl text-[11px] font-bold text-white text-center"
-                  style={{ backgroundColor: accentColor }}
+                  className="px-3 py-2 rounded-xl text-[11px] font-bold text-center"
+                  style={{
+                    backgroundColor: accentColor,
+                    color: getReadableAccentTextColor(accentColor),
+                  }}
                 >
                   Nút hành động chính
                 </div>

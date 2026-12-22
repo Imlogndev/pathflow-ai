@@ -1,3 +1,5 @@
+import { getPublicAppOrigin } from '../config/appConfig';
+
 export interface FocusPodMember {
   id: string;
   name: string;
@@ -23,6 +25,7 @@ export interface FocusPodState {
   timerRunning?: boolean;
   timerEndsAt?: number | null;
   timerSecondsLeft?: number;
+  timerUpdatedAt?: number;
 }
 
 const POD_STORAGE_PREFIX = 'pathflow_focus_pod_v1_';
@@ -82,11 +85,7 @@ export function parseFocusPodInput(input: string): string | null {
 }
 
 export function buildFocusPodInviteUrl(code: string): string {
-  const origin =
-    typeof window !== 'undefined' && window.location.origin.startsWith('http')
-      ? window.location.origin
-      : 'https://pathflower.vercel.app';
-  return `${origin}/?pod=${encodeURIComponent(code.trim().toUpperCase())}`;
+  return `${getPublicAppOrigin()}/?pod=${encodeURIComponent(code.trim().toUpperCase())}`;
 }
 
 export function extractFocusPodCodeFromWindow(): string | null {
@@ -152,6 +151,7 @@ export function createInitialFocusPod(
     timerRunning: false,
     timerEndsAt: null,
     timerSecondsLeft: safeDuration * 60,
+    timerUpdatedAt: 0,
     members: [
       {
         id: hostId,
@@ -209,7 +209,10 @@ export function mergeFocusPodStates(
   for (const m of incoming.members) {
     const prev = memberMap.get(m.id);
     if (!prev || m.lastActiveAt >= prev.lastActiveAt) {
-      memberMap.set(m.id, m);
+      memberMap.set(m.id, {
+        ...m,
+        sessionsDone: Math.max(prev?.sessionsDone ?? 0, m.sessionsDone ?? 0),
+      });
     }
   }
 
@@ -221,9 +224,18 @@ export function mergeFocusPodStates(
     .sort((a, b) => (b.at > a.at ? 1 : -1))
     .slice(0, 20);
 
+  const curTimerTs = current.timerUpdatedAt ?? 0;
+  const incTimerTs = incoming.timerUpdatedAt ?? 0;
+  const acceptIncomingTimer = incTimerTs >= curTimerTs;
+
   return {
     ...current,
     ...incoming,
+    durationMinutes: acceptIncomingTimer ? incoming.durationMinutes : current.durationMinutes,
+    timerRunning: acceptIncomingTimer ? incoming.timerRunning : current.timerRunning,
+    timerEndsAt: acceptIncomingTimer ? incoming.timerEndsAt : current.timerEndsAt,
+    timerSecondsLeft: acceptIncomingTimer ? incoming.timerSecondsLeft : current.timerSecondsLeft,
+    timerUpdatedAt: Math.max(curTimerTs, incTimerTs),
     name:
       incoming.name && !incoming.name.startsWith('Phòng học chung POD-') && !incoming.name.startsWith('Phòng Focus POD-')
         ? incoming.name

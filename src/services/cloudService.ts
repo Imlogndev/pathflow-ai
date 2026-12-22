@@ -10,6 +10,7 @@ import {
   UserMode,
 } from '../types';
 import { createCustomUserWorkspaceData } from '../data/seedData';
+import { getPublicAppOrigin } from '../config/appConfig';
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
 
 const SYNTHETIC_DOMAIN = 'users.pathflower.app';
@@ -111,8 +112,70 @@ function mapCloudAccount(
   };
 }
 
+function hydrateSyncedExtrasToLocal(userId: string, extras?: AppData['syncedExtras']): void {
+  if (!extras || typeof localStorage === 'undefined') return;
+  try {
+    if (Array.isArray(extras.gardenTrees) && extras.gardenTrees.length > 0) {
+      const existing = localStorage.getItem(`pathflow_focus_garden_v1_${userId}`);
+      if (!existing || existing === '[]') {
+        localStorage.setItem(`pathflow_focus_garden_v1_${userId}`, JSON.stringify(extras.gardenTrees));
+      }
+    }
+    if (extras.gardenUnlocks) {
+      const key = `pathflow_garden_unlocks_v1_${userId}`;
+      const existingRaw = localStorage.getItem(key);
+      const existing = existingRaw ? (JSON.parse(existingRaw) as { unlockedSpecies?: string[]; unlockedPets?: string[] }) : {};
+      const merged = {
+        unlockedSpecies: Array.from(new Set([...(existing.unlockedSpecies ?? []), ...(extras.gardenUnlocks.unlockedSpecies ?? [])])),
+        unlockedPets: Array.from(new Set([...(existing.unlockedPets ?? []), ...(extras.gardenUnlocks.unlockedPets ?? [])])),
+      };
+      localStorage.setItem(key, JSON.stringify(merged));
+    }
+    if (extras.customTree && !localStorage.getItem(`pathflow_custom_tree_v1_${userId}`)) {
+      localStorage.setItem(`pathflow_custom_tree_v1_${userId}`, JSON.stringify(extras.customTree));
+    }
+    if (Array.isArray(extras.savedCustomTrees) && extras.savedCustomTrees.length > 0) {
+      if (!localStorage.getItem(`pathflow_saved_custom_trees_v1_${userId}`)) {
+        localStorage.setItem(`pathflow_saved_custom_trees_v1_${userId}`, JSON.stringify(extras.savedCustomTrees));
+      }
+    }
+    if (Array.isArray(extras.friends) && extras.friends.length > 0) {
+      if (!localStorage.getItem(`pathflow_friends_v1_${userId}`)) {
+        localStorage.setItem(`pathflow_friends_v1_${userId}`, JSON.stringify(extras.friends));
+      }
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function collectLocalExtrasForCloud(userId: string): AppData['syncedExtras'] | undefined {
+  if (typeof localStorage === 'undefined') return undefined;
+  try {
+    const parse = <T,>(key: string): T | undefined => {
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as T) : undefined;
+    };
+    const gardenTrees = parse<unknown[]>(`pathflow_focus_garden_v1_${userId}`);
+    const gardenUnlocks = parse<{ unlockedSpecies: string[]; unlockedPets: string[] }>(`pathflow_garden_unlocks_v1_${userId}`);
+    const customTree = parse<unknown>(`pathflow_custom_tree_v1_${userId}`);
+    const savedCustomTrees = parse<unknown[]>(`pathflow_saved_custom_trees_v1_${userId}`);
+    const friends = parse<unknown[]>(`pathflow_friends_v1_${userId}`);
+    return {
+      gardenTrees: Array.isArray(gardenTrees) ? gardenTrees.slice(0, 60) : undefined,
+      gardenUnlocks,
+      customTree,
+      savedCustomTrees: Array.isArray(savedCustomTrees) ? savedCustomTrees.slice(0, 12) : undefined,
+      friends: Array.isArray(friends) ? friends.slice(0, 100) : undefined,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 function hydrateWorkspaceData(raw: Partial<AppData> | undefined, account: UserAccount): AppData {
   if (raw && raw.profile && Array.isArray(raw.roadmaps) && Array.isArray(raw.timelineBlocks)) {
+    hydrateSyncedExtrasToLocal(account.id, raw.syncedExtras);
     const profile = {
       ...raw.profile,
       contact: {
@@ -134,6 +197,7 @@ function hydrateWorkspaceData(raw: Partial<AppData> | undefined, account: UserAc
       aiMessages: Array.isArray(raw.aiMessages) ? raw.aiMessages : [],
       aiUsage: raw.aiUsage,
       rewards: raw.rewards,
+      syncedExtras: raw.syncedExtras,
       theme: raw.theme === 'dark' ? 'dark' : 'light',
     };
   }
@@ -169,11 +233,17 @@ export async function fetchActiveCloudSession(): Promise<{
   const authEmail = user.email ?? `user@${SYNTHETIC_DOMAIN}`;
   const meta = (user.user_metadata ?? {}) as Record<string, string | undefined>;
 
-  const { data: row } = await supabase
+  const { data: row, error: rowErr } = await supabase
     .from('user_workspaces')
     .select('*')
     .eq('user_id', user.id)
     .maybeSingle<WorkspaceRow>();
+
+  // CRITICAL: Never overwrite existing cloud workspace with starterData on a transient DB/network error!
+  if (rowErr) {
+    console.error('Không thể tải workspace từ Cloud:', rowErr.message);
+    return null;
+  }
 
   if (row?.is_banned) {
     await supabase.auth.signOut();
@@ -363,10 +433,7 @@ export async function signInWithGoogleOAuth(): Promise<
     };
   }
 
-  const redirectTo =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/`
-      : 'https://pathflower.vercel.app/';
+  const redirectTo = `${getPublicAppOrigin()}/`;
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -419,10 +486,7 @@ export async function sendPasswordResetEmail(
       error: 'Vui lòng nhập đúng địa chỉ Email đã dùng khi đăng ký tài khoản.',
     };
   }
-  const redirectTo =
-    typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://pathflower.vercel.app';
+  const redirectTo = getPublicAppOrigin();
   const { error } = await supabase.auth.resetPasswordForEmail(clean, {
     redirectTo,
   });
@@ -516,8 +580,7 @@ export async function signUpCloudAccount(
   }
 
   const avatarColor = VALID_COLORS[Math.floor(Math.random() * VALID_COLORS.length)];
-  const redirectOrigin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://pathflower.vercel.app';
+  const redirectOrigin = getPublicAppOrigin();
 
   const { data: authData, error } = await supabase.auth.signUp({
     email: authEmail,
@@ -617,10 +680,12 @@ export async function saveCloudWorkspace(
     })),
   }));
 
+  const syncedExtras = collectLocalExtrasForCloud(account.id) ?? data.syncedExtras;
   const sanitizedData: AppData = {
     ...data,
     roadmaps: compactRoadmaps,
     aiMessages: data.aiMessages.slice(-60),
+    syncedExtras,
     aiSettings: {
       ...data.aiSettings,
       geminiApiKey: '',

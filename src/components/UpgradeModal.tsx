@@ -332,6 +332,13 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                     {sandboxSuccessOrder.amountVnd.toLocaleString('vi-VN')}đ) đã tự kích hoạt gói Pro và ghi vào thống kê Admin.
                   </span>
                 </div>
+              ) : livePaymentInfo.mode === 'live' ? (
+                <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-indigo-500 shrink-0" />
+                  <span>
+                    Hệ thống đang ở chế độ <strong>VietQR Live</strong> — chuyển khoản đúng nội dung phía trên để hệ thống tự động kích hoạt Pro trong 3–10 giây.
+                  </span>
+                </div>
               ) : (
                 <button
                   type="button"

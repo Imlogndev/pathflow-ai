@@ -59,10 +59,10 @@ export function getDayOfWeek(dateKey: string): number {
   return parseDateKey(dateKey).getDay();
 }
 
-export function getWeekOfMonth(dateKey: string): 1 | 2 | 3 | 4 {
+export function getWeekOfMonth(dateKey: string): 1 | 2 | 3 | 4 | 5 {
   const dayOfMonth = parseDateKey(dateKey).getDate();
   const wk = Math.ceil(dayOfMonth / 7);
-  return Math.min(4, Math.max(1, wk)) as 1 | 2 | 3 | 4;
+  return Math.min(5, Math.max(1, wk)) as 1 | 2 | 3 | 4 | 5;
 }
 
 export const DAY_OPTIONS = [
@@ -97,7 +97,13 @@ export function formatMinutesToTime(minutes: number): string {
 export function parseTimeToMinutes(timeStr: string): number {
   const [h, m] = timeStr.split(':').map(Number);
   if (Number.isNaN(h) || Number.isNaN(m)) return 9 * 60;
-  return Math.max(0, Math.min(23 * 60 + 45, h * 60 + m));
+  return Math.max(0, Math.min(23 * 60 + 59, h * 60 + m));
+}
+
+export function sortTimelineBlocks<T extends { date: string; startMinute: number }>(blocks: T[]): T[] {
+  return [...blocks].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute
+  );
 }
 
 export function formatDurationVi(minutes: number): string {

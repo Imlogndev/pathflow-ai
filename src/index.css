@@ -157,38 +157,42 @@ html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"])
   border-color: var(--pf-border) !important;
 }
 
-/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes (never touches dark studio panels) */
-html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white:not(.pf-keep-dark) {
+/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes (preserves Tailwind hover/focus states!) */
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white:not(.pf-keep-dark):not(:hover):not(:focus) {
   background-color: var(--pf-card);
 }
 
 /* Elevated Cards & Surfaces — Dark themes (Lo-Fi Cafe, Cyber Neon, Dark Custom) */
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900,
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/60,
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/70,
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/80 {
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900:not(:hover):not(:focus),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/60:not(:hover):not(:focus),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/70:not(:hover):not(:focus),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/80:not(:hover):not(:focus) {
   background-color: var(--pf-card);
 }
 
-/* Cohesive Borders across all themed modes */
-html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200,
-html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/70,
-html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/80,
-html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/90,
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:border-zinc-800,
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:border-zinc-800\/90 {
+/* Cohesive Borders across all themed modes (preserves hover/focus borders) */
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200:not(:hover):not(:focus):not(:focus-visible),
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/70:not(:hover):not(:focus):not(:focus-visible),
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/80:not(:hover):not(:focus):not(:focus-visible),
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .border-zinc-200\/90:not(:hover):not(:focus):not(:focus-visible),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:border-zinc-800:not(:hover):not(:focus):not(:focus-visible),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:border-zinc-800\/90:not(:hover):not(:focus):not(:focus-visible) {
   border-color: var(--pf-border);
 }
 
-/* Primary Accent Harmony */
+/* Primary Accent Harmony with WCAG-accessible foreground text & live hover feedback */
 html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .bg-indigo-600 {
   background-color: var(--pf-accent);
+  color: var(--pf-on-accent, #ffffff);
+}
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .bg-indigo-600:hover {
+  filter: brightness(0.92);
 }
 html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .text-indigo-600 {
   color: var(--pf-accent);
 }
-html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-indigo-50,
-html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-indigo-100 {
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-indigo-50:not(:hover),
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-indigo-100:not(:hover) {
   background-color: var(--pf-accent-soft);
 }
 
@@ -203,7 +207,7 @@ html[data-theme-active="1"]:not(.dark):not([data-mood="light"]):not([data-mood="
 }
 html[data-theme-active="1"]:not(.dark):not([data-mood="light"]):not([data-mood="matcha"]) .pf-main-sidebar .pf-nav-active .pf-nav-badge {
   background-color: var(--pf-accent) !important;
-  color: #ffffff !important;
+  color: var(--pf-on-accent, #ffffff) !important;
 }
 
 /* Theme-harmonized LiveNowBanner gradients (all 10 themes stay rich, cohesive & high-contrast!) */
@@ -247,6 +251,10 @@ html[data-icon-shape="bubbly"] .pf-icon-badge {
   border-radius: 9999px !important;
 }
 
+html[data-icon-shape="sharp"] .pf-icon-badge {
+  border-radius: 6px !important;
+}
+
 html[data-card-style="clean"] .pf-washi-tape {
   display: none;
 }
@@ -285,10 +293,23 @@ html[data-pattern="grid"].dark body {
     linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
   background-size: 32px 32px;
 }
-html[data-pattern="aurora"].dark body {
+html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]) body {
+  background-image:
+    radial-gradient(ellipse 60% 45% at 15% 4%, var(--pf-accent-soft), transparent 62%),
+    radial-gradient(ellipse 50% 40% at 88% 12%, var(--pf-accent-soft), transparent 58%);
+}
+html[data-pattern="aurora"].dark:not([data-mood="lofi-cafe"]) body {
   background-image:
     radial-gradient(circle at 18% 0%, rgba(139, 92, 246, 0.18), transparent 45%),
     radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.12), transparent 42%);
+}
+
+/* Safe-Area Helpers for Capacitor Android 15 Edge-to-Edge & iOS PWA */
+.pf-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pf-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Tactile Translucent Washi Tape Strip for Pastel Scrapbook Bento Cards */
@@ -382,9 +403,11 @@ html {
   html {
     scroll-behavior: auto;
   }
-  .pf-view-enter,
-  .pf-modal-enter,
-  .pf-backdrop-fade {
-    animation: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

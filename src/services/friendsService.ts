@@ -135,6 +135,7 @@ export function subscribeGlobalPresence(
     return () => {};
   }
 
+  let cancelled = false;
   const channel = supabase.channel('pathflow-global-presence', {
     config: {
       presence: { key: account.id },
@@ -142,10 +143,16 @@ export function subscribeGlobalPresence(
   });
 
   const extractPeers = () => {
+    if (cancelled) return;
     const state = channel.presenceState();
     const list: OnlinePresencePeer[] = [];
     for (const entries of Object.values(state)) {
-      const entry = Array.isArray(entries) ? (entries[0] as Record<string, unknown>) : null;
+      if (!Array.isArray(entries) || entries.length === 0) continue;
+      // Prefer any tab actively studying in a Focus Room over idle Overview tab
+      const entry =
+        (entries.find((e) => Boolean((e as Record<string, unknown>)?.roomCode)) as
+          | Record<string, unknown>
+          | undefined) ?? (entries[0] as Record<string, unknown>);
       if (!entry || typeof entry.username !== 'string') continue;
       if (entry.userId === account.id) continue;
       list.push({
@@ -167,6 +174,7 @@ export function subscribeGlobalPresence(
   channel.on('presence', { event: 'leave' }, extractPeers);
 
   channel.subscribe(async (status) => {
+    if (cancelled) return;
     if (status === 'SUBSCRIBED') {
       try {
         await channel.track({
@@ -185,6 +193,7 @@ export function subscribeGlobalPresence(
   });
 
   return () => {
+    cancelled = true;
     try {
       supabase?.removeChannel(channel);
     } catch {

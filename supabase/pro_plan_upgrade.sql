@@ -10,7 +10,8 @@ alter table public.user_workspaces
   add column if not exists ai_usage_date date,
   add column if not exists ai_usage_count integer not null default 0;
 
--- 2. Bảo vệ cột plan_tier & plan_expires_at (chỉ Admin mới được nâng/hạ gói Pro)
+-- 2. Bảo vệ cột plan_tier, plan_expires_at, role, is_banned & quota AI
+-- Chỉ service_role hoặc Admin mới được sửa các cột quản trị; user tự sửa row của mình KHÔNG thể tự nâng gói hay reset quota AI
 create or replace function public.protect_admin_columns()
 returns trigger
 language plpgsql
@@ -20,10 +21,16 @@ as $$
 declare
   caller_is_admin boolean;
   caller_email text;
+  jwt_role text;
 begin
+  jwt_role := coalesce(current_setting('request.jwt.claim.role', true), '');
+  if jwt_role = 'service_role' then
+    return new;
+  end if;
+
   select email into caller_email from auth.users where id = auth.uid();
-  -- Chủ sở hữu hệ thống mặc định là Admin + Pro không giới hạn
-  if lower(coalesce(caller_email, '')) in ('manh0984709045@gmail.com', 'admin@users.pathflower.app') then
+  -- Chỉ tự đảm bảo quyền Admin cho CHÍNH bản ghi của tài khoản admin mặc định (không ảnh hưởng khi Admin sửa user khác)
+  if new.user_id = auth.uid() and lower(coalesce(caller_email, '')) = 'admin@users.pathflower.app' then
     new.role := 'admin';
     new.plan_tier := 'pro';
     return new;
@@ -36,11 +43,17 @@ begin
       new.is_banned := false;
       new.plan_tier := 'free';
       new.plan_expires_at := null;
+      new.ai_usage_count := 0;
     else
       new.role := old.role;
       new.is_banned := old.is_banned;
       new.plan_tier := old.plan_tier;
       new.plan_expires_at := old.plan_expires_at;
+      -- Ngăn user thường tự giảm bộ đếm quota AI về 0 trong cùng một ngày
+      if new.ai_usage_date is not distinct from old.ai_usage_date
+         and coalesce(new.ai_usage_count, 0) < coalesce(old.ai_usage_count, 0) then
+        new.ai_usage_count := old.ai_usage_count;
+      end if;
     end if;
   end if;
   return new;

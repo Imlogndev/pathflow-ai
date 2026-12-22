@@ -68,10 +68,14 @@ export class AmbientSoundEngine {
         .webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => undefined);
     }
     return this.ctx;
   }
@@ -129,6 +133,9 @@ export class AmbientSoundEngine {
 
     const existing = this.channels.get(id);
     if (existing && this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => undefined);
+      }
       existing.gain.gain.setTargetAtTime(
         clamped * existing.maxGain,
         this.ctx.currentTime,
@@ -277,7 +284,7 @@ export class AmbientSoundEngine {
       const activeOscs = new Set<OscillatorNode>();
 
       const playChord = () => {
-        if (!this.ctx || this.ctx.state === 'closed') return;
+        if (!this.ctx || this.ctx.state !== 'running') return;
         const now = this.ctx.currentTime;
         const notes = LOFI_PIANO_CHORDS[chordIdx % LOFI_PIANO_CHORDS.length];
         chordIdx += 1;
@@ -366,7 +373,7 @@ export class AmbientSoundEngine {
     const chimeOscs = new Set<OscillatorNode>();
     let step = 0;
     const playKalimba = () => {
-      if (!this.ctx || this.ctx.state === 'closed') return;
+      if (!this.ctx || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
       const freq = KALIMBA_NOTES[(step * 2 + (step % 3)) % KALIMBA_NOTES.length];
       step += 1;
@@ -442,6 +449,14 @@ export class AmbientSoundEngine {
   stopAll(): void {
     for (const id of Array.from(this.channels.keys())) {
       this.stopChannel(id);
+    }
+  }
+
+  dispose(): void {
+    this.stopAll();
+    if (this.ctx) {
+      void this.ctx.close().catch(() => undefined);
+      this.ctx = null;
     }
   }
 }

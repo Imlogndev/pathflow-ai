@@ -751,8 +751,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleBlockComplete(block.id)}
-                      className="text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0"
-                      aria-label="Đánh dấu hoàn thành"
+                      className="min-w-[36px] min-h-[36px] -ml-2 flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0"
+                      aria-label={`Đánh dấu hoàn thành ${block.title}`}
                     >
                       {block.completed ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -761,7 +761,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       )}
                     </button>
 
-                    <div className="w-24 shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                    <div className="hidden sm:block w-24 shrink-0 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
                       {formatMinutesToTime(block.startMinute)}–
                       {formatMinutesToTime(block.startMinute + block.durationMinutes)}
                     </div>
@@ -777,13 +777,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         {block.title}
                       </p>
                       <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="sm:hidden text-[11px] font-medium tabular-nums text-zinc-600 dark:text-zinc-400">
+                          {formatMinutesToTime(block.startMinute)}–
+                          {formatMinutesToTime(block.startMinute + block.durationMinutes)}
+                        </span>
                         <span
                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium ${cat.badge}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${cat.dot}`} />
                           {cat.label}
                         </span>
-                        <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                           {formatDurationVi(block.durationMinutes)}
                         </span>
                         {block.linkedRoadmapId && (
@@ -801,8 +805,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         onClick={() =>
                           onOpenSanctuary(block.title, block.durationMinutes)
                         }
-                        className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-all inline-flex items-center gap-1 shrink-0"
+                        className="opacity-95 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus:opacity-100 min-h-[36px] min-w-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-all inline-flex items-center justify-center gap-1 shrink-0"
                         title="Vào Phòng Focus Đắm Chìm cho khung giờ này"
+                        aria-label={`Tập trung cho ${block.title}`}
                       >
                         <Play className="w-3 h-3" />
                         <span className="hidden sm:inline">Focus</span>

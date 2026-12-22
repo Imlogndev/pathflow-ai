@@ -403,6 +403,14 @@ export interface ParsedImportBundle {
   engine: 'gemini' | 'offline' | 'json';
 }
 
+export interface SyncedWorkspaceExtras {
+  gardenTrees?: unknown[];
+  gardenUnlocks?: { unlockedSpecies: string[]; unlockedPets: string[] };
+  customTree?: unknown;
+  savedCustomTrees?: unknown[];
+  friends?: unknown[];
+}
+
 export interface AppData {
   version: number;
   profile: UserLifestyleProfile;
@@ -412,5 +420,6 @@ export interface AppData {
   aiMessages: AiChatMessage[];
   aiUsage?: AiUsageTracker;
   rewards?: UserRewardsState;
+  syncedExtras?: SyncedWorkspaceExtras;
   theme: 'light' | 'dark';
 }

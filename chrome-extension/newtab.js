@@ -60,9 +60,10 @@ if (tipEl) {
   tipEl.textContent = TIPS[dayIdx];
 }
 
-// Focus Timer + Chime
+// Focus Timer + Chime (wall-clock accurate across background tabs)
 let selectedMinutes = 50;
 let secondsLeft = selectedMinutes * 60;
+let timerEndsAt = null;
 let timerInterval = null;
 
 const timerDisplay = document.getElementById('timerDisplay');
@@ -92,6 +93,13 @@ function playChime() {
       osc.start(ctx.currentTime + i * 0.14);
       osc.stop(ctx.currentTime + i * 0.14 + 0.42);
     });
+    setTimeout(() => {
+      try {
+        ctx.close();
+      } catch {
+        // ignore
+      }
+    }, 1200);
   } catch {
     // ignore audio block
   }
@@ -104,35 +112,49 @@ document.querySelectorAll('.pill').forEach((btn) => {
     selectedMinutes = Number(btn.getAttribute('data-min')) || 50;
     clearInterval(timerInterval);
     timerInterval = null;
+    timerEndsAt = null;
     secondsLeft = selectedMinutes * 60;
     if (startPauseBtn) startPauseBtn.textContent = 'Bắt đầu Focus';
     renderTimer();
   });
 });
 
-startPauseBtn?.addEventListener('click', () => {
-  if (timerInterval) {
+function syncTimerTick() {
+  if (!timerEndsAt) return;
+  secondsLeft = Math.max(0, Math.round((timerEndsAt - Date.now()) / 1000));
+  renderTimer();
+  if (secondsLeft <= 0) {
     clearInterval(timerInterval);
     timerInterval = null;
+    timerEndsAt = null;
+    if (startPauseBtn) startPauseBtn.textContent = 'Bắt đầu Focus';
+    playChime();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncTimerTick();
+});
+
+startPauseBtn?.addEventListener('click', () => {
+  if (timerInterval) {
+    syncTimerTick();
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerEndsAt = null;
     startPauseBtn.textContent = 'Tiếp tục';
     return;
   }
+  if (secondsLeft <= 0) secondsLeft = selectedMinutes * 60;
+  timerEndsAt = Date.now() + secondsLeft * 1000;
   startPauseBtn.textContent = 'Tạm dừng';
-  timerInterval = setInterval(() => {
-    secondsLeft -= 1;
-    renderTimer();
-    if (secondsLeft <= 0) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-      startPauseBtn.textContent = 'Bắt đầu Focus';
-      playChime();
-    }
-  }, 1000);
+  timerInterval = setInterval(syncTimerTick, 500);
 });
 
 document.getElementById('resetTimerBtn')?.addEventListener('click', () => {
   clearInterval(timerInterval);
   timerInterval = null;
+  timerEndsAt = null;
   secondsLeft = selectedMinutes * 60;
   if (startPauseBtn) startPauseBtn.textContent = 'Bắt đầu Focus';
   renderTimer();
@@ -186,6 +208,7 @@ function renderTasks() {
     del.className = 'del-btn';
     del.type = 'button';
     del.textContent = '×';
+    del.setAttribute('aria-label', `Xóa công việc ${task.title}`);
     del.addEventListener('click', () => {
       saveTasks(loadTasks().filter((t) => t.id !== task.id));
       renderTasks();

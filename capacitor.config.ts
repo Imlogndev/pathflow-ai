@@ -9,12 +9,11 @@ const config: CapacitorConfig = {
   },
   plugins: {
     StatusBar: {
-      overlaysWebView: false,
-      style: 'DARK',
-      backgroundColor: '#4f46e5',
+      overlaysWebView: true,
+      style: 'LIGHT',
+      backgroundColor: '#FAF5EB',
     },
     LocalNotifications: {
-      smallIcon: 'ic_stat_icon_config_sample',
       iconColor: '#4f46e5',
     },
   },

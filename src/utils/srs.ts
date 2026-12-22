@@ -44,20 +44,23 @@ export function computeNextSrsState(
     nextEase = Math.max(1.3, ease - 0.2);
   } else if (rating === 'hard') {
     nextReps = Math.max(1, reps);
-    nextInterval = prevInterval <= 1 ? 2 : Math.max(2, Math.round(prevInterval * 1.2));
+    nextInterval =
+      prevInterval <= 0
+        ? 1
+        : Math.min(45, Math.max(1, Math.round(prevInterval * 1.2)));
     nextEase = Math.max(1.3, ease - 0.15);
   } else if (rating === 'good') {
     nextReps = reps + 1;
     if (nextReps === 1) nextInterval = 1;
     else if (nextReps === 2) nextInterval = 3;
     else if (nextReps === 3) nextInterval = 7;
-    else nextInterval = Math.min(60, Math.round(prevInterval * ease));
+    else nextInterval = Math.min(60, Math.max(1, Math.round(Math.max(1, prevInterval) * ease)));
   } else {
     // easy
     nextReps = reps + 1;
     if (nextReps === 1) nextInterval = 3;
     else if (nextReps === 2) nextInterval = 7;
-    else nextInterval = Math.min(90, Math.round(prevInterval * ease * 1.3));
+    else nextInterval = Math.min(90, Math.max(1, Math.round(Math.max(1, prevInterval) * ease * 1.3)));
     nextEase = Math.min(3.0, ease + 0.15);
   }
 

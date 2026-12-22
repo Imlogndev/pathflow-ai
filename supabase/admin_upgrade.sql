@@ -57,6 +57,7 @@ create policy "Users can delete own workspace"
   using (auth.uid() = user_id or public.is_admin());
 
 -- 5. Bảo vệ không cho user thường tự nâng quyền role = 'admin'
+-- LƯU Ý: Chỉ tự nâng quyền khi new.user_id = auth.uid() (KHÔNG tự nâng quyền user khác khi Admin chỉnh sửa!)
 create or replace function public.protect_admin_columns()
 returns trigger
 language plpgsql
@@ -66,10 +67,15 @@ as $$
 declare
   caller_is_admin boolean;
   caller_email text;
+  jwt_role text;
 begin
+  jwt_role := coalesce(current_setting('request.jwt.claim.role', true), '');
+  if jwt_role = 'service_role' then
+    return new;
+  end if;
+
   select email into caller_email from auth.users where id = auth.uid();
-  -- Cho phép tự động nâng quyền admin cho chủ sở hữu hệ thống
-  if lower(coalesce(caller_email, '')) in ('manh0984709045@gmail.com', 'admin@users.pathflower.app') then
+  if new.user_id = auth.uid() and lower(coalesce(caller_email, '')) = 'admin@users.pathflower.app' then
     new.role := 'admin';
     return new;
   end if;
@@ -93,12 +99,12 @@ create trigger trg_protect_admin_columns
   before insert or update on public.user_workspaces
   for each row execute function public.protect_admin_columns();
 
--- 6. Tự động gán quyền admin cho tài khoản chủ sở hữu nếu đã tồn tại
+-- 6. Tự động gán quyền admin cho tài khoản admin mặc định nếu đã tồn tại
 update public.user_workspaces uw
 set role = 'admin'
 from auth.users au
 where uw.user_id = au.id
-  and lower(au.email) in ('manh0984709045@gmail.com', 'admin@users.pathflower.app');
+  and lower(au.email) = 'admin@users.pathflower.app';
 
 -- 7. Bảng Thông báo toàn hệ thống (Admin đăng -> tất cả user đều thấy)
 create table if not exists public.system_announcements (

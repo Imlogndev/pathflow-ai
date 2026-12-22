@@ -52,11 +52,16 @@ import {
 import {
   FOCUS_YOUTUBE_STATIONS,
   buildYouTubeEmbedUrl,
+  evaluateFocusClaimEligibility,
   extractYouTubeVideoId,
 } from '../utils/focusSanctuaryRules';
 import { AmbientSoundEngine } from '../utils/ambientAudio';
 import { loadCustomTreeConfig } from '../utils/treeCustomizer';
-import { plantGardenTree } from '../utils/focusGarden';
+import {
+  getEffectiveGardenUnlocks,
+  pickBestAvailableSpecies,
+  plantGardenTree,
+} from '../utils/focusGarden';
 import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
 import { launchCelebrationConfetti } from '../utils/confetti';
@@ -97,7 +102,7 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     glowColor: 'rgba(251, 146, 60, 0.25)',
     badgeColor: 'text-rose-300 bg-rose-950/80 border-rose-400/35',
     defaultMinutes: 25,
-    youtubeStationId: 'lofi-beats',
+    youtubeStationId: 'lofi-girl',
     basePresenceHint: 11,
   },
   {
@@ -109,7 +114,7 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     glowColor: 'rgba(45, 212, 191, 0.22)',
     badgeColor: 'text-teal-300 bg-teal-950/80 border-teal-400/35',
     defaultMinutes: 50,
-    youtubeStationId: 'warm-piano',
+    youtubeStationId: 'piano-warm',
     basePresenceHint: 7,
   },
   {
@@ -121,7 +126,7 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     glowColor: 'rgba(251, 191, 36, 0.22)',
     badgeColor: 'text-amber-200 bg-amber-950/80 border-amber-400/35',
     defaultMinutes: 90,
-    youtubeStationId: 'midnight-lofi',
+    youtubeStationId: 'lofi-night',
     basePresenceHint: 9,
   },
   {
@@ -133,7 +138,7 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     glowColor: 'rgba(192, 132, 252, 0.25)',
     badgeColor: 'text-fuchsia-200 bg-fuchsia-950/80 border-fuchsia-400/35',
     defaultMinutes: 45,
-    youtubeStationId: 'midnight-lofi',
+    youtubeStationId: 'lofi-night',
     basePresenceHint: 14,
   },
 ];
@@ -183,10 +188,11 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   onActiveRoomChange,
   onNotify,
 }) => {
+  const favoritesKey = `${FAVORITES_STORAGE_KEY}_${account.id}`;
   const [lobbyTab, setLobbyTab] = useState<'featured' | 'favorites' | 'create'>('featured');
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
-      const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+      const raw = localStorage.getItem(favoritesKey) || localStorage.getItem(FAVORITES_STORAGE_KEY);
       return raw ? (JSON.parse(raw) as string[]) : ['POD-GLIMMER01'];
     } catch {
       return ['POD-GLIMMER01'];
@@ -220,8 +226,13 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   const [cameraSoftBlur, setCameraSoftBlur] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const videoStreamRef = useRef<MediaStream | null>(null);
+  const audioStreamRef = useRef<MediaStream | null>(null);
   const audioEngineRef = useRef<AmbientSoundEngine | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+  const localFocusedSecRef = useRef<number>(0);
+  const sessionClaimedRef = useRef<boolean>(false);
+  const onlineCountRef = useRef<number>(1);
 
   // Task focus ("Đang thực hiện" + "Today I Will")
   const [showCurrentTask, setShowCurrentTask] = useState(true);
@@ -261,10 +272,16 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
 
   useEffect(() => {
     podRef.current = activePod;
+  }, [activePod]);
+  useEffect(() => {
     onActiveRoomChange?.(
       activePod ? { roomCode: activePod.code, roomName: activePod.name } : null
     );
-  }, [activePod, onActiveRoomChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePod?.code, activePod?.name]);
+  useEffect(() => {
+    onlineCountRef.current = onlineCount;
+  }, [onlineCount]);
   useEffect(() => {
     runningRef.current = running;
   }, [running]);
@@ -280,19 +297,33 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     }
   }, [roomTodos, account.id]);
 
-  // Stop media/audio cleanly on unmount
+  // Stop media/audio & clear presence cleanly on unmount
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
-      audioEngineRef.current?.stopAll();
-      mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+      isMountedRef.current = false;
+      audioEngineRef.current?.dispose();
+      videoStreamRef.current?.getTracks().forEach((t) => t.stop());
+      audioStreamRef.current?.getTracks().forEach((t) => t.stop());
+      videoStreamRef.current = null;
+      audioStreamRef.current = null;
+      onActiveRoomChange?.(null);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Bind live camera MediaStream reliably whenever <video> mounts
+  // Bind live camera MediaStream reliably whenever <video> mounts; stop camera if leaving camera stage
   useEffect(() => {
+    if (stageMode !== 'camera' && videoStreamRef.current) {
+      videoStreamRef.current.getTracks().forEach((t) => t.stop());
+      videoStreamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
+      setCameraOn(false);
+      return;
+    }
     if (!cameraOn || stageMode !== 'camera') return;
     const videoEl = videoRef.current;
-    const stream = mediaStreamRef.current;
+    const stream = videoStreamRef.current;
     if (videoEl && stream) {
       videoEl.srcObject = stream;
       videoEl.play().catch(() => undefined);
@@ -300,10 +331,15 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   }, [cameraOn, stageMode]);
 
   const stopCamera = () => {
-    mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
-    mediaStreamRef.current = null;
+    videoStreamRef.current?.getTracks().forEach((t) => t.stop());
+    videoStreamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraOn(false);
+  };
+
+  const stopMic = () => {
+    audioStreamRef.current?.getTracks().forEach((t) => t.stop());
+    audioStreamRef.current = null;
     setMicMuted(true);
   };
 
@@ -326,9 +362,15 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
         video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
-      mediaStreamRef.current = stream;
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      videoStreamRef.current?.getTracks().forEach((t) => t.stop());
+      videoStreamRef.current = stream;
       setCameraOn(true);
     } catch (err) {
+      if (!isMountedRef.current) return;
       const name = err instanceof DOMException ? err.name : '';
       if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         setCameraError('Không tìm thấy thiết bị camera trên máy này. Bạn có thể chuyển sang Nền Chill!');
@@ -347,11 +389,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
 
   const toggleMic = async () => {
     if (!micMuted) {
-      mediaStreamRef.current?.getAudioTracks().forEach((t) => {
-        t.enabled = false;
-        t.stop();
-      });
-      setMicMuted(true);
+      stopMic();
       return;
     }
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -360,13 +398,15 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     }
     try {
       const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      if (mediaStreamRef.current) {
-        audioStream.getAudioTracks().forEach((t) => mediaStreamRef.current?.addTrack(t));
-      } else {
-        mediaStreamRef.current = audioStream;
+      if (!isMountedRef.current) {
+        audioStream.getTracks().forEach((t) => t.stop());
+        return;
       }
+      audioStreamRef.current?.getTracks().forEach((t) => t.stop());
+      audioStreamRef.current = audioStream;
       setMicMuted(false);
     } catch {
+      if (!isMountedRef.current) return;
       onNotify('Không thể bật micro — hãy cấp quyền Micro ở thanh địa chỉ trình duyệt.', 'error');
       setMicMuted(true);
     }
@@ -390,7 +430,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     setFavorites((prev) => {
       const next = prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code];
       try {
-        localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+        localStorage.setItem(favoritesKey, JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -452,15 +492,19 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   }, [initialRoomCode]);
 
   const applyIncomingPod = (incoming: FocusPodState) => {
+    const curTs = podRef.current?.timerUpdatedAt ?? 0;
+    const incTs = incoming.timerUpdatedAt ?? 0;
     setActivePod((prev) => {
       const merged = prev ? mergeFocusPodStates(prev, incoming) : incoming;
       saveLocalFocusPod(merged);
       return merged;
     });
-    if (typeof incoming.timerRunning === 'boolean') {
+    if (incTs >= curTs && typeof incoming.timerRunning === 'boolean') {
       setRunning(incoming.timerRunning);
       if (incoming.timerRunning && incoming.timerEndsAt) {
-        setSecondsLeft(Math.max(0, Math.round((incoming.timerEndsAt - Date.now()) / 1000)));
+        const rem = Math.max(0, Math.round((incoming.timerEndsAt - Date.now()) / 1000));
+        setSecondsLeft(rem);
+        if (rem > 0) sessionClaimedRef.current = false;
       } else if (typeof incoming.timerSecondsLeft === 'number') {
         setSecondsLeft(Math.max(0, incoming.timerSecondsLeft));
       }
@@ -510,7 +554,10 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
           ...cur,
           timerRunning: runningRef.current,
           timerSecondsLeft: secondsLeftRef.current,
-          timerEndsAt: runningRef.current ? Date.now() + secondsLeftRef.current * 1000 : null,
+          timerEndsAt:
+            runningRef.current
+              ? cur.timerEndsAt ?? Date.now() + secondsLeftRef.current * 1000
+              : null,
         },
         joiner
       );
@@ -625,59 +672,99 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     };
   }, [activePod?.code, account.id, account.displayName]);
 
-  // Shared countdown tick
+  // Wall-clock shared countdown tick (immune to background tab throttling & cheer re-renders)
+  const activeTimerEndsAt = activePod?.timerEndsAt ?? null;
   useEffect(() => {
-    if (!running || !activePod) return;
-    if (secondsLeft <= 0) {
-      setRunning(false);
-      playFocusCompleteChime();
-      launchCelebrationConfetti();
-      notifyFocusCompleteBrowser(`Phòng Focus: ${activePod.name}`, activePod.durationMinutes);
-      const me = activePod.members.find((m) => m.id === account.id);
-      const updated = addPodCheer(
-        upsertPodMember(
-          {
-            ...activePod,
-            groupStreakDays: Math.max(1, activePod.groupStreakDays),
-            timerRunning: false,
-            timerEndsAt: null,
-            timerSecondsLeft: 0,
-          },
-          {
-            id: account.id,
-            name: account.displayName,
-            status: 'completed',
-            sessionsDone: (me?.sessionsDone ?? 0) + 1,
-            lastActiveAt: new Date().toISOString(),
-          }
-        ),
-        account.displayName,
-        `vừa hoàn thành trọn vẹn ${activePod.durationMinutes} phút tập trung! 🎉`
+    if (!running || !activePod?.code) return;
+    let lastLocalMs = Date.now();
+    const tick = () => {
+      const now = Date.now();
+      const delta = Math.max(0, Math.round((now - lastLocalMs) / 1000));
+      lastLocalMs = now;
+      localFocusedSecRef.current += delta;
+      if (activeTimerEndsAt) {
+        setSecondsLeft(Math.max(0, Math.round((activeTimerEndsAt - now) / 1000)));
+      } else {
+        setSecondsLeft((s) => Math.max(0, s - Math.max(1, delta)));
+      }
+    };
+    const id = setInterval(tick, 1000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [running, activePod?.code, activeTimerEndsAt]);
+
+  // Complete session cleanly with anti-cheat eligibility check (Admin/Tester fullUnlock can test-complete)
+  useEffect(() => {
+    if (!running || !activePod || secondsLeft > 0 || sessionClaimedRef.current) return;
+    sessionClaimedRef.current = true;
+    setRunning(false);
+    playFocusCompleteChime();
+
+    const elapsedSecs = localFocusedSecRef.current;
+    const elig = evaluateFocusClaimEligibility(
+      activePod.durationMinutes,
+      elapsedSecs
+    );
+    const qualified = fullUnlock || elig.eligible;
+    const creditedMins = fullUnlock ? activePod.durationMinutes : elig.creditedMinutes;
+    localFocusedSecRef.current = 0;
+
+    if (!qualified) {
+      onNotify(
+        `Phiên phòng đã kết thúc (bạn mới tham gia ${Math.floor(elapsedSecs / 60)}p, cần ≥80% để nhận điểm & nở cây).`,
+        'error'
       );
-      const rewardInfo = calculateSharedFocusPoints(
-        activePod.durationMinutes,
-        Math.max(onlineCount, activePod.members.length)
-      );
-      plantGardenTree(account.id, {
-        title: `Focus Room: ${activePod.name}`,
-        minutes: activePod.durationMinutes,
-        species:
-          activePod.durationMinutes >= 90
-            ? 'sakura'
-            : activePod.durationMinutes >= 45
-            ? 'sunflower'
-            : 'sprout',
-      });
-      setActivePod(updated);
-      broadcastState(updated);
-      onSessionCompleted(activePod.durationMinutes, activePod.name, rewardInfo.totalPoints);
       return;
     }
-    const id = setInterval(() => {
-      setSecondsLeft((s) => Math.max(0, s - 1));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [running, secondsLeft, activePod, account.id, account.displayName, onSessionCompleted]);
+
+    launchCelebrationConfetti();
+    notifyFocusCompleteBrowser(`Phòng Focus: ${activePod.name}`, creditedMins);
+    const me = activePod.members.find((m) => m.id === account.id);
+    const updated = addPodCheer(
+      upsertPodMember(
+        {
+          ...activePod,
+          groupStreakDays: Math.max(1, activePod.groupStreakDays),
+          timerRunning: false,
+          timerEndsAt: null,
+          timerSecondsLeft: 0,
+          timerUpdatedAt: Date.now(),
+        },
+        {
+          id: account.id,
+          name: account.displayName,
+          status: 'completed',
+          sessionsDone: (me?.sessionsDone ?? 0) + 1,
+          lastActiveAt: new Date().toISOString(),
+        }
+      ),
+      account.displayName,
+      `vừa hoàn thành trọn vẹn ${creditedMins} phút tập trung! 🎉`
+    );
+    const rewardInfo = calculateSharedFocusPoints(
+      creditedMins,
+      Math.max(onlineCountRef.current, activePod.members.length)
+    );
+    const chosenSpecies = pickBestAvailableSpecies(
+      creditedMins,
+      getEffectiveGardenUnlocks(account.id, fullUnlock)
+    );
+    plantGardenTree(account.id, {
+      title: `Focus Room: ${activePod.name}`,
+      minutes: creditedMins,
+      species: chosenSpecies,
+    });
+    setActivePod(updated);
+    broadcastState(updated);
+    onSessionCompleted(creditedMins, activePod.name, rewardInfo.totalPoints);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, secondsLeft, activePod?.code, fullUnlock]);
 
   const handleJoinByInput = () => {
     const code = parseFocusPodInput(joinInput);
@@ -711,6 +798,10 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     if (!activePod) return;
     const nextRun = !running;
     const base = secondsLeft > 0 ? secondsLeft : activePod.durationMinutes * 60;
+    if (nextRun && secondsLeft <= 0) {
+      localFocusedSecRef.current = 0;
+      sessionClaimedRef.current = false;
+    }
     setRunning(nextRun);
     setSecondsLeft(base);
     const next: FocusPodState = {
@@ -718,6 +809,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       timerRunning: nextRun,
       timerSecondsLeft: base,
       timerEndsAt: nextRun ? Date.now() + base * 1000 : null,
+      timerUpdatedAt: Date.now(),
     };
     setActivePod(next);
     broadcastState(next);
@@ -726,6 +818,8 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   const handleResetTimer = () => {
     if (!activePod) return;
     const resetSec = activePod.durationMinutes * 60;
+    localFocusedSecRef.current = 0;
+    sessionClaimedRef.current = false;
     setRunning(false);
     setSecondsLeft(resetSec);
     const next: FocusPodState = {
@@ -733,6 +827,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       timerRunning: false,
       timerSecondsLeft: resetSec,
       timerEndsAt: null,
+      timerUpdatedAt: Date.now(),
     };
     setActivePod(next);
     broadcastState(next);
@@ -741,12 +836,15 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   const handleChangeDuration = (mins: number) => {
     if (!activePod || running) return;
     const safe = clampPodDuration(mins);
+    localFocusedSecRef.current = 0;
+    sessionClaimedRef.current = false;
     const next: FocusPodState = {
       ...activePod,
       durationMinutes: safe,
       timerRunning: false,
       timerEndsAt: null,
       timerSecondsLeft: safe * 60,
+      timerUpdatedAt: Date.now(),
     };
     setActivePod(next);
     setSecondsLeft(safe * 60);

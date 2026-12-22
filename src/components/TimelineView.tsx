@@ -262,13 +262,21 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         setOpenMenu(null);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
     window.addEventListener('mousedown', handleClick);
-    return () => window.removeEventListener('mousedown', handleClick);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('mousedown', handleClick);
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [openMenu]);
 
   // Cron / Notion Calendar keyboard shortcuts: ←/→ change day, T = Today, N = New block
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -329,7 +337,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     );
     const targetMin = Math.max(MIN_START_MINUTE, Math.min(earliest, 9 * 60) - 45);
     const scrollPx = Math.max(0, (targetMin - MIN_START_MINUTE) * MINUTE_HEIGHT);
-    canvasScrollRef.current.scrollTo({ top: scrollPx, behavior: 'smooth' });
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    canvasScrollRef.current.scrollTo({ top: scrollPx, behavior: reduced ? 'auto' : 'smooth' });
   }, [selectedDate, viewMode]);
 
   // Detect conflicts between flexible and fixed blocks
@@ -397,13 +408,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     return list;
   }, [roadmaps]);
 
-  // Pointer drag (move or bottom-edge resize)
+  // Pointer drag (move or bottom-edge resize) — touch scrolls vertically without hijacking; handles pointercancel cleanly
   const startPointerInteraction = (
     e: React.PointerEvent,
     block: TimelineBlock,
     mode: 'move' | 'resize'
   ) => {
     if (e.button !== 0) return;
+    if (e.pointerType === 'touch' && mode === 'move') return;
     e.stopPropagation();
 
     const startY = e.clientY;
@@ -440,9 +452,19 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       }
     };
 
-    const handlePointerUp = () => {
+    const cleanup = () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
+    };
+
+    const handlePointerCancel = () => {
+      cleanup();
+      setDragPreview(null);
+    };
+
+    const handlePointerUp = () => {
+      cleanup();
       if (moved) {
         suppressNextClickRef.current = true;
         setTimeout(() => {
@@ -461,6 +483,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
   };
 
   const hours = Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i);
@@ -577,6 +600,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => setOpenMenu((m) => (m === 'ai' ? null : 'ai'))}
+              aria-expanded={openMenu === 'ai'}
+              aria-haspopup="menu"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-200/90 dark:border-indigo-500/35 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-500/25 shadow-2xs transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -585,7 +610,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </button>
 
             {openMenu === 'ai' && (
-              <div className="pf-modal-enter absolute right-0 mt-2 w-72 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
+              <div className="pf-modal-enter absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -690,6 +715,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => setOpenMenu((m) => (m === 'tools' ? null : 'tools'))}
+              aria-expanded={openMenu === 'tools'}
+              aria-haspopup="menu"
               className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shadow-2xs transition-colors"
               title="Phòng Focus, Tìm giờ rảnh, Đồng bộ lịch .ics & Weekly Wrapped"
               aria-label="Mở tiện ích lịch"
@@ -699,7 +726,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </button>
 
             {openMenu === 'tools' && (
-              <div className="pf-modal-enter absolute right-0 mt-2 w-64 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
+              <div className="pf-modal-enter absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
                 {onOpenSanctuary && (
                   <button
                     type="button"
@@ -1247,10 +1274,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                               </div>
                             </div>
 
-                            {/* Quiet Hover Actions */}
+                            {/* Quiet Hover Actions (always accessible on touch & keyboard focus) */}
                             <div
                               onPointerDown={(e) => e.stopPropagation()}
-                              className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0"
+                              className="flex items-center gap-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0"
                             >
                               {!block.completed && onOpenSanctuary && (
                                 <button
@@ -1292,10 +1319,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                   e.stopPropagation();
                                   onDuplicateBlockTomorrow(block);
                                 }}
-                                className="p-1 rounded-md hover:bg-white/80 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                                className="p-1.5 rounded-md hover:bg-white/80 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
                                 title="Nhân bản sang ngày mai"
+                                aria-label={`Nhân bản ${block.title} sang ngày mai`}
                               >
-                                <Copy className="w-3 h-3" />
+                                <Copy className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
@@ -1303,10 +1331,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                   e.stopPropagation();
                                   onDeleteBlock(block.id);
                                 }}
-                                className="p-1 rounded-md hover:bg-white/80 dark:hover:bg-zinc-800 text-zinc-500 hover:text-rose-600"
+                                className="p-1.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-500/20 text-zinc-500 hover:text-rose-600"
                                 title="Xoá khung giờ"
+                                aria-label={`Xoá khung giờ ${block.title}`}
                               >
-                                <Trash2 className="w-3 h-3" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                               <GripVertical className="w-3 h-3 text-zinc-400 hidden sm:block" />
                             </div>

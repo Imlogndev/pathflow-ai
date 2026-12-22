@@ -133,10 +133,21 @@ const zipPath = path.join(OUT_DIR, zipName);
 if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 
 if (process.platform === 'win32') {
-  const cmd = `powershell -NoProfile -Command "Compress-Archive -Path '${EXT_DIR}\\*' -DestinationPath '${zipPath}' -Force"`;
-  execSync(cmd, { stdio: 'inherit' });
+  // Use .NET ZipFile with explicit POSIX '/' entry names and exclude README.md for Chrome Web Store compatibility
+  const psScript = [
+    'Add-Type -AssemblyName System.IO.Compression',
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem',
+    `$zip = [System.IO.Compression.ZipFile]::Open('${zipPath}', [System.IO.Compression.ZipArchiveMode]::Create)`,
+    `$root = (Resolve-Path '${EXT_DIR}').Path`,
+    'Get-ChildItem -Path $root -Recurse -File | Where-Object { $_.Name -ne "README.md" } | ForEach-Object {',
+    '  $rel = $_.FullName.Substring($root.Length + 1).Replace([char]92, [char]47)',
+    '  [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null',
+    '}',
+    '$zip.Dispose()',
+  ].join('; ');
+  execSync(`powershell -NoProfile -Command "${psScript.replace(/"/g, '\\"')}"`, { stdio: 'inherit' });
 } else {
-  execSync(`cd "${EXT_DIR}" && zip -r "${zipPath}" .`, { stdio: 'inherit' });
+  execSync(`cd "${EXT_DIR}" && zip -r "${zipPath}" . -x "README.md"`, { stdio: 'inherit' });
 }
 
 const stat = fs.statSync(zipPath);

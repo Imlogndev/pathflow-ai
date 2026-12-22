@@ -40,7 +40,7 @@ import {
   TREE_SPECIES_CATALOG,
   TreeSpeciesId,
 } from '../utils/focusGarden';
-import { loadCustomTreeConfig } from '../utils/treeCustomizer';
+import { loadCustomTreeConfig, resolveTreeColors } from '../utils/treeCustomizer';
 import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import {
   FOCUS_YOUTUBE_STATIONS,
@@ -168,7 +168,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   const [savedToVault, setSavedToVault] = useState(false);
 
   const engineRef = useRef<AmbientSoundEngine | null>(null);
-  const lastTickMsRef = useRef<number | null>(null);
+  const startedAtMsRef = useRef<number | null>(null);
+  const accumulatedSecRef = useRef<number>(0);
   const hasClaimedRef = useRef(false);
 
   useEffect(() => {
@@ -223,12 +224,13 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       setCompletedNow(false);
       setSavedToVault(false);
       hasClaimedRef.current = false;
-      lastTickMsRef.current = null;
+      startedAtMsRef.current = null;
+      accumulatedSecRef.current = 0;
     } else {
-      engineRef.current?.stopAll();
+      engineRef.current?.dispose();
     }
     return () => {
-      engineRef.current?.stopAll();
+      engineRef.current?.dispose();
     };
   }, [open, initialTaskTitle, initialMinutes, initialSpecies, useCustomTreeArtwork, fullUnlock, userId]);
 
@@ -241,6 +243,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     setCompletedNow(false);
     setLockedSpeciesHint(null);
     hasClaimedRef.current = false;
+    startedAtMsRef.current = null;
+    accumulatedSecRef.current = 0;
     if (!bypassDurationForQa) {
       const ev = evaluateSpeciesAvailability(species, safe, unlocks);
       if (!ev.canPlant) {
@@ -279,27 +283,41 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     onSessionCompleted(check.creditedMinutes, taskTitle);
   };
 
+  // Wall-clock accurate timer (immune to browser background-tab 1-min setInterval throttling)
   useEffect(() => {
     if (!open || !running) {
-      lastTickMsRef.current = null;
+      if (startedAtMsRef.current !== null) {
+        accumulatedSecRef.current += Math.floor((Date.now() - startedAtMsRef.current) / 1000);
+        startedAtMsRef.current = null;
+      }
       return;
     }
-    lastTickMsRef.current = Date.now();
-    const id = setInterval(() => {
-      const now = Date.now();
-      const prev = lastTickMsRef.current ?? now;
-      lastTickMsRef.current = now;
-      const deltaSec = Math.min(3, Math.max(1, Math.round((now - prev) / 1000)));
-      setFocusedSeconds((cur) => {
-        const next = Math.min(totalSeconds, cur + deltaSec);
-        if (next >= totalSeconds) {
-          setTimeout(() => finishFocusSession(totalSeconds), 0);
-        }
-        return next;
-      });
-    }, 1000);
-    return () => clearInterval(id);
+    startedAtMsRef.current = Date.now();
+    const syncElapsed = () => {
+      if (startedAtMsRef.current === null) return;
+      const elapsed =
+        accumulatedSecRef.current + Math.floor((Date.now() - startedAtMsRef.current) / 1000);
+      setFocusedSeconds(Math.min(totalSeconds, Math.max(0, elapsed)));
+    };
+    const id = setInterval(syncElapsed, 500);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') syncElapsed();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [open, running, totalSeconds]);
+
+  // Trigger session completion cleanly outside state updaters with fresh taskTitle/species
+  useEffect(() => {
+    if (!open || !running || completedNow || hasClaimedRef.current) return;
+    if (focusedSeconds >= totalSeconds && totalSeconds > 0) {
+      finishFocusSession(totalSeconds);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, running, completedNow, focusedSeconds, totalSeconds]);
 
   const updateChannel = (id: AmbientChannelId, vol: number) => {
     if (!engineRef.current) {
@@ -408,7 +426,9 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               PathFlow Sanctuary · Phòng Focus Đắm Chìm
             </p>
             <p className="text-[10px] text-indigo-200/70 truncate">
-              Đang gieo: {spSpec.emoji} {spSpec.label} ({spSpec.tierLabel}) · Học ≥ 80% phiên để nở cây
+              {showCustomArtwork
+                ? `Đang gieo: ✨ ${customTreeConfig.treeName} (Cây tự thiết kế) · Học ≥ 80% phiên để nở cây`
+                : `Đang gieo: ${spSpec.emoji} ${spSpec.label} (${spSpec.tierLabel}) · Học ≥ 80% phiên để nở cây`}
             </p>
           </div>
         </div>
@@ -489,7 +509,11 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 cy="120"
                 r={radius}
                 fill="none"
-                stroke={spSpec.color}
+                stroke={
+                  showCustomArtwork
+                    ? resolveTreeColors(customTreeConfig).accent
+                    : spSpec.color
+                }
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -797,12 +821,14 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                     {lockedSpeciesHint.reason === 'duration' ? (
                       <button
                         type="button"
+                        disabled={focusedSeconds > 0}
                         onClick={() => {
                           applyDurationMinutes(target.minMinutes);
                           setSpecies(target.id);
+                          setShowCustomArtwork(false);
                           setLockedSpeciesHint(null);
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[10px] shrink-0"
+                        className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[10px] shrink-0 disabled:opacity-45"
                       >
                         Nâng lên {target.minMinutes}p
                       </button>
@@ -814,6 +840,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                           setUnlocksTick((v) => v + 1);
                           if (totalMinutes >= target.minMinutes) {
                             setSpecies(target.id);
+                            setShowCustomArtwork(false);
                           }
                           setLockedSpeciesHint(null);
                         }}
@@ -836,6 +863,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 onClick={() => {
                   if (completedNow) {
                     setFocusedSeconds(0);
+                    accumulatedSecRef.current = 0;
+                    startedAtMsRef.current = null;
                     setCompletedNow(false);
                     hasClaimedRef.current = false;
                     setRunning(true);
@@ -855,6 +884,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   setRunning(false);
                   setCompletedNow(false);
                   setFocusedSeconds(0);
+                  accumulatedSecRef.current = 0;
+                  startedAtMsRef.current = null;
                   hasClaimedRef.current = false;
                 }}
                 className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-zinc-200"

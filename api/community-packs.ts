@@ -114,7 +114,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const p = body.pack;
-      if (!p.id || !p.title || !Array.isArray(p.mcqs)) {
+      if (
+        !p.id ||
+        !p.title ||
+        !Array.isArray(p.mcqs) ||
+        !Array.isArray(p.summaryBullets) ||
+        !Array.isArray(p.keyTerms) ||
+        !Array.isArray(p.mindmap) ||
+        !Array.isArray(p.flashcards)
+      ) {
         return res.status(400).json({ error: 'Dữ liệu Bộ Ôn Thi chưa đầy đủ.' });
       }
 

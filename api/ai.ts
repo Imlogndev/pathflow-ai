@@ -46,6 +46,11 @@ const ALLOWED_MODELS = new Set([
 const guestIpQuotaMap = new Map<string, { date: string; count: number }>();
 const memoryResponseCache = new Map<string, { text: string; model: string; savedAt: number }>();
 
+function getLocalTodayKey(): string {
+  // Align quota day boundary with Vietnam local midnight (UTC+7)
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 function sha256Hex(input: string): string {
   return createHash('sha256').update(input).digest('hex');
 }
@@ -76,7 +81,7 @@ async function checkGuestIpQuota(req: VercelRequest): Promise<{
   remainingAfter: number;
   record: () => Promise<void>;
 }> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayKey();
   const ipHash = getHashedClientIp(req);
   const sbService = getServiceSupabase();
 
@@ -153,11 +158,15 @@ async function lookupCachedResponse(
     if (error || !data?.response_text) return null;
     if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) return null;
 
-    // Increment hit count asynchronously (best-effort)
-    void sbService
-      .from('ai_response_cache')
-      .update({ hit_count: Number(data.hit_count || 0) + 1 })
-      .eq('content_hash', contentHash);
+    // Increment hit count (awaited with safe catch so serverless doesn't drop it)
+    try {
+      await sbService
+        .from('ai_response_cache')
+        .update({ hit_count: Number(data.hit_count || 0) + 1 })
+        .eq('content_hash', contentHash);
+    } catch {
+      // non-critical
+    }
 
     memoryResponseCache.set(contentHash, {
       text: data.response_text,
@@ -258,7 +267,7 @@ async function verifyAndCheckQuota(req: VercelRequest): Promise<{
       return { authorized: true, userId, isPro: false };
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalTodayKey();
     const isAdmin = row.role === 'admin';
     const isPro =
       isAdmin ||
@@ -271,13 +280,14 @@ async function verifyAndCheckQuota(req: VercelRequest): Promise<{
       return { authorized: true, quotaExceeded: true, userId, isPro: false };
     }
 
+    const sbWriter = getServiceSupabase() ?? sb;
     return {
       authorized: true,
       userId,
       isPro,
       recordUsage: async () => {
         try {
-          await sb
+          await sbWriter
             .from('user_workspaces')
             .update({
               ai_usage_date: today,
@@ -333,7 +343,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(413).json({ error: 'Ảnh tải lên vượt quá giới hạn 6MB.' });
   }
 
-  // 1. Check SHA-256 Content-Hash Cache BEFORE consuming AI tokens (saves ~80% inference cost!)
+  // 1. Verify Auth & Quota FIRST (never leak cached responses to invalid tokens)
+  const authState = await verifyAndCheckQuota(req);
+  if (!authState.authorized) {
+    return res.status(401).json({
+      error: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại để sử dụng Gemini AI Cloud.',
+    });
+  }
+
+  // 2. Check SHA-256 Content-Hash Cache BEFORE consuming AI tokens (saves ~80% inference cost!)
   const isCacheable =
     Boolean(body.action && CACHEABLE_ACTIONS.has(body.action)) && !body.imageBase64;
   const contentHash = isCacheable
@@ -351,13 +369,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // 2. Verify Auth & Quota
-  const authState = await verifyAndCheckQuota(req);
-  if (!authState.authorized) {
-    return res.status(401).json({
-      error: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại để sử dụng Gemini AI Cloud.',
-    });
-  }
   if (authState.quotaExceeded) {
     return res.status(429).json({
       error: authState.isGuest

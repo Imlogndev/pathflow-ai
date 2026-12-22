@@ -58,8 +58,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     if (serviceKey) {
       const adminSb = createClient(supabaseUrl, serviceKey);
+      await adminSb.from('study_packs').delete().eq('user_id', userId);
       await adminSb.from('payment_orders').delete().eq('user_id', userId);
-      await adminSb.from('user_workspaces').delete().eq('user_id', userId);
+      const { error: wsErr } = await adminSb.from('user_workspaces').delete().eq('user_id', userId);
+      if (wsErr) {
+        return res.status(500).json({ error: `Không thể xóa dữ liệu workspace: ${wsErr.message}` });
+      }
       const { error: delAuthErr } = await adminSb.auth.admin.deleteUser(userId);
       if (delAuthErr) {
         return res.status(500).json({
@@ -75,7 +79,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Graceful RLS fallback when SUPABASE_SERVICE_ROLE_KEY is not yet configured on Vercel
-    await verifier.from('user_workspaces').delete().eq('user_id', userId);
+    await verifier.from('study_packs').delete().eq('user_id', userId);
+    const { error: fallbackDelErr } = await verifier
+      .from('user_workspaces')
+      .delete()
+      .eq('user_id', userId);
+    if (fallbackDelErr) {
+      return res.status(500).json({
+        error: `Không thể xóa dữ liệu workspace: ${fallbackDelErr.message}`,
+      });
+    }
     return res.status(200).json({
       ok: true,
       deletedWorkspace: true,

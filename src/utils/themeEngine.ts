@@ -62,10 +62,10 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
       sidebar: '#F4EDE0',
       card: '#FFFDF8',
       border: '#E5D8C5',
-      accent: '#E07A5F',
+      accent: '#B84A2E',
       accentSoft: '#FDEEE8',
       text: '#2B241D',
-      muted: '#75685A',
+      muted: '#65594C',
     },
   },
   {
@@ -86,10 +86,10 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
       sidebar: '#FDE9DC',
       card: '#FFFBF8',
       border: '#F7D2BC',
-      accent: '#EA6347',
+      accent: '#B83C1F',
       accentSoft: '#FFE6DC',
       text: '#331E18',
-      muted: '#886155',
+      muted: '#704E44',
     },
   },
   {
@@ -110,10 +110,10 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
       sidebar: '#EBE5FE',
       card: '#FDFCFF',
       border: '#D9CEFC',
-      accent: '#7C5CFA',
+      accent: '#6241E0',
       accentSoft: '#EAE4FF',
       text: '#231C3A',
-      muted: '#6D628F',
+      muted: '#5D527D',
     },
   },
   {
@@ -158,10 +158,10 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
       sidebar: '#FBE4EE',
       card: '#FFFBFD',
       border: '#F2CADC',
-      accent: '#DB4B84',
+      accent: '#BE2965',
       accentSoft: '#FCE3EE',
       text: '#311725',
-      muted: '#84546B',
+      muted: '#704459',
     },
   },
   {
@@ -254,7 +254,7 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
       sidebar: '#111115',
       card: '#16161B',
       border: '#27272A',
-      accent: '#6366F1',
+      accent: '#4F46E5',
       accentSoft: '#1E1B4B',
       text: '#F4F4F5',
       muted: '#A1A1AA',
@@ -278,7 +278,7 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
       sidebar: '#0F1526',
       card: '#151D32',
       border: '#263454',
-      accent: '#8B5CF6',
+      accent: '#7C3AED',
       accentSoft: '#2E1065',
       text: '#F8FAFC',
       muted: '#94A3B8',
@@ -478,6 +478,28 @@ export function persistActiveThemeId(themeId: string): void {
   }
 }
 
+/**
+ * Computes WCAG-accessible foreground text color (#FFFFFF or #15100E) for any hex accent background.
+ */
+export function getReadableAccentTextColor(hexColor: string): '#FFFFFF' | '#15100E' {
+  const clean = (hexColor || '').replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return '#FFFFFF';
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const contrastWhite = 1.05 / (lum + 0.05);
+  return contrastWhite >= 4.5 ? '#FFFFFF' : '#15100E';
+}
+
 export function applyAppThemeToDocument(theme: AppThemeDefinition): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -495,6 +517,7 @@ export function applyAppThemeToDocument(theme: AppThemeDefinition): void {
   root.style.setProperty('--pf-card', theme.colors.card);
   root.style.setProperty('--pf-border', theme.colors.border);
   root.style.setProperty('--pf-accent', theme.colors.accent);
+  root.style.setProperty('--pf-on-accent', getReadableAccentTextColor(theme.colors.accent));
   root.style.setProperty('--pf-accent-soft', theme.colors.accentSoft);
   root.style.setProperty('--pf-text', theme.colors.text);
   root.style.setProperty('--pf-muted', theme.colors.muted);

@@ -212,6 +212,8 @@ export function loadAccountWorkspace(account: UserAccount): AppData {
             model: 'gemini-3.8-flash',
           },
           aiMessages: Array.isArray(parsed.aiMessages) ? parsed.aiMessages : [],
+          aiUsage: parsed.aiUsage,
+          rewards: parsed.rewards,
           theme: parsed.theme === 'dark' ? 'dark' : 'light',
         };
       }
