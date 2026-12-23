@@ -42,6 +42,7 @@ import {
   deleteCurrentCloudAccount,
   fetchActiveCloudSession,
   signOutCloudAccount,
+  syncCloudPublicProfile,
   updateAccountPassword,
 } from './services/cloudService';
 import { exportAppDataToJson, validateImportedData } from './utils/storage';
@@ -116,11 +117,21 @@ import {
 import { trackFunnelEvent } from './utils/analytics';
 import { launchCelebrationConfetti } from './utils/confetti';
 import { getLegalSlugFromPath, LegalPageSlug } from './utils/legalRoutes';
+import {
+  buildPublicProfilePayload,
+  convertPublicRoadmapToWorkspaceRoadmap,
+  extractPublicProfileUsername,
+  PublicRoadmapItem,
+  saveLocalPublicProfile,
+} from './utils/publicProfile';
+import { loadFocusGarden } from './utils/focusGarden';
+import { loadCustomTreeConfig } from './utils/treeCustomizer';
 import { useToast } from './hooks/useToast';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
 import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
+import { PathFlowLogo } from './components/PathFlowLogo';
 import { OverviewView } from './components/OverviewView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
 import { Modal } from './components/Modal';
@@ -131,6 +142,9 @@ const LandingPage = lazy(() =>
 );
 const LegalPagesView = lazy(() =>
   import('./components/LegalPagesView').then((m) => ({ default: m.LegalPagesView }))
+);
+const PublicProfileView = lazy(() =>
+  import('./components/PublicProfileView').then((m) => ({ default: m.PublicProfileView }))
 );
 const GuestWizardModal = lazy(() =>
   import('./components/GuestWizardModal').then((m) => ({ default: m.GuestWizardModal }))
@@ -322,6 +336,9 @@ export function App() {
   const [legalPage, setLegalPage] = useState<LegalPageSlug | null>(() =>
     typeof window !== 'undefined' ? getLegalSlugFromPath(window.location.pathname) : null
   );
+  const [publicProfileHandle, setPublicProfileHandle] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? extractPublicProfileUsername(window.location.pathname) : null
+  );
   const guestCarryoverDataRef = useRef<AppData | null>(null);
   const [passwordRecoveryOpen, setPasswordRecoveryOpen] = useState(false);
   const [newRecoveryPassword, setNewRecoveryPassword] = useState('');
@@ -378,6 +395,7 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       setLegalPage(getLegalSlugFromPath(window.location.pathname));
+      setPublicProfileHandle(extractPublicProfileUsername(window.location.pathname));
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (!activeAccount) return;
@@ -650,6 +668,63 @@ export function App() {
     setData(null);
     return { ok: true, message: 'Đã đăng xuất và xóa phiên cục bộ.' };
   };
+
+  const navigatePublicProfile = (username: string | null) => {
+    setPublicProfileHandle(username);
+    if (typeof window !== 'undefined') {
+      const nextUrl = username ? `/@${encodeURIComponent(username)}` : '/';
+      window.history.pushState({}, '', nextUrl);
+    }
+  };
+
+  const handleClonePublicRoadmap = (item: PublicRoadmapItem, authorName: string) => {
+    const cloned = convertPublicRoadmapToWorkspaceRoadmap(item);
+    navigatePublicProfile(null);
+    if (activeAccount && data) {
+      setData((prev) =>
+        prev ? { ...prev, roadmaps: [cloned, ...prev.roadmaps] } : prev
+      );
+      setSelectedRoadmapId(cloned.id);
+      setActiveTab('roadmaps');
+      showToast(`Đã sao chép lộ trình "${cloned.title}" từ ${authorName} vào tài khoản!`);
+      return;
+    }
+    // Frictionless 1-tap Guest Mode entry with the cloned roadmap ready immediately!
+    const created = buildGuestWorkspaceFromWizard({
+      displayName: 'Bạn mới',
+      userMode: 'student',
+      chronotype: 'day-balanced',
+      busyPreset: 'morning-classes',
+    });
+    const nextData: AppData = {
+      ...created.data,
+      roadmaps: [cloned, ...created.data.roadmaps],
+    };
+    saveGuestSession(created.account, nextData);
+    setActiveAccount(created.account);
+    setData(nextData);
+    setSelectedRoadmapId(cloned.id);
+    setActiveTab('roadmaps');
+    showToast(`Đã sao chép lộ trình "${cloned.title}" từ ${authorName} — trải nghiệm ngay!`);
+  };
+
+  if (publicProfileHandle) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#070B14]">
+            <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+          </div>
+        }
+      >
+        <PublicProfileView
+          username={publicProfileHandle}
+          onBackHome={() => navigatePublicProfile(null)}
+          onCloneRoadmap={handleClonePublicRoadmap}
+        />
+      </Suspense>
+    );
+  }
 
   if (legalPage) {
     return (
@@ -1984,9 +2059,7 @@ export function App() {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-1.5">
-              <div className="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center">
-                <Sparkles className="w-3.5 h-3.5" />
-              </div>
+              <PathFlowLogo size={26} />
               <span className="text-sm font-semibold">PathFlow</span>
             </div>
           </div>
@@ -2193,6 +2266,20 @@ export function App() {
               onOpenSanctuary={(taskTitle, minutes) =>
                 setSanctuaryTarget({ open: true, taskTitle, minutes })
               }
+              onApplySmartReplan={(nextBlocks, movedCount) => {
+                const snapshot = data.timelineBlocks;
+                setData((prev) => (prev ? { ...prev, timelineBlocks: nextBlocks } : prev));
+                showToast(
+                  `⚡ Đã cứu Deadline: dời gọn ${movedCount} việc vào khung giờ rảnh!`,
+                  'success',
+                  {
+                    undoLabel: 'Hoàn tác',
+                    undoAction: () => {
+                      setData((prev) => (prev ? { ...prev, timelineBlocks: snapshot } : prev));
+                    },
+                  }
+                );
+              }}
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
               onOpenFriends={() => setFriendsModalOpen(true)}
@@ -2469,6 +2556,20 @@ export function App() {
               onExportCalendarIcs={handleExportCalendarIcs}
               onGoToSmartImport={() => setActiveTab('import')}
               onOpenLegalPage={(slug) => navigateLegalPage(slug)}
+              onOpenPublicProfile={(handle) => navigatePublicProfile(handle)}
+              onSyncPublicProfile={(nextProfile) => {
+                const nextData = { ...data, profile: nextProfile };
+                const snap = buildPublicProfilePayload(
+                  activeAccount,
+                  nextData,
+                  loadFocusGarden(activeAccount.id),
+                  loadCustomTreeConfig(activeAccount.id)
+                );
+                saveLocalPublicProfile(activeAccount.username, snap);
+                if (shouldUseCloudSync(isCloud, activeAccount)) {
+                  void syncCloudPublicProfile(activeAccount.id, activeAccount.username, snap);
+                }
+              }}
               onNotify={showToast}
             />
           )}

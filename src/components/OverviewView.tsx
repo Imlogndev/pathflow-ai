@@ -6,6 +6,7 @@ import {
   CalendarPlus,
   BookOpen,
   Sparkles,
+  Zap,
   Brain,
   X,
   Command,
@@ -54,6 +55,12 @@ import { EnergyWaveChart } from './EnergyWaveChart';
 import { LivingGardenScene } from './LivingGardenScene';
 import { ThemeMascotCompanion } from './ThemeMascot';
 import { ThemeMascotId } from '../utils/themeEngine';
+import {
+  buildSmartReplanProposal,
+  detectDeadlineStress,
+  pickFocusNowTarget,
+} from '../utils/smartReplan';
+import { Modal } from './Modal';
 
 interface OverviewViewProps {
   account: UserAccount;
@@ -72,6 +79,7 @@ interface OverviewViewProps {
   onOpenCommandPalette?: () => void;
   onRebalanceWeek?: () => void;
   onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
+  onApplySmartReplan?: (nextBlocks: TimelineBlock[], movedCount: number) => void;
   onOpenVoiceReplanner?: () => void;
   onOpenThemeStudio?: () => void;
   onOpenFriends?: () => void;
@@ -93,6 +101,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenCommandPalette,
   onRebalanceWeek,
   onOpenSanctuary,
+  onApplySmartReplan,
   onOpenVoiceReplanner,
   onOpenThemeStudio,
   onOpenFriends,
@@ -102,6 +111,25 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
+  const [replanPreviewOpen, setReplanPreviewOpen] = useState(false);
+
+  const nowDate = new Date();
+  const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+
+  const focusNow = useMemo(
+    () => pickFocusNowTarget(timelineBlocks, roadmaps, today, nowMin),
+    [timelineBlocks, roadmaps, today, nowMin]
+  );
+
+  const deadlineStress = useMemo(
+    () => detectDeadlineStress(timelineBlocks, roadmaps, today, nowMin),
+    [timelineBlocks, roadmaps, today, nowMin]
+  );
+
+  const replanProposal = useMemo(
+    () => buildSmartReplanProposal(timelineBlocks, profile, today, nowMin),
+    [timelineBlocks, profile, today, nowMin]
+  );
 
   // Daily Check-In Streak (persisted per user in localStorage)
   const checkinKey = `pathflow_daily_checkins_v1_${account.id}`;
@@ -395,6 +423,114 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </div>
       </header>
+
+      {/* FOCUS NOW 1-TAP CARD + SMART DEADLINE RESCUE (Immediate Daily Retention) */}
+      <section className="rounded-3xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50/90 via-white to-emerald-50/75 dark:from-[#10182E] dark:via-[#0E1526] dark:to-[#0C1D24] p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase ${
+                focusNow.urgency === 'overdue'
+                  ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-200'
+                  : focusNow.urgency === 'live'
+                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
+                  : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
+              }`}
+            >
+              <Zap className="w-3 h-3" />
+              Focus Now · {focusNow.badge}
+            </span>
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              {focusNow.durationMinutes} phút đề xuất
+            </span>
+          </div>
+          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white leading-snug">
+            {focusNow.title}
+          </h2>
+          <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+            {focusNow.subtitle}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenSanctuary && (
+            <button
+              type="button"
+              onClick={() => onOpenSanctuary(focusNow.title, focusNow.durationMinutes)}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap transition-all"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Bắt đầu Focus ngay</span>
+            </button>
+          )}
+
+          {deadlineStress.needsRescue && replanProposal.changes.length > 0 && onApplySmartReplan && (
+            <button
+              type="button"
+              onClick={() => setReplanPreviewOpen(true)}
+              className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap transition-colors"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Cứu Deadline ({replanProposal.changes.length})</span>
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Smart Replan Before -> After Preview Modal */}
+      <Modal
+        open={replanPreviewOpen}
+        onClose={() => setReplanPreviewOpen(false)}
+        title="⚡ Cứu Deadline — Xem trước lịch sắp lại (1 chạm)"
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+            AI đã tìm khung giờ rảnh (giữ khoảng nghỉ Ultradian 15p) để dời{' '}
+            <strong>{replanProposal.changes.length} việc quá giờ</strong> mà không bỏ sót bất kỳ mục tiêu nào. Bạn luôn có thể bấm <strong>Hoàn tác (Undo)</strong> ngay sau khi áp dụng.
+          </p>
+
+          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {replanProposal.changes.map((chg) => (
+              <div
+                key={chg.blockId}
+                className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 space-y-1"
+              >
+                <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{chg.title}</p>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 line-through">
+                    {chg.beforeLabel}
+                  </span>
+                  <span className="text-zinc-400">→</span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    {chg.afterLabel}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setReplanPreviewOpen(false)}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onApplySmartReplan?.(replanProposal.nextBlocks, replanProposal.changes.length);
+                setReplanPreviewOpen(false);
+              }}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+            >
+              Áp dụng lịch mới
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* GenZ Pastel Washi-Tape Bento Hub: "Hôm nay học gì?" */}
       <section className="space-y-3">

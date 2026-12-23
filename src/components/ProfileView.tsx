@@ -53,6 +53,10 @@ import { buildDailyDigestText } from '../utils/digestFormatter';
 import { getTodayKey } from '../utils/date';
 import { getDueFlashcards } from '../utils/srs';
 import { Roadmap } from '../types';
+import {
+  buildPublicProfileUrl,
+  getDefaultPublicProfileSettings,
+} from '../utils/publicProfile';
 
 interface ProfileViewProps {
   account: UserAccount;
@@ -65,6 +69,8 @@ interface ProfileViewProps {
   onExportCalendarIcs?: () => void;
   onGoToSmartImport?: () => void;
   onOpenLegalPage?: (slug: 'privacy' | 'terms' | 'delete-account') => void;
+  onOpenPublicProfile?: (username: string) => void;
+  onSyncPublicProfile?: (nextProfile: UserLifestyleProfile) => void;
   onNotify?: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -96,6 +102,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onExportCalendarIcs,
   onGoToSmartImport,
   onOpenLegalPage,
+  onOpenPublicProfile,
+  onSyncPublicProfile,
   onNotify,
 }) => {
   const [sendingDigest, setSendingDigest] = useState(false);
@@ -1554,6 +1562,162 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </pre>
           </div>
         )}
+      </section>
+
+      {/* Public Study Profile / Link-in-Bio Opt-In Settings (Privacy-first: OFF by default) */}
+      <section className="p-5 rounded-2xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/50 via-white to-emerald-50/40 dark:from-indigo-950/20 dark:via-zinc-900 dark:to-emerald-950/15 space-y-4">
+        {(() => {
+          const pub = {
+            ...getDefaultPublicProfileSettings(),
+            ...(profile.publicProfile ?? {}),
+          };
+          const bioLink = buildPublicProfileUrl(account.username);
+          const updatePub = (patch: Partial<typeof pub>) => {
+            const nextPub = { ...pub, ...patch };
+            const nextProfile: UserLifestyleProfile = {
+              ...profile,
+              publicProfile: nextPub,
+            };
+            onUpdateProfile(nextProfile);
+            onSyncPublicProfile?.(nextProfile);
+          };
+
+          return (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-indigo-500" />
+                    Trang Hồ Sơ Học Tập Công Khai (Link-in-Bio TikTok / IG)
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Mặc định <strong>TẮT</strong> để bảo vệ quyền riêng tư. Khi bật, bạn bè có thể xem Đảo Cây, Streak và sao chép 1 chạm các lộ trình bạn chọn chia sẻ (tuyệt đối không lộ email hay lịch cá nhân).
+                  </p>
+                </div>
+
+                <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={pub.enabled}
+                    onChange={(e) => {
+                      updatePub({ enabled: e.target.checked });
+                      onNotify?.(
+                        e.target.checked
+                          ? `Đã bật hồ sơ công khai tại ${bioLink}`
+                          : 'Đã tắt hồ sơ công khai — trang của bạn đã chuyển sang riêng tư.'
+                      );
+                    }}
+                    className="rounded accent-indigo-600"
+                  />
+                  <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                    {pub.enabled ? 'Đang công khai' : 'Đang riêng tư'}
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <code className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono text-indigo-600 dark:text-indigo-300 truncate">
+                  {bioLink}
+                </code>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(bioLink);
+                        onNotify?.('Đã sao chép link Bio để dán lên TikTok / IG / Facebook!');
+                      } catch {
+                        onNotify?.(`Link Bio của bạn: ${bioLink}`);
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap"
+                  >
+                    📋 Copy link Bio
+                  </button>
+                  {onOpenPublicProfile && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPublicProfile(account.username)}
+                      className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-semibold whitespace-nowrap"
+                    >
+                      Xem trang ↗
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {pub.enabled && (
+                <div className="space-y-3 pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
+                      Giới thiệu ngắn (Bio)
+                    </label>
+                    <input
+                      type="text"
+                      value={pub.bio}
+                      onChange={(e) => updatePub({ bio: e.target.value })}
+                      placeholder="VD: Đang ôn IELTS 7.5 & luyện thuật toán mỗi ngày..."
+                      maxLength={180}
+                      className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 text-xs">
+                    {[
+                      { key: 'showGarden' as const, label: 'Hiện Đảo Cây Độc Bản' },
+                      { key: 'showStreak' as const, label: 'Hiện Chuỗi Streak & Giờ Focus' },
+                      { key: 'showRoadmaps' as const, label: 'Cho phép sao chép Lộ trình' },
+                    ].map((opt) => (
+                      <label key={opt.key} className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={pub[opt.key]}
+                          onChange={(e) => updatePub({ [opt.key]: e.target.checked })}
+                          className="rounded accent-emerald-600"
+                        />
+                        <span className="text-zinc-700 dark:text-zinc-200 font-medium">{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+
+                  {pub.showRoadmaps && roadmaps.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                        Chọn lộ trình muốn chia sẻ công khai:
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {roadmaps.map((rm) => {
+                          const curIds = pub.sharedRoadmapIds ?? [];
+                          const selected = curIds.includes(rm.id);
+                          return (
+                            <button
+                              key={rm.id}
+                              type="button"
+                              onClick={() => {
+                                const nextIds = selected
+                                  ? curIds.filter((id) => id !== rm.id)
+                                  : [...curIds, rm.id];
+                                updatePub({ sharedRoadmapIds: nextIds });
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                                selected
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-400 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
+                              }`}
+                            >
+                              {selected ? '✓ ' : '+ '}
+                              {rm.title}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          );
+        })()}
       </section>
 
       {/* Store & GDPR Privacy Compliance / Account Deletion */}

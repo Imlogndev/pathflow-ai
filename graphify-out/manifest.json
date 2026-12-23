@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797997482.322543,
-    "seen": 1797997484.831393,
+    "mtime": 1797998485.385161,
+    "seen": 1797998489.1451788,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797997482.322543,
-    "seen": 1797997484.831393,
+    "mtime": 1797998485.385161,
+    "seen": 1797998489.1451788,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1797997461.4248586,
-    "seen": 1797997484.831393,
-    "ast_hash": "24ae598c51fa3482e9203f285c5a20ac",
+    "mtime": 1797998480.4185169,
+    "seen": 1797998489.1461759,
+    "ast_hash": "ee9011dc1e313717b2050c4f5acb34ac",
     "semantic_hash": ""
   },
   "src/components/AdminView.tsx": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "src/components/AuthScreen.tsx": {
-    "mtime": 1797928111.689576,
-    "seen": 1797928131.520592,
-    "ast_hash": "ad2072b6f62d8d876aea69ec7179a12d",
+    "mtime": 1797998399.601385,
+    "seen": 1797998489.1461759,
+    "ast_hash": "57c66921ff9690bee5a8ed3ac6f82670",
     "semantic_hash": ""
   },
   "src/components/BatchCourseModal.tsx": {
@@ -240,15 +240,15 @@
     "semantic_hash": ""
   },
   "src/components/LandingPage.tsx": {
-    "mtime": 1797928052.1168394,
-    "seen": 1797928131.520592,
-    "ast_hash": "d8ecf70957b803e9e142c9cdf052635e",
+    "mtime": 1797998104.6809337,
+    "seen": 1797998489.1476777,
+    "ast_hash": "3040ce0e902f0b609107f3738bcd17ea",
     "semantic_hash": ""
   },
   "src/components/LegalPagesView.tsx": {
-    "mtime": 1797427764.984902,
-    "seen": 1797918844.3813715,
-    "ast_hash": "10ec0f0d49e2491012ca8694886a1748",
+    "mtime": 1797998052.726732,
+    "seen": 1797998489.1476777,
+    "ast_hash": "76fdff5fa3d3b018932351e913f9e36e",
     "semantic_hash": ""
   },
   "src/components/LibraryView.tsx": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/components/OverviewView.tsx": {
-    "mtime": 1797929684.4769645,
-    "seen": 1797929767.4877067,
-    "ast_hash": "43d63e0d222076f47c9430c8f960d4a4",
+    "mtime": 1797998430.221678,
+    "seen": 1797998489.1486983,
+    "ast_hash": "9ee33ac506228638b27e864a7454bcd6",
     "semantic_hash": ""
   },
   "src/components/PillarRingsCard.tsx": {
@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "src/components/ProfileView.tsx": {
-    "mtime": 1797440718.8676836,
-    "seen": 1797918844.3813715,
-    "ast_hash": "301fe7a1f26d1cca7c1776ca374a7909",
+    "mtime": 1797998330.998793,
+    "seen": 1797998489.1486983,
+    "ast_hash": "ab3de27c830356367bf7334d81d54209",
     "semantic_hash": ""
   },
   "src/components/RewardsView.tsx": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "src/components/Sidebar.tsx": {
-    "mtime": 1797925436.2530549,
-    "seen": 1797925765.539189,
-    "ast_hash": "bdf3732575764bd5f31a3327df99a710",
+    "mtime": 1797998052.6315062,
+    "seen": 1797998489.1486983,
+    "ast_hash": "452486bf3fa2f9ad57a78fb720349e9f",
     "semantic_hash": ""
   },
   "src/components/SmartImportView.tsx": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "src/services/cloudService.ts": {
-    "mtime": 1797925096.3493848,
-    "seen": 1797925765.5428379,
-    "ast_hash": "67d933fabe1431a64be8efe2ee2aa042",
+    "mtime": 1797998331.0336359,
+    "seen": 1797998489.150693,
+    "ast_hash": "e03ab0e4575b27f8787cdf6e99351168",
     "semantic_hash": ""
   },
   "src/services/friendsService.ts": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "src/types/index.ts": {
-    "mtime": 1797929489.0742633,
-    "seen": 1797929767.4897878,
-    "ast_hash": "be2b11d23880aad26ed4eb499bb4d74f",
+    "mtime": 1797998092.7813003,
+    "seen": 1797998489.1516895,
+    "ast_hash": "7a39b17c8617f9c9580fbb2e6477afc3",
     "semantic_hash": ""
   },
   "src/utils/__tests__/core.test.ts": {
@@ -774,9 +774,9 @@
     "semantic_hash": ""
   },
   "index.html": {
-    "mtime": 1797925436.0103474,
-    "seen": 1797925765.5540986,
-    "ast_hash": "9e52cf7a3bd27aad434e1105b96c8cfb",
+    "mtime": 1797998017.0143096,
+    "seen": 1797998489.1578164,
+    "ast_hash": "fc37e74f9eadfb3f114de9cb2915b1e5",
     "semantic_hash": ""
   },
   "public/robots.txt": {
@@ -942,39 +942,39 @@
     "semantic_hash": ""
   },
   "chrome-extension/icons/icon128.png": {
-    "mtime": 1797925734.1974888,
-    "seen": 1797925765.5586507,
-    "ast_hash": "aa2f29f03ae7f38e3f374d8346df56ef",
+    "mtime": 1797998017.335398,
+    "seen": 1797998489.1602712,
+    "ast_hash": "ac5297f81eda9bcbf66c70b7c688f00d",
     "semantic_hash": ""
   },
   "chrome-extension/icons/icon16.png": {
-    "mtime": 1797925734.1941848,
-    "seen": 1797925765.5586507,
-    "ast_hash": "4740b975f4c6b412a14c00b3b72d395a",
+    "mtime": 1797998017.3448992,
+    "seen": 1797998489.1602712,
+    "ast_hash": "4ce106f0eb0cff8d8d3bea49cdb15bb3",
     "semantic_hash": ""
   },
   "chrome-extension/icons/icon48.png": {
-    "mtime": 1797925734.196456,
-    "seen": 1797925765.5586507,
-    "ast_hash": "5bfa8f7a5a5e7e4982c5b3be74f82344",
+    "mtime": 1797998017.3401062,
+    "seen": 1797998489.1602712,
+    "ast_hash": "e255b4b560e549aa741b44c54b8fe501",
     "semantic_hash": ""
   },
   "public/apple-touch-icon.png": {
-    "mtime": 1797438835.3136032,
-    "seen": 1797918844.3813715,
-    "ast_hash": "88375ecb586689ab156991989159a48f",
+    "mtime": 1797998017.3295643,
+    "seen": 1797998489.1602712,
+    "ast_hash": "fc9ad24d4da2e291f7b5c40c498ec643",
     "semantic_hash": ""
   },
   "public/icon-512.png": {
-    "mtime": 1797438835.3206027,
-    "seen": 1797918844.3813715,
-    "ast_hash": "0aa36faadc693b2d3bd9a0e9054f8e31",
+    "mtime": 1797998017.3176796,
+    "seen": 1797998489.1602712,
+    "ast_hash": "d314117c5427de7d9d34962fce56f463",
     "semantic_hash": ""
   },
   "public/icon.svg": {
-    "mtime": 1797311933.2372856,
-    "seen": 1797918844.3813715,
-    "ast_hash": "e12a16114536311f224ba90c238c7225",
+    "mtime": 1797998016.9889357,
+    "seen": 1797998489.1602712,
+    "ast_hash": "ee9871778965d4a238f1ad06c97c83b6",
     "semantic_hash": ""
   },
   "public/og-card-v2.jpg": {
@@ -1113,6 +1113,48 @@
     "mtime": 1797928064.1749434,
     "seen": 1797929770.5663602,
     "ast_hash": "db9198551b00575117f4736654106350",
+    "semantic_hash": ""
+  },
+  "api/public-profile.ts": {
+    "mtime": 1797998254.0604732,
+    "seen": 1797998489.1461759,
+    "ast_hash": "f29015e042f6a66d2b3a324756f7e241",
+    "semantic_hash": ""
+  },
+  "src/components/PathFlowLogo.tsx": {
+    "mtime": 1797998016.9204543,
+    "seen": 1797998489.1486983,
+    "ast_hash": "a8f780c5398254251b634ea7c1b87c52",
+    "semantic_hash": ""
+  },
+  "src/components/PublicProfileView.tsx": {
+    "mtime": 1797998254.11302,
+    "seen": 1797998489.1486983,
+    "ast_hash": "935802f8c3488e7106cc72b4e362be97",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/stage3Features.test.ts": {
+    "mtime": 1797998399.6369097,
+    "seen": 1797998489.1516895,
+    "ast_hash": "709b4474130e8ddb4e2202446aea0dd8",
+    "semantic_hash": ""
+  },
+  "src/utils/publicProfile.ts": {
+    "mtime": 1797998399.535807,
+    "seen": 1797998489.154708,
+    "ast_hash": "67f7ef67ac5a6e5ea25516241df76f60",
+    "semantic_hash": ""
+  },
+  "src/utils/smartReplan.ts": {
+    "mtime": 1797998399.4860535,
+    "seen": 1797998489.154708,
+    "ast_hash": "0eca8f95f596b3213dd096167a5169f2",
+    "semantic_hash": ""
+  },
+  "public/favicon.svg": {
+    "mtime": 1797998016.9509757,
+    "seen": 1797998489.1602712,
+    "ast_hash": "ee9871778965d4a238f1ad06c97c83b6",
     "semantic_hash": ""
   },
   "package-lock.json": {

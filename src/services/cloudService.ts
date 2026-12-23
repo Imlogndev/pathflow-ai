@@ -654,6 +654,27 @@ export async function signUpCloudAccount(
   return { ok: true, account, data: starterData };
 }
 
+export async function syncCloudPublicProfile(
+  userId: string,
+  username: string,
+  snapshot: unknown | null
+): Promise<void> {
+  if (!supabase || !userId || !username) return;
+  try {
+    await supabase.from('public_profiles').upsert(
+      {
+        username: username.trim().toLowerCase(),
+        user_id: userId,
+        is_public: Boolean(snapshot),
+        payload: snapshot ?? {},
+      },
+      { onConflict: 'user_id' }
+    );
+  } catch {
+    // non-fatal background sync
+  }
+}
+
 export async function signOutCloudAccount(): Promise<void> {
   if (!supabase) return;
   await supabase.auth.signOut();

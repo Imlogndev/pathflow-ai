@@ -27,6 +27,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { AppData, NavTab, Roadmap, UserAccount } from '../types';
+import { PathFlowLogo } from './PathFlowLogo';
 import { AppThemeDefinition, getSidebarQuickThemes } from '../utils/themeEngine';
 import { ACCENT_STYLES } from '../utils/styles';
 import { getRoadmapStats } from '../utils/storage';
@@ -148,9 +149,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Brand header */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-zinc-200/70 dark:border-zinc-800/80">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center shadow-sm">
-            <Sparkles className="w-4 h-4" />
-          </div>
+          <PathFlowLogo size={30} className="shadow-sm rounded-lg" />
           <div className="leading-tight">
             <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               PathFlow AI

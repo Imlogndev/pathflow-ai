@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Sparkles,
   LogIn,
   UserPlus,
   ArrowRight,
@@ -22,6 +21,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { AppData, FocusStyle, UserAccount, UserMode } from '../types';
+import { PathFlowLogo } from './PathFlowLogo';
 import {
   loginWithCredentials,
   registerNewAccount,
@@ -364,9 +364,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         {/* Top Minimal Navigation Strip */}
         <div className="flex items-center justify-between gap-3 mb-4 px-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shadow-sm">
-              <Sparkles className="w-4 h-4" />
-            </div>
+            <PathFlowLogo size={32} className="shadow-sm rounded-xl" />
             <span className="text-sm font-bold tracking-tight">PathFlow AI</span>
           </div>
           {onBackToLanding && (

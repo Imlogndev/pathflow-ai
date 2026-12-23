@@ -11,6 +11,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { APP_CONFIG } from '../config/appConfig';
+import { PathFlowLogo } from './PathFlowLogo';
 import { LegalPageSlug } from '../utils/legalRoutes';
 import { UserAccount } from '../types';
 
@@ -59,6 +60,7 @@ export const LegalPagesView: React.FC<LegalPagesViewProps> = ({
             className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:text-indigo-600 dark:hover:text-indigo-400"
           >
             <ArrowLeft className="w-4 h-4" />
+            <PathFlowLogo size={22} />
             <span>Quay lại {APP_CONFIG.appName}</span>
           </button>
 

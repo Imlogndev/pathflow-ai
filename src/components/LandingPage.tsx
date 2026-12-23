@@ -21,6 +21,7 @@ import {
   COMMUNITY_ROADMAP_TEMPLATES,
   CommunityRoadmapTemplate,
 } from '../data/communityTemplates';
+import { PathFlowLogo } from './PathFlowLogo';
 
 interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register', preselectTemplateId?: string) => void;
@@ -291,9 +292,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <header className="sticky top-0 z-40 border-b border-zinc-200/70 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
           <a href="#" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shadow-xs shrink-0">
-              <Sparkles className="w-4 h-4" />
-            </div>
+            <PathFlowLogo size={32} className="shadow-xs rounded-xl" />
             <span className="font-bold text-sm sm:text-base tracking-tight truncate">
               PathFlow AI
             </span>
@@ -1064,7 +1063,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <footer className="py-7 px-4 sm:px-6 border-t border-zinc-200/70 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+            <PathFlowLogo size={20} />
             <span className="font-semibold text-zinc-800 dark:text-zinc-200">PathFlow AI</span>
             <span>· Học thông minh, làm hiệu quả, sống cân bằng.</span>
           </div>

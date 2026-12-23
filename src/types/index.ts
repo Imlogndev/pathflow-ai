@@ -341,6 +341,15 @@ export interface MonthlyRecurringEvent {
   enabled: boolean;
 }
 
+export interface PublicProfileSettings {
+  enabled: boolean;
+  bio: string;
+  showGarden: boolean;
+  showStreak: boolean;
+  showRoadmaps: boolean;
+  sharedRoadmapIds?: string[];
+}
+
 export interface UserLifestyleProfile {
   userMode?: UserMode;
   focusStyle: FocusStyle;
@@ -361,6 +370,7 @@ export interface UserLifestyleProfile {
   habits?: UserHabitProfile;
   contact?: UserContactInfo;
   notifications?: NotificationSettings;
+  publicProfile?: PublicProfileSettings;
   workShifts: WorkShiftTemplate[];
   fixedWeeklyEvents: FixedWeeklyEvent[];
   monthlyEvents: MonthlyRecurringEvent[];
