@@ -3,9 +3,44 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  :root {
+    --pf-primary: #4f46e5;
+    --pf-primary-hover: #4338ca;
+    --pf-primary-fg: #ffffff;
+  }
+
+  .dark {
+    --pf-primary: #6366f1;
+    --pf-primary-hover: #4f46e5;
+    --pf-primary-fg: #ffffff;
+  }
+
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Unified single primary button + outline secondary button tokens across all views */
+  .pf-btn-primary {
+    background-color: var(--pf-primary);
+    color: var(--pf-primary-fg);
+    transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
+  }
+  .pf-btn-primary:hover:not(:disabled) {
+    background-color: var(--pf-primary-hover);
+  }
+  .pf-btn-primary:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .pf-btn-outline {
+    background-color: transparent;
+    border-width: 1px;
+    border-style: solid;
+    border-color: rgba(161, 161, 170, 0.45);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .pf-btn-outline:hover:not(:disabled) {
+    border-color: var(--pf-primary);
   }
 
   /* Custom subtle scrollbars */
@@ -26,12 +61,27 @@
   ::-webkit-scrollbar-thumb:hover {
     background: rgba(161, 161, 170, 0.55);
   }
+
+  /* Hide horizontal scrollbar cleanly on mobile pill strips */
+  .pf-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .pf-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* ==========================================================================
    🍵 MATCHA CALM EYE-CARE THEME (Unlayered so it cleanly overrides Tailwind v4 utilities)
    Reduces harsh blue-white glare for long study & deep work sessions
    ========================================================================== */
+html[data-mood="matcha"] {
+  --pf-primary: #2f7a50;
+  --pf-primary-hover: #256340;
+  --pf-primary-fg: #ffffff;
+}
+
 html[data-mood="matcha"] body {
   background-color: #e7efe2;
   background-image:

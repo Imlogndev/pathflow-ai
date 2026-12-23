@@ -116,3 +116,20 @@ export function formatDurationVi(minutes: number): string {
 export function createId(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
+
+
+/**
+ * Single source of truth for daily task count and active focus/work minutes
+ * shared between OverviewView and TimelineView.
+ */
+export function getDayBlockStats(
+  blocks: { date: string; completed: boolean; category: string; durationMinutes: number }[],
+  dateKey: string
+): { totalCount: number; completedCount: number; activeMinutes: number } {
+  const dayBlocks = blocks.filter((b) => b.date === dateKey);
+  const completedCount = dayBlocks.filter((b) => b.completed).length;
+  const activeMinutes = dayBlocks
+    .filter((b) => b.category !== 'break')
+    .reduce((sum, b) => sum + b.durationMinutes, 0);
+  return { totalCount: dayBlocks.length, completedCount, activeMinutes };
+}

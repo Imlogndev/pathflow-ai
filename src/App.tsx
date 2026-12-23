@@ -8,11 +8,11 @@ import {
   Megaphone,
   X,
   LayoutDashboard,
-  Map,
   CalendarClock,
-  Trophy,
   RotateCcw,
   GraduationCap,
+  UserCog,
+  Plus,
 } from 'lucide-react';
 import {
   AiSettings,
@@ -284,6 +284,8 @@ export function App() {
     () => initialLocalSession.current?.data ?? null
   );
   const [bootingCloud, setBootingCloud] = useState<boolean>(isCloud);
+  const [guestBannerDismissed, setGuestBannerDismissed] = useState<boolean>(false);
+  const [mobileQuickMenuOpen, setMobileQuickMenuOpen] = useState<boolean>(false);
   const [smartReplanUndoSnapshot, setSmartReplanUndoSnapshot] = useState<TimelineBlock[] | null>(
     null
   );
@@ -2158,66 +2160,103 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Single "+" button opening a clearly labeled quick-action menu (preserves all 3 actions) */}
+          <div className="relative shrink-0">
             <button
               type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 whitespace-nowrap"
+              onClick={() => setMobileQuickMenuOpen((v) => !v)}
+              aria-expanded={mobileQuickMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Mở menu tác vụ nhanh"
+              className="min-w-[40px] min-h-[40px] rounded-xl pf-btn-outline bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 flex items-center justify-center"
             >
-              + Nhanh
+              <Plus className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('import')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${
-                activeTab === 'import'
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              }`}
-            >
-              Nhập AI
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('ai-coach')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${
-                activeTab === 'ai-coach'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-              }`}
-            >
-              AI
-            </button>
+
+            {mobileQuickMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setMobileQuickMenuOpen(false)}
+                />
+                <div className="pf-modal-enter absolute right-0 mt-2 w-56 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileQuickMenuOpen(false);
+                      setCommandPaletteOpen(true);
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between"
+                  >
+                    <span>Thêm nhanh / Lệnh nhanh</span>
+                    <span className="text-[10px] font-mono text-zinc-400">Ctrl+K</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileQuickMenuOpen(false);
+                      setActiveTab('import');
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    Nhập lịch / Quét TKB (AI)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileQuickMenuOpen(false);
+                      setActiveTab('ai-coach');
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                  >
+                    AI Cố vấn học tập
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </header>
 
-        {/* Guest Sandbox Mode Conversion Banner (Carry entire timeline into new Cloud Account!) */}
-        {isGuestAccount(activeAccount) && (
-          <div className="px-4 sm:px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-500">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="leading-snug">
-                Bạn đang dùng thử ở <strong>Chế độ Trải nghiệm (lưu trên máy)</strong> — Đăng ký miễn phí 10s để giữ nguyên lịch này &amp; đồng bộ điện thoại!
+        {/* Guest Sandbox Mode Conversion Banner — compact 1-line & dismissible on mobile */}
+        {isGuestAccount(activeAccount) && !guestBannerDismissed && (
+          <div className="px-3 sm:px-5 py-1.5 bg-indigo-600 text-white text-xs flex items-center justify-between gap-2 border-b border-indigo-500">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="truncate">
+                <span className="sm:hidden">Đang dùng thử cục bộ</span>
+                <span className="hidden sm:inline">
+                  Đang dùng thử ở <strong>Chế độ Trải nghiệm (lưu trên máy)</strong> — Đăng ký miễn phí để đồng bộ điện thoại.
+                </span>
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                guestCarryoverDataRef.current = data;
-                try {
-                  sessionStorage.setItem(GUEST_CARRYOVER_KEY, '1');
-                } catch {
-                  // ignore
-                }
-                setActiveAccount(null);
-                setData(null);
-                setAuthInitialMode('register');
-                setAuthGateView('auth');
-              }}
-              className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-white text-indigo-700 hover:bg-indigo-50 font-semibold text-xs shrink-0 transition-colors"
-            >
-              Lưu lịch này lên Cloud miễn phí →
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  guestCarryoverDataRef.current = data;
+                  try {
+                    sessionStorage.setItem(GUEST_CARRYOVER_KEY, '1');
+                  } catch {
+                    // ignore
+                  }
+                  setActiveAccount(null);
+                  setData(null);
+                  setAuthInitialMode('register');
+                  setAuthGateView('auth');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white text-indigo-700 hover:bg-indigo-50 font-semibold text-[11px] whitespace-nowrap transition-colors"
+              >
+                Lưu Cloud →
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestBannerDismissed(true)}
+                aria-label="Đóng thông báo chế độ khách"
+                className="p-1 rounded-md text-indigo-100 hover:text-white hover:bg-white/15 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -2756,31 +2795,50 @@ export function App() {
           </div>
         </main>
 
-        {/* Mobile Bottom Navigation Bar with Capacitor / iOS Safe-Area */}
+        {/* Mobile Bottom Navigation Bar — Clean 4-item Navigation (Hôm nay · Lịch · Ôn tập · Tôi) */}
         <nav
           aria-label="Điều hướng nhanh"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 pf-safe-bottom border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur px-2 py-1.5 flex items-center justify-around"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 pf-safe-bottom border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur px-2 py-1 grid grid-cols-4 gap-1"
         >
           {(
             [
-              { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-              { id: 'study-studio', label: 'Ôn thi AI', icon: GraduationCap },
-              { id: 'timeline', label: 'Timeline', icon: CalendarClock },
-              { id: 'roadmaps', label: 'Lộ trình', icon: Map },
-              { id: 'rewards', label: 'Thưởng', icon: Trophy },
-            ] as const
+              {
+                id: 'overview' as const,
+                label: 'Hôm nay',
+                icon: LayoutDashboard,
+                matches: ['overview'],
+              },
+              {
+                id: 'timeline' as const,
+                label: 'Lịch',
+                icon: CalendarClock,
+                matches: ['timeline'],
+              },
+              {
+                id: 'study-studio' as const,
+                label: 'Ôn tập',
+                icon: GraduationCap,
+                matches: ['study-studio', 'roadmaps', 'library', 'ai-coach', 'import'],
+              },
+              {
+                id: 'profile' as const,
+                label: 'Tôi',
+                icon: UserCog,
+                matches: ['profile', 'rewards', 'tree-studio', 'focus-rooms', 'admin'],
+              },
+            ]
           ).map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.id;
+            const active = item.matches.includes(activeTab);
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-medium transition-colors ${
+                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold transition-colors ${
                   active
-                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-500/10'
+                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-500/15'
                     : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
@@ -2827,12 +2885,6 @@ export function App() {
             open={upgradeModalOpen}
             onClose={() => setUpgradeModalOpen(false)}
             account={activeAccount}
-            onDemoActivatePro={(expiresAt) => {
-              handleUpdateAccount({ planTier: 'pro', planExpiresAt: expiresAt });
-              showToast(
-                `Demo Sandbox: Đã kích hoạt PathFlow Pro (đến ${expiresAt}) và lưu đơn vào Admin!`
-              );
-            }}
             onNotify={showToast}
           />
         )}

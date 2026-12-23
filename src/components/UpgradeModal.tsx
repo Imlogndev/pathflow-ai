@@ -7,13 +7,10 @@ import {
   Copy,
   Check,
   ShieldCheck,
-  Loader2,
-  Zap,
   Gift,
 } from 'lucide-react';
 import { DemoPaymentOrder, ProPlanCode, UserAccount } from '../types';
 import { PRICING_TIERS, isAccountPro } from '../utils/planLimits';
-import { addDays, createId, getTodayKey } from '../utils/date';
 import { buildReferralInviteUrl, generateReferralCode } from '../utils/referral';
 import { canShowExternalWebCheckout } from '../utils/platform';
 import { Modal } from './Modal';
@@ -41,17 +38,13 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   open,
   onClose,
   account,
-  onDemoActivatePro,
   onNotify,
 }) => {
   const isPro = isAccountPro(account);
   const allowExternalWebCheckout = canShowExternalWebCheckout();
   const [selectedPlanId, setSelectedPlanId] = useState<ProPlanCode>('pro-semester');
   const [copiedMemo, setCopiedMemo] = useState(false);
-  const [simulatingPay, setSimulatingPay] = useState(false);
-  const [sandboxSuccessOrder, setSandboxSuccessOrder] = useState<DemoPaymentOrder | null>(
-    null
-  );
+  const [sandboxSuccessOrder] = useState<DemoPaymentOrder | null>(null);
   const [livePaymentInfo, setLivePaymentInfo] = useState<{
     mode: 'live' | 'sandbox-demo';
     bankId?: string | null;
@@ -98,37 +91,6 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             : ''
         }`
       : null;
-
-  const handleSimulateSandboxPayment = () => {
-    if (simulatingPay) return;
-    setSimulatingPay(true);
-    setTimeout(() => {
-      const expiresAt = addDays(getTodayKey(), durationDays);
-      const order: DemoPaymentOrder = {
-        id: createId('ord'),
-        orderCode: `DEMO_${Date.now().toString(36).toUpperCase().slice(-6)}`,
-        planCode: selectedPlanId,
-        amountVnd,
-        status: 'paid',
-        createdAt: new Date().toISOString(),
-        username: account.username,
-      };
-      try {
-        const prev = loadDemoOrders();
-        localStorage.setItem(
-          DEMO_ORDERS_STORAGE_KEY,
-          JSON.stringify([order, ...prev].slice(0, 30))
-        );
-      } catch {
-        // Ignore storage error
-      }
-      setSandboxSuccessOrder(order);
-      setSimulatingPay(false);
-      if (onDemoActivatePro) {
-        onDemoActivatePro(expiresAt, order);
-      }
-    }, 1200);
-  };
 
   const handleCopyMemo = async () => {
     try {
@@ -340,27 +302,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                   </span>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  disabled={simulatingPay}
-                  onClick={handleSimulateSandboxPayment}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors"
-                >
-                  {simulatingPay ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang xác nhận Webhook VietQR (3s)...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="w-3.5 h-3.5" />
-                      <span>
-                        Mô phỏng thanh toán thành công (Demo Sandbox ·{' '}
-                        {amountVnd.toLocaleString('vi-VN')}đ)
-                      </span>
-                    </>
-                  )}
-                </button>
+                <div className="p-3 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-zinc-400 shrink-0" />
+                  <span>
+                    Thanh toán VietQR trực tuyến đang tạm ẩn để xác minh cổng giao dịch (client không thể tự nâng gói).
+                  </span>
+                </div>
               )}
             </div>
           </div>

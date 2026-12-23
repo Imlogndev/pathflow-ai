@@ -11,13 +11,7 @@ import {
   X,
   Command,
   Play,
-  FileUp,
-  Camera,
   Flame,
-  Users,
-  Trees,
-  CalendarClock,
-  Map as MapIcon,
   Palette,
 } from 'lucide-react';
 import {
@@ -32,6 +26,7 @@ import {
   formatDurationVi,
   formatFullDateVi,
   formatMinutesToTime,
+  getDayBlockStats,
   getTodayKey,
   getWeekDates,
 } from '../utils/date';
@@ -41,19 +36,13 @@ import { analyzeWeeklyBurnoutRisk } from '../utils/burnoutRadar';
 import { getDueFlashcards } from '../utils/srs';
 import { getRoadmapStats } from '../utils/storage';
 import {
-  getNearestExamCountdown,
-  loadStudyPacks,
-} from '../services/studyStudioService';
-import {
   ACCENT_STYLES,
   CATEGORY_STYLES,
   FOCUS_STYLE_META,
 } from '../utils/styles';
-import { LiveNowBanner } from './LiveNowBanner';
 import { PillarRingsCard } from './PillarRingsCard';
 import { EnergyWaveChart } from './EnergyWaveChart';
 import { LivingGardenScene } from './LivingGardenScene';
-import { ThemeMascotCompanion } from './ThemeMascot';
 import { ThemeMascotId } from '../utils/themeEngine';
 import {
   buildSmartReplanProposal,
@@ -123,7 +112,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenDuoIsland,
   onlineFriendsCount = 0,
   fullUnlockGarden = false,
-  activeMascot = 'none',
 }) => {
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
@@ -188,11 +176,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
   };
 
-  const weekCheckedCount = useMemo(
-    () => weekDates.filter((d) => checkedDays.includes(d)).length,
-    [weekDates, checkedDays]
-  );
-
   const [freezeTick, setFreezeTick] = useState(0);
   useEffect(() => {
     const onUpd = () => setFreezeTick((v) => v + 1);
@@ -214,10 +197,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const currentStreakDays = Math.max(streakEval.streakDays, isCheckedInToday ? 1 : 0);
   const totalShields = getTotalShields(streakEval.nextState);
-
-  const todayDateObj = new Date(`${today}T00:00:00`);
-  const monthLabel = `Tháng ${todayDateObj.getMonth() + 1}`;
-  const dayNumLabel = todayDateObj.getDate();
   const weekdayShortLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   const dueFlashcardsCount = useMemo(
     () => getDueFlashcards(roadmaps, today).length,
@@ -230,16 +209,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
 
   const effectiveHabits = useMemo(() => getEffectiveHabits(profile), [profile]);
-
-  const nearestExam = useMemo(
-    () =>
-      getNearestExamCountdown(
-        loadStudyPacks(account.id),
-        profile.termConfig?.examStartDate,
-        today
-      ),
-    [account.id, profile.termConfig?.examStartDate, today]
-  );
 
   const onboardingKey = `pathflow_onboarding_dismissed_${account.id}`;
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
@@ -291,26 +260,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     .filter((b) => b.date === today)
     .sort((a, b) => a.startMinute - b.startMinute);
 
-  const completedToday = todayBlocks.filter((b) => b.completed).length;
-  const totalTodayMinutes = todayBlocks
-    .filter((b) => b.category !== 'break')
-    .reduce((acc, b) => acc + b.durationMinutes, 0);
-
-  const allLessonStats = roadmaps.reduce(
-    (acc, rm) => {
-      const s = getRoadmapStats(rm);
-      return {
-        total: acc.total + s.totalLessons,
-        completed: acc.completed + s.completedLessons,
-      };
-    },
-    { total: 0, completed: 0 }
+  const todayStats = useMemo(
+    () => getDayBlockStats(timelineBlocks, today),
+    [timelineBlocks, today]
   );
-
-  const overallPercent =
-    allLessonStats.total === 0
-      ? 0
-      : Math.round((allLessonStats.completed / allLessonStats.total) * 100);
 
   const findNextLesson = (roadmap: Roadmap) => {
     for (const ms of roadmap.milestones) {
@@ -321,153 +274,31 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
 
   return (
-    <div className="pf-view-enter max-w-6xl mx-auto space-y-5">
-      {/* GenZ Scrapbook Greeting + 7-Day Attendance Streak Header Card */}
-      <header className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 shadow-xs space-y-3.5">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
-              Chào {account.displayName}.
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {formatFullDateVi(today)} · {FOCUS_STYLE_META[profile.focusStyle].label}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {activeMascot !== 'none' && <ThemeMascotCompanion mascot={activeMascot} />}
-            {onOpenFriends && (
-              <button
-                type="button"
-                onClick={onOpenFriends}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-200/90 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors inline-flex items-center gap-1.5"
-                title="Xem bạn bè đang online & ghép phòng học chung"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>
-                  {onlineFriendsCount > 0 ? `${onlineFriendsCount} bạn online` : 'Bạn bè'}
-                </span>
-              </button>
-            )}
-            {onOpenThemeStudio && (
-              <button
-                type="button"
-                onClick={onOpenThemeStudio}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-zinc-200/90 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200 hover:border-indigo-400 transition-colors inline-flex items-center gap-1.5"
-                title="Đổi theme Sổ Tay Pastel, Matcha, Sakura, Đêm Tối hoặc tự tạo theme riêng"
-              >
-                <Palette className="w-3.5 h-3.5 text-rose-500" />
-                <span>Đổi Theme</span>
-              </button>
-            )}
-            {onOpenCommandPalette && (
-              <button
-                type="button"
-                onClick={onOpenCommandPalette}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5"
-                title="Mở bảng lệnh nhanh (Ctrl+K)"
-              >
-                <Command className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Lệnh nhanh</span>
-              </button>
-            )}
-          </div>
+    <div className="pf-view-enter max-w-6xl mx-auto space-y-4">
+      {/* Compact 1-Line Greeting */}
+      <div className="flex items-baseline justify-between gap-2 px-0.5">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
+            Chào {account.displayName}.
+          </h1>
+          <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
+            {formatFullDateVi(today)} · {todayStats.completedCount}/{todayStats.totalCount} việc ·{' '}
+            {formatDurationVi(todayStats.activeMinutes)}
+          </p>
         </div>
+        {dueFlashcardsCount > 0 && (
+          <button
+            type="button"
+            onClick={onOpenSrsReview}
+            className="shrink-0 pf-btn-outline px-2.5 py-1 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
+          >
+            Ôn {dueFlashcardsCount} thẻ SM-2
+          </button>
+        )}
+      </div>
 
-        {/* 7-Day Attendance Streak Strip (T2 – CN) */}
-        <div className="p-2.5 sm:p-3 rounded-2xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-center shrink-0">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-rose-500">
-                {monthLabel}
-              </p>
-              <p className="text-base font-extrabold leading-tight text-zinc-900 dark:text-white tabular-nums">
-                {dayNumLabel}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
-                <Flame className="w-4 h-4 fill-current" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-zinc-900 dark:text-white leading-tight">
-                  {currentStreakDays} ngày
-                </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-                  <span>Chuỗi điểm danh</span>
-                  <span
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 whitespace-nowrap"
-                    title="Khiên Giữ Chuỗi tự động bảo vệ streak nếu bạn bận nghỉ 1 ngày (miễn phí 1 khiên/tuần)"
-                  >
-                    🛡️ {totalShields} khiên
-                  </span>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            {weekDates.map((dKey, i) => {
-              const checked = checkedDays.includes(dKey);
-              const isTodayDot = dKey === today;
-              return (
-                <div
-                  key={dKey}
-                  className={`flex flex-col items-center gap-1 px-1.5 py-1 rounded-xl ${
-                    isTodayDot ? 'bg-rose-50 dark:bg-rose-500/15' : ''
-                  }`}
-                >
-                  <span
-                    className={`text-[10px] font-bold ${
-                      isTodayDot
-                        ? 'text-rose-600 dark:text-rose-300'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    {weekdayShortLabels[i]}
-                  </span>
-                  <span
-                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold transition-all ${
-                      checked
-                        ? 'bg-rose-500 text-white shadow-2xs'
-                        : isTodayDot
-                        ? 'border-2 border-rose-400 bg-white dark:bg-zinc-900'
-                        : 'bg-zinc-200/80 dark:bg-zinc-800'
-                    }`}
-                  >
-                    {checked ? '✓' : ''}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2.5 ml-auto sm:ml-0">
-            <div className="hidden md:block text-right">
-              <p className="text-[10px] text-zinc-400">Tuần này</p>
-              <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 tabular-nums">
-                {weekCheckedCount}/7 ngày
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleDailyCheckIn}
-              disabled={isCheckedInToday}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
-                isCheckedInToday
-                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30'
-                  : 'bg-rose-500 hover:bg-rose-600 text-white shadow-xs'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{isCheckedInToday ? 'Đã điểm danh' : 'Điểm danh ngay'}</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* FOCUS NOW 1-TAP CARD + SMART DEADLINE RESCUE (Immediate Daily Retention) */}
-      <section className="rounded-3xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50/90 via-white to-emerald-50/75 dark:from-[#10182E] dark:via-[#0E1526] dark:to-[#0C1D24] p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* 1. FOCUS NOW — Top Priority Card (Single Solid Primary Button on Overview) */}
+      <section className="rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -486,7 +317,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {focusNow.durationMinutes} phút đề xuất
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white leading-snug">
+          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white leading-snug line-clamp-3">
             {focusNow.title}
           </h2>
           <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
@@ -499,10 +330,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenSanctuary(focusNow.title, focusNow.durationMinutes)}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap transition-all"
+              className="pf-btn-primary px-4 py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Bắt đầu Focus ngay</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('focus-rooms')}
+            className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <span>Phòng học chung</span>
+          </button>
+
+          {onOpenVoiceReplanner && (
+            <button
+              type="button"
+              onClick={onOpenVoiceReplanner}
+              className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>Đổi lịch giọng nói</span>
             </button>
           )}
 
@@ -510,9 +359,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => setReplanPreviewOpen(true)}
-              className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap transition-colors"
+              className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
               <span>Xếp lại hôm nay ({replanProposal.changes.length})</span>
             </button>
           )}
@@ -521,28 +370,64 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onUndoSmartReplan}
-              className="px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span>↺ Hoàn tác xếp lịch</span>
             </button>
           )}
-
-          {onOpenDuoIsland && (
-            <button
-              type="button"
-              onClick={onOpenDuoIsland}
-              className="px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-              title={duoMist ? duoMist.label : 'Lập Đảo Chung 2 người cùng bạn thân'}
-            >
-              <span>💞</span>
-              <span>
-                {primaryDuoIsland
-                  ? `${primaryDuoIsland.name} · ${primaryDuoIsland.streakDays}🔥`
-                  : 'Đảo Chung 2 người'}
-              </span>
-            </button>
-          )}
         </div>
+      </section>
+
+      {/* 2. Single-Line Compact Attendance & Streak Strip */}
+      <section className="px-3.5 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 flex items-center justify-between gap-2 overflow-x-auto">
+        <div className="flex items-center gap-2 shrink-0">
+          <Flame className="w-4 h-4 text-amber-500 fill-current shrink-0" />
+          <span className="text-xs font-extrabold text-zinc-900 dark:text-white whitespace-nowrap">
+            {currentStreakDays} ngày
+          </span>
+          <span
+            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 whitespace-nowrap"
+            title="Khiên Giữ Chuỗi bảo vệ streak khi bận nghỉ 1 ngày"
+          >
+            🛡️ {totalShields}
+          </span>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-1.5">
+          {weekDates.map((dKey, i) => {
+            const checked = checkedDays.includes(dKey);
+            const isTodayDot = dKey === today;
+            return (
+              <span
+                key={dKey}
+                title={`${weekdayShortLabels[i]} (${dKey})`}
+                className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[9px] font-bold ${
+                  checked
+                    ? 'bg-emerald-500 text-white'
+                    : isTodayDot
+                    ? 'border-2 border-indigo-500 text-indigo-600 dark:text-indigo-300'
+                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400'
+                }`}
+              >
+                {checked ? '✓' : weekdayShortLabels[i]}
+              </span>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDailyCheckIn}
+          disabled={isCheckedInToday}
+          className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            isCheckedInToday
+              ? 'border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              : 'pf-btn-outline text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900'
+          }`}
+        >
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>{isCheckedInToday ? 'Đã điểm danh' : 'Điểm danh'}</span>
+        </button>
       </section>
 
       {/* Smart Replan Before -> After Preview Modal */}
@@ -557,249 +442,82 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         onUndo={onUndoSmartReplan}
       />
 
-      {/* GenZ Pastel Washi-Tape Bento Hub: "Hôm nay học gì?" */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
-              Hôm nay học gì?
-            </h2>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
-              — Mỗi ngày một chút, đều đặn là được.
-            </span>
-          </div>
-          <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            Hôm nay: {completedToday}/{todayBlocks.length} việc xong
-          </span>
-        </div>
-
-        {/* Row 1: 4 Tactile Pastel Washi-Tape Feature Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+      {/* Secondary Quick Utilities Row — compact wrap, zero scrollbar & zero blank gap on mobile */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {onOpenDuoIsland && (
           <button
             type="button"
-            onClick={() => onNavigateTab('focus-rooms')}
-            className="group relative rounded-3xl p-4 pt-5 text-left border border-sky-200/90 dark:border-sky-500/25 bg-gradient-to-br from-[#e2f1ff] to-[#f1f8ff] dark:from-sky-950/50 dark:to-zinc-900/90 hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between min-h-[142px]"
+            onClick={onOpenDuoIsland}
+            className="pf-btn-outline px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+            title={duoMist ? duoMist.label : 'Đảo Chung 2 người'}
           >
-            <span className="pf-washi-tape bg-sky-400/75" />
-            <div>
-              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300">
-                5 PHÒNG LIVE
-              </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1.5">
-                Focus Room
-              </h3>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
-                Học chung, chia sẻ link mời &amp; bật nhạc Piano mưa cực chill
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-3">
-              <span className="text-[11px] font-bold text-sky-700 dark:text-sky-300 inline-flex items-center gap-1">
-                Vào sảnh <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 flex items-center justify-center shadow-2xs">
-                <Users className="w-4.5 h-4.5" />
-              </span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigateTab('study-studio')}
-            className="group relative rounded-3xl p-4 pt-5 text-left border border-violet-200/90 dark:border-violet-500/25 bg-gradient-to-br from-[#efe7ff] to-[#f7f3ff] dark:from-violet-950/50 dark:to-zinc-900/90 hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between min-h-[142px]"
-          >
-            <span className="pf-washi-tape bg-violet-400/75" />
-            <div>
-              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300">
-                {dueFlashcardsCount > 0 ? `${dueFlashcardsCount} THẺ ĐẾN HẠN` : 'AI NOTEBOOK'}
-              </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1.5">
-                Phòng Ôn Thi AI
-              </h3>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
-                Thả slide PDF → tóm tắt, tạo đề thi thử &amp; Flashcard SM-2
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-3">
-              <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 inline-flex items-center gap-1">
-                Ôn ngay <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300 flex items-center justify-center shadow-2xs">
-                <FileUp className="w-4.5 h-4.5" />
-              </span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigateTab('tree-studio')}
-            className="group relative rounded-3xl p-4 pt-5 text-left border border-orange-200/90 dark:border-orange-500/25 bg-gradient-to-br from-[#ffecdf] to-[#fff5ee] dark:from-orange-950/45 dark:to-zinc-900/90 hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between min-h-[142px]"
-          >
-            <span className="pf-washi-tape bg-orange-400/75" />
-            <div>
-              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300">
-                5 KIỂU CÂY
-              </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1.5">
-                Trồng cây của tôi
-              </h3>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
-                Tùy chỉnh cây, đổi nền trời sao &amp; hiệu ứng tuyết rơi
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-3">
-              <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300 inline-flex items-center gap-1">
-                Tùy chỉnh <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-orange-500/20 text-orange-600 dark:text-orange-300 flex items-center justify-center shadow-2xs">
-                <Trees className="w-4.5 h-4.5" />
-              </span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigateTab('timeline')}
-            className="group relative rounded-3xl p-4 pt-5 text-left border border-emerald-200/90 dark:border-emerald-500/25 bg-gradient-to-br from-[#dff6ea] to-[#effbf4] dark:from-emerald-950/45 dark:to-zinc-900/90 hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between min-h-[142px]"
-          >
-            <span className="pf-washi-tape bg-emerald-400/75" />
-            <div>
-              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-                {todayBlocks.length} KHUNG GIỜ
-              </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1.5">
-                Timeline hôm nay
-              </h3>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
-                Xếp lịch AI 0.5s cân bằng Học · Làm · Đi chơi · Nghỉ ngơi
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-3">
-              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
-                Mở lịch <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-              <span className="pf-icon-badge w-9 h-9 rounded-2xl bg-white/85 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shadow-2xs">
-                <CalendarClock className="w-4.5 h-4.5" />
-              </span>
-            </div>
-          </button>
-        </div>
-
-        {/* Row 2: 3 Wider Pastel Washi-Tape Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-0.5">
-          <button
-            type="button"
-            onClick={() => onNavigateTab('roadmaps')}
-            className="group relative rounded-3xl p-4 pt-5 text-left border border-rose-200/90 dark:border-rose-500/25 bg-gradient-to-br from-[#ffe8ef] to-[#fff4f7] dark:from-rose-950/45 dark:to-zinc-900/90 hover:-translate-y-0.5 hover:shadow-md transition-all flex items-center justify-between gap-3"
-          >
-            <span className="pf-washi-tape bg-rose-400/75" />
-            <div className="min-w-0">
-              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
-                {roadmaps.length} LỘ TRÌNH · {overallPercent}%
-              </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1">
-                Lộ trình &amp; Dự án
-              </h3>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5">
-                Chia nhỏ từng chặng học tập &amp; KPI dễ theo dõi
-              </p>
-            </div>
-            <span className="w-10 h-10 rounded-2xl bg-white/85 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0 shadow-2xs">
-              <MapIcon className="w-5 h-5" />
+            <span>💞</span>
+            <span>
+              {primaryDuoIsland
+                ? `${primaryDuoIsland.name} · ${primaryDuoIsland.streakDays}🔥`
+                : 'Đảo Chung'}
             </span>
           </button>
-
+        )}
+        {onOpenFriends && (
           <button
             type="button"
-            onClick={() => onNavigateTab('import')}
-            className="group relative rounded-3xl p-4 pt-5 text-left border border-amber-200/90 dark:border-amber-500/25 bg-gradient-to-br from-[#fdf4dc] to-[#fffaf0] dark:from-amber-950/45 dark:to-zinc-900/90 hover:-translate-y-0.5 hover:shadow-md transition-all flex items-center justify-between gap-3"
+            onClick={onOpenFriends}
+            className="pf-btn-outline px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <span className="pf-washi-tape bg-amber-400/75" />
-            <div className="min-w-0">
-              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">
-                QUÉT ẢNH AI
-              </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1">
-                Quét TKB &amp; Ca làm
-              </h3>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5">
-                Thả ảnh TKB tự động tách lịch, né ca làm thêm
-              </p>
-            </div>
-            <span className="w-10 h-10 rounded-2xl bg-white/85 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0 shadow-2xs">
-              <Camera className="w-5 h-5" />
-            </span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <span>{onlineFriendsCount > 0 ? `${onlineFriendsCount} bạn online` : 'Bạn bè'}</span>
           </button>
-
+        )}
+        {onOpenThemeStudio && (
           <button
             type="button"
-            onClick={() => onNavigateTab(nearestExam ? 'study-studio' : 'ai-coach')}
-            className="group relative rounded-3xl p-4 pt-5 text-left border border-indigo-200/90 dark:border-indigo-500/25 bg-gradient-to-br from-[#e7ecff] to-[#f4f6ff] dark:from-indigo-950/45 dark:to-zinc-900/90 hover:-translate-y-0.5 hover:shadow-md transition-all flex items-center justify-between gap-3"
+            onClick={onOpenThemeStudio}
+            className="pf-btn-outline px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <span className="pf-washi-tape bg-indigo-400/75" />
-            <div className="min-w-0">
-              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
-                {nearestExam ? `CÒN ${nearestExam.daysLeft} NGÀY THI` : 'TRỢ LÝ GEMINI AI'}
-              </span>
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white mt-1 line-clamp-2 leading-snug">
-                {nearestExam ? nearestExam.title : 'AI Cố vấn & Kỳ thi'}
-              </h3>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5 truncate">
-                {nearestExam
-                  ? `Mục tiêu ngày ${nearestExam.examDate} · Ôn nước rút`
-                  : 'Hỏi chiến lược ôn thi & cân bằng lịch trình'}
-              </p>
-            </div>
-            <span className="w-10 h-10 rounded-2xl bg-white/85 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0 shadow-2xs">
-              <Sparkles className="w-5 h-5" />
-            </span>
+            <Palette className="w-3.5 h-3.5 text-zinc-500" />
+            <span>Đổi Theme</span>
           </button>
-        </div>
-      </section>
+        )}
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="pf-btn-outline px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Command className="w-3.5 h-3.5 text-zinc-500" />
+            <span>Lệnh nhanh</span>
+          </button>
+        )}
+      </div>
 
-      {/* BENTO ROW 1: Live Now Aurora Command Card (7 cols) + Apple-Watch 4-Pillar Concentric Rings (5 cols) */}
+      {/* BENTO ROW 1: 4-Pillar Concentric Rings + Illustrated Floating Island Garden */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-7">
-          {onOpenSanctuary && onOpenVoiceReplanner && (
-            <LiveNowBanner
-              blocks={timelineBlocks}
-              onOpenSanctuary={onOpenSanctuary}
-              onOpenVoiceReplanner={onOpenVoiceReplanner}
-              completedToday={completedToday}
-              totalToday={todayBlocks.length}
-              totalTodayMinutes={totalTodayMinutes}
-              roadmapPercent={overallPercent}
-              dueFlashcardsCount={dueFlashcardsCount}
-              onOpenSrsReview={onOpenSrsReview}
-            />
-          )}
-        </div>
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-6">
           <PillarRingsCard
             balanceScore={breakdown.balanceScore}
             minutes={breakdown.minutes}
             focusLabel={FOCUS_STYLE_META[profile.focusStyle].label}
           />
         </div>
-      </div>
-
-      {/* BENTO ROW 2: 24h Biological Energy Wave SVG + Burnout Pill (7 cols) + Illustrated 2D Floating Island Garden (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-7">
-          <EnergyWaveChart
-            chronotype={effectiveHabits.chronotype}
-            blocks={timelineBlocks}
-            burnout={burnout}
-            onSelectBlockFocus={onOpenSanctuary}
-            onRebalanceWeek={onRebalanceWeek}
-          />
-        </div>
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-6">
           <LivingGardenScene
             userId={account.id}
             fullUnlock={fullUnlockGarden}
             onOpenSanctuary={() => onOpenSanctuary?.()}
           />
         </div>
+      </div>
+
+      {/* BENTO ROW 2: 24h Biological Energy Wave SVG + Burnout Pill */}
+      <div>
+        <EnergyWaveChart
+          chronotype={effectiveHabits.chronotype}
+          blocks={timelineBlocks}
+          burnout={burnout}
+          onSelectBlockFocus={onOpenSanctuary}
+          onRebalanceWeek={onRebalanceWeek}
+        />
       </div>
 
       {/* Compact First-Run Checklist (Auto-hides once completed or dismissed) */}
@@ -874,7 +592,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 Lịch trình hôm nay
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {completedToday}/{todayBlocks.length} khung giờ hoàn thành · Bấm ▶ để vào Phòng Focus ngay
+                {todayStats.completedCount}/{todayStats.totalCount} việc ·{' '}
+                {formatDurationVi(todayStats.activeMinutes)} · Bấm ▶ để vào Phòng Focus ngay
               </p>
             </div>
             <button

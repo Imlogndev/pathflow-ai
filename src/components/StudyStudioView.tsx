@@ -504,7 +504,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            Phòng Ôn Thi AI · Study Studio (NotebookLM Style)
+            Phòng Ôn Thi AI · Study Studio
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 mt-0.5">
             Thả Slide PDF → Tóm tắt, Hỏi đáp AI, Thi thử &amp; Lịch ôn
@@ -1406,7 +1406,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleScheduleExamBlocks(activePack)}
-                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 inline-flex items-center gap-1.5"
+                          className="pf-btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5"
                         >
                           <CalendarPlus className="w-3.5 h-3.5" />
                           <span>Xem trước lịch ôn</span>
@@ -1419,7 +1419,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                             trackFunnelEvent('flashcards_approved', { source: 'study_studio' });
                             onSavePackToRoadmap(activePack);
                           }}
-                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+                          className="pf-btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
                         >
                           <Brain className="w-3.5 h-3.5" />
                           <span>Duyệt &amp; lưu kho SM-2</span>

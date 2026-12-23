@@ -179,11 +179,36 @@ export function buildGuestWorkspaceFromWizard(input: GuestWizardInput): {
 
   const weekRes = generateBalancedWeekSchedule(profile, [primaryRoadmap], today);
 
+  // Defensive zero-overlap pass for guest starter schedule
+  const byDate = new Map<string, typeof weekRes.blocks>();
+  for (const blk of weekRes.blocks) {
+    const list = byDate.get(blk.date) ?? [];
+    list.push(blk);
+    byDate.set(blk.date, list);
+  }
+  const cleanBlocks: typeof weekRes.blocks = [];
+  for (const list of byDate.values()) {
+    const sorted = [...list].sort((a, b) => a.startMinute - b.startMinute);
+    let lastEnd = -1;
+    for (const blk of sorted) {
+      if (blk.startMinute < lastEnd) {
+        const shiftedStart = Math.min(23 * 60 - blk.durationMinutes, lastEnd + 15);
+        if (shiftedStart >= lastEnd) {
+          cleanBlocks.push({ ...blk, startMinute: shiftedStart });
+          lastEnd = shiftedStart + blk.durationMinutes;
+        }
+      } else {
+        cleanBlocks.push(blk);
+        lastEnd = blk.startMinute + blk.durationMinutes;
+      }
+    }
+  }
+
   const data: AppData = {
     version: 1,
     profile,
     roadmaps: [primaryRoadmap],
-    timelineBlocks: weekRes.blocks,
+    timelineBlocks: cleanBlocks,
     aiSettings: {
       geminiApiKey: '',
       model: 'gemini-3.8-flash',

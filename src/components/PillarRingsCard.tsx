@@ -56,7 +56,7 @@ export const PillarRingsCard: React.FC<PillarRingsCardProps> = ({
   focusLabel,
 }) => {
   return (
-    <div className="h-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-5 shadow-xs flex flex-col justify-between gap-4">
+    <div className="h-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-5 shadow-xs flex flex-col gap-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -71,7 +71,7 @@ export const PillarRingsCard: React.FC<PillarRingsCardProps> = ({
         </span>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex-1 flex items-center gap-4">
         {/* Apple Watch Style Concentric Activity Rings SVG */}
         <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
           <svg

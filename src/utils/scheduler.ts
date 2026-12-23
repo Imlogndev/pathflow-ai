@@ -1135,7 +1135,7 @@ export function generateBalancedWeekSchedule(
           generated.push({
             id: createId('tb'),
             date: dk,
-            title: `Ôn ngắt quãng (+24h): ${prevTopic.title.slice(0, 48)}`,
+            title: `Ôn ngắt quãng (+24h): ${prevTopic.title}`,
             description:
               'Spaced Repetition (Cepeda et al., 2006): Ôn lại sau 1 đêm ngủ giúp nhân đôi độ bền trí nhớ. Bấm "Học ngay" để mở lại Flashcard & Bài tập của bài này!',
             startMinute: rs,

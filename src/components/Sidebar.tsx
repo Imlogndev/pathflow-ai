@@ -68,13 +68,10 @@ const PRIMARY_NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
 }[] = [
-  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'focus-rooms', label: 'Focus Room', icon: Users, badge: 'Live' },
-  { id: 'tree-studio', label: 'Trồng cây của tôi', icon: Trees },
-  { id: 'study-studio', label: 'Phòng Ôn Thi AI', icon: GraduationCap, badge: 'Mới' },
-  { id: 'timeline', label: 'Timeline hằng ngày', icon: CalendarClock },
-  { id: 'roadmaps', label: 'Lộ trình & Dự án', icon: Map },
-  { id: 'ai-coach', label: 'AI Cố vấn', icon: Sparkles, badge: 'AI' },
+  { id: 'overview', label: 'Hôm nay', icon: LayoutDashboard },
+  { id: 'timeline', label: 'Lịch', icon: CalendarClock },
+  { id: 'study-studio', label: 'Ôn tập', icon: GraduationCap },
+  { id: 'profile', label: 'Tôi', icon: UserCog },
 ];
 
 const COMPACT_UTILITY_ITEMS: {
@@ -82,10 +79,13 @@ const COMPACT_UTILITY_ITEMS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
+  { id: 'focus-rooms', label: 'Focus Room', icon: Users },
+  { id: 'tree-studio', label: 'Đảo Cây', icon: Trees },
+  { id: 'roadmaps', label: 'Lộ trình', icon: Map },
+  { id: 'ai-coach', label: 'AI Cố vấn', icon: Sparkles },
   { id: 'import', label: 'Quét TKB', icon: FileUp },
   { id: 'library', label: 'Kho mẫu', icon: Library },
   { id: 'rewards', label: 'Thưởng', icon: Trophy },
-  { id: 'profile', label: 'Hồ sơ', icon: UserCog },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -108,7 +108,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onExportJson,
   onImportJson,
   onLogout,
-  onOpenUpgrade,
   canInstallPwa,
   onInstallPwa,
   mobileOpen,
@@ -118,6 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [roadmapsExpanded, setRoadmapsExpanded] = useState(false);
+  const [utilitiesExpanded, setUtilitiesExpanded] = useState(false);
 
   // Close mobile drawer on Escape & lock background scroll when open
   useEffect(() => {
@@ -325,56 +325,71 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Tiện ích nhanh
-          </p>
-          <div className="grid grid-cols-2 gap-1">
-            {COMPACT_UTILITY_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
+          <button
+            type="button"
+            onClick={() => setUtilitiesExpanded((v) => !v)}
+            aria-expanded={utilitiesExpanded}
+            className="w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 transition-colors"
+          >
+            <span>Tiện ích nhanh</span>
+            {utilitiesExpanded ? (
+              <ChevronDown className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5" />
+            )}
+          </button>
+
+          {utilitiesExpanded && (
+            <>
+              <div className="grid grid-cols-2 gap-1">
+                {COMPACT_UTILITY_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeTab(item.id);
+                        onCloseMobile();
+                      }}
+                      className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
+                        active
+                          ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
+                          : 'text-zinc-600 dark:text-zinc-400 bg-white/60 dark:bg-zinc-950/40 border border-zinc-200/70 dark:border-zinc-800 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
+                      }`}
+                    >
+                      <Icon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          active ? 'text-indigo-300 dark:text-indigo-600' : ''
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {onOpenFriends && (
                 <button
-                  key={item.id}
                   type="button"
                   onClick={() => {
-                    onChangeTab(item.id);
+                    onOpenFriends();
                     onCloseMobile();
                   }}
-                  className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
-                    active
-                      ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 dark:text-zinc-400 bg-white/60 dark:bg-zinc-950/40 border border-zinc-200/70 dark:border-zinc-800 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  }`}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 transition-colors"
                 >
-                  <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      active ? 'text-indigo-300 dark:text-indigo-600' : ''
-                    }`}
-                  />
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-300 shrink-0" />
+                    <span className="truncate">Bạn bè ({totalFriendsCount})</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    {onlineFriendsCount} online
+                  </span>
                 </button>
-              );
-            })}
-          </div>
-
-          {onOpenFriends && (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenFriends();
-                onCloseMobile();
-              }}
-              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 transition-colors"
-            >
-              <span className="flex items-center gap-1.5 min-w-0">
-                <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-300 shrink-0" />
-                <span className="truncate">Bạn bè ({totalFriendsCount})</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {onlineFriendsCount} online
-              </span>
-            </button>
+              )}
+            </>
           )}
 
           {account.role === 'admin' && (
@@ -410,20 +425,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer actions */}
       <div className="p-3 border-t border-zinc-200/70 dark:border-zinc-800/80 space-y-1.5">
-        {/* Free / Pro Plan & AI Quota Pill */}
-        <button
-          type="button"
-          onClick={onOpenUpgrade}
-          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition-colors ${
+        {/* Read-only AI Quota / Pro Status Pill (Payment button hidden until live webhook is verified) */}
+        <div
+          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border ${
             quota.isPro
-              ? 'border-amber-200/80 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 hover:bg-amber-100/70'
-              : 'border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100/70'
+              ? 'border-amber-200/80 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200'
+              : 'border-zinc-200/80 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300'
           }`}
         >
           <span className="flex items-center gap-1.5 min-w-0">
-            <Crown className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+            <Crown className={`w-3.5 h-3.5 shrink-0 ${quota.isPro ? 'text-amber-500' : 'text-zinc-400'}`} />
             <span className="truncate">
-              {quota.isPro ? 'PathFlow Pro' : 'Nâng cấp Pro'}
+              {quota.isPro ? 'PathFlow Pro' : 'Gói Miễn phí'}
             </span>
           </span>
           <span className="text-[10px] font-semibold shrink-0 opacity-90">
@@ -431,7 +444,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ? 'Không giới hạn'
               : `${quota.remaining}/${quota.limit} AI`}
           </span>
-        </button>
+        </div>
 
         {canInstallPwa && onInstallPwa && (
           <button

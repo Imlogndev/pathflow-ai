@@ -47,6 +47,7 @@ import {
   formatMinutesToTime,
   formatShortDateVi,
   formatWeekdayShort,
+  getDayBlockStats,
   getTodayKey,
   getWeekDates,
   parseDateKey,
@@ -232,6 +233,21 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const [showBacklog, setShowBacklog] = useState(true);
   const [openMenu, setOpenMenu] = useState<'ai' | 'tools' | null>(null);
   const [replanPreviewOpen, setReplanPreviewOpen] = useState(false);
+  const [showDragHint, setShowDragHint] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('pathflow_timeline_hint_seen_v1') !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const dismissDragHint = () => {
+    setShowDragHint(false);
+    try {
+      localStorage.setItem('pathflow_timeline_hint_seen_v1', '1');
+    } catch {
+      // ignore
+    }
+  };
   const [draggingWeekBlockId, setDraggingWeekBlockId] = useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
 
@@ -402,10 +418,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     });
   };
 
-  const completedCount = allDayBlocks.filter((b) => b.completed).length;
-  const focusMinutes = allDayBlocks
-    .filter((b) => b.category !== 'break')
-    .reduce((sum, b) => sum + b.durationMinutes, 0);
+  const dayStats = useMemo(
+    () => getDayBlockStats(blocks, selectedDate),
+    [blocks, selectedDate]
+  );
+  const completedCount = dayStats.completedCount;
+  const focusMinutes = dayStats.activeMinutes;
 
   const pendingLessons = useMemo(() => {
     const list: { roadmap: Roadmap; milestoneId: string; milestoneTitle: string; lesson: LessonItem }[] = [];
@@ -513,22 +531,22 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     selectedDate === today && nowMinutes >= MIN_START_MINUTE && nowMinutes <= MAX_END_MINUTE;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-4">
-      {/* CLEAN NOTION-CALENDAR / CRON TOP TOOLBAR (4 crisp controls instead of 13 cluttered pills!) */}
+    <div className="max-w-6xl mx-auto space-y-2.5 sm:space-y-4">
+      {/* CLEAN TOP TOOLBAR — Ultra-compact on Mobile 390x844 so hourly grid starts in top half */}
       <header
         ref={menuContainerRef}
-        className="flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        className="flex flex-wrap items-center justify-between gap-2 sm:gap-3"
       >
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+        <div className="min-w-0 flex items-center justify-between gap-2 lg:block">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            <h1 className="text-base sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap">
               {formatFullDateVi(selectedDate)}
             </h1>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 tabular-nums">
-              {completedCount}/{allDayBlocks.length} việc · {formatDurationVi(focusMinutes)}
+            <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 tabular-nums whitespace-nowrap">
+              {completedCount}/{dayStats.totalCount} việc · {formatDurationVi(focusMinutes)}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <div className="hidden sm:flex flex-wrap items-center gap-2 mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="inline-flex items-center gap-1">
               <Brain className="w-3 h-3 text-indigo-500" />
               {phaseInfo.shortLabel} · {protocolMeta.shortLabel}
@@ -558,9 +576,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           </div>
         </div>
 
-        {/* Right: 4 Focused Controls */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* 1. Compact Date Stepper + Day/Week Segmented Switch */}
+        {/* Right Controls: wraps cleanly when desktop width is tight; Mobile keeps [← Hôm nay →] + [⋯] */}
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+          {/* 1. Compact Date Stepper */}
           <div className="inline-flex items-center rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5 shadow-2xs">
             <button
               type="button"
@@ -590,7 +608,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </button>
           </div>
 
-          <div className="inline-flex items-center rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5 shadow-2xs">
+          <div className="hidden sm:inline-flex items-center rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5 shadow-2xs">
             <button
               type="button"
               onClick={() => setViewMode('day')}
@@ -617,14 +635,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </button>
           </div>
 
-          {/* Smart Replan Today Button — shown ONLY when today has missed incomplete movable blocks */}
+          {/* Smart Replan Today Button — outline style (desktop inline; mobile also accessible inside ⋯) */}
           {replanProposal.changes.length > 0 && onApplySmartReplan && (
             <button
               type="button"
               onClick={() => setReplanPreviewOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-zinc-950 shadow-xs whitespace-nowrap transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold pf-btn-outline bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 whitespace-nowrap"
             >
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
               <span>Xếp lại hôm nay ({replanProposal.changes.length})</span>
             </button>
           )}
@@ -633,7 +651,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={onUndoSmartReplan}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 whitespace-nowrap transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold pf-btn-outline bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
               title="Hoàn tác lần xếp lại hôm nay vừa rồi"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -641,14 +659,14 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </button>
           )}
 
-          {/* 2. Smart AI Schedule Dropdown (consolidates 5 AI actions into 1 crisp menu) */}
-          <div className="relative">
+          {/* 2. Smart AI Schedule Dropdown (desktop inline; mobile folded into ⋯) */}
+          <div className="relative hidden sm:block">
             <button
               type="button"
               onClick={() => setOpenMenu((m) => (m === 'ai' ? null : 'ai'))}
               aria-expanded={openMenu === 'ai'}
               aria-haspopup="menu"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-200/90 dark:border-indigo-500/35 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-500/25 shadow-2xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold pf-btn-outline bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 shadow-2xs"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>AI Xếp lịch</span>
@@ -773,6 +791,42 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
             {openMenu === 'tools' && (
               <div className="pf-modal-enter absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
+                {/* Mobile-folded secondary controls inside ⋯ */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setViewMode((m) => (m === 'day' ? 'week' : 'day'));
+                  }}
+                  className="sm:hidden w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                >
+                  <LayoutGrid className="w-4 h-4 text-indigo-500" />
+                  <span>{viewMode === 'day' ? 'Xem lịch 7 ngày' : 'Xem theo ngày'}</span>
+                </button>
+                {replanProposal.changes.length > 0 && onApplySmartReplan && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setReplanPreviewOpen(true);
+                    }}
+                    className="sm:hidden w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/15 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Zap className="w-4 h-4 text-amber-500" />
+                    <span>Xếp lại hôm nay ({replanProposal.changes.length})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onAutoGenerateWeek(false);
+                  }}
+                  className="sm:hidden w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15 flex items-center gap-2.5 transition-colors"
+                >
+                  <Sparkles className="w-4 h-4 text-indigo-500" />
+                  <span>AI Tự xếp lịch tuần</span>
+                </button>
                 {onOpenSanctuary && (
                   <button
                     type="button"
@@ -837,11 +891,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             )}
           </div>
 
-          {/* 4. Single Solid Primary Action */}
+          {/* 4. Single Solid Primary Action (Desktop inline; Mobile uses Floating "+" FAB) */}
           <button
             type="button"
             onClick={() => onCreateBlockAt(selectedDate, 9 * 60)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:opacity-90 shadow-xs transition-all active:scale-[0.98]"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold pf-btn-primary shadow-xs"
             title="Thêm khung giờ mới (Phím N)"
           >
             <Plus className="w-4 h-4" />
@@ -852,7 +906,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
       {/* Conflict Auto-Resolve Alert (Only shown when an actual overlap exists!) */}
       {fixedConflictsToday.length > 0 && (
-        <div className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/75 dark:bg-amber-950/25 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/75 dark:bg-amber-950/25 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
@@ -863,7 +917,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           <button
             type="button"
             onClick={() => handleAutoResolveConflict(fixedConflictsToday[0].flexBlock)}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold pf-btn-outline bg-white dark:bg-zinc-900 text-amber-800 dark:text-amber-200"
           >
             <Wand2 className="w-3.5 h-3.5" />
             <span>Tự dời sang khung trống</span>
@@ -950,9 +1004,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         </button>
       </div>
 
-      {/* CLEAN 5-PILL 4-PILLAR FILTER BAR + BACKLOG DRAWER TOGGLE */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* CLEAN 5-PILL 4-PILLAR FILTER BAR — single horizontal scrollable row, hidden scrollbar on mobile */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap pb-0.5 min-w-0 pf-no-scrollbar">
           {PILLAR_FILTERS.map((pf) => {
             const active = pillarFilter === pf.id;
             const count =
@@ -964,7 +1018,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 key={pf.id}
                 type="button"
                 onClick={() => setPillarFilter(pf.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all ${
                   active
                     ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-2xs'
                     : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -1165,14 +1219,26 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               showBacklog ? 'lg:col-span-8' : 'lg:col-span-12'
             } rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden transition-all`}
           >
-            <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-              <span>
-                Bấm ô trống để thêm · Kéo thẻ để dời giờ · Kéo mép dưới để đổi thời lượng
-              </span>
-              <span className="hidden sm:inline font-mono text-[10px] text-zinc-400">
-                ← / → đổi ngày · T hôm nay · N thêm việc
-              </span>
-            </div>
+            {showDragHint && (
+              <div className="px-3.5 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span>
+                  Bấm ô trống để thêm · Kéo thẻ để dời giờ · Kéo mép dưới để đổi thời lượng
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="hidden sm:inline font-mono text-[10px] text-zinc-400">
+                    ← / → đổi ngày · T hôm nay · N thêm việc
+                  </span>
+                  <button
+                    type="button"
+                    onClick={dismissDragHint}
+                    aria-label="Ẩn hướng dẫn kéo thả"
+                    className="px-1.5 py-0.5 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div
               ref={canvasScrollRef}
@@ -1298,10 +1364,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                               </button>
 
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
                                   <p
-                                    className={`text-xs sm:text-[13px] font-semibold leading-snug ${
-                                      isTall ? 'line-clamp-2' : 'truncate'
+                                    className={`text-xs sm:text-[13px] font-semibold leading-tight min-w-0 flex-1 ${
+                                      isTall && totalCols === 1 ? 'line-clamp-2' : 'truncate'
                                     } ${
                                       block.completed
                                         ? 'line-through text-zinc-500 dark:text-zinc-400'
@@ -1311,7 +1377,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                     {block.title}
                                   </p>
                                   {isCompact && (
-                                    <span className="shrink-0 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                    <span className="shrink-0 whitespace-nowrap text-[10px] sm:text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                                       {formatMinutesToTime(block.startMinute)} ·{' '}
                                       {formatDurationVi(block.durationMinutes)}
                                     </span>
@@ -1319,27 +1385,29 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                 </div>
 
                                 {!isCompact && (
-                                  <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5 leading-none">
-                                    <span>
+                                  <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1 leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                                    <span className="whitespace-nowrap">
                                       {formatMinutesToTime(block.startMinute)}–
                                       {formatMinutesToTime(
                                         block.startMinute + block.durationMinutes
                                       )}
                                     </span>
-                                    <span>·</span>
-                                    <span>{formatDurationVi(block.durationMinutes)}</span>
+                                    <span className="shrink-0">·</span>
+                                    <span className="whitespace-nowrap">
+                                      {formatDurationVi(block.durationMinutes)}
+                                    </span>
                                     {block.linkedRoadmapId && (
-                                      <BookOpen className="w-3 h-3 text-indigo-500" />
+                                      <BookOpen className="w-3 h-3 text-indigo-500 shrink-0" />
                                     )}
                                   </p>
                                 )}
                               </div>
                             </div>
 
-                            {/* Quiet Hover Actions (always accessible on touch & keyboard focus) */}
+                            {/* Quiet Hover Actions — overlay on desktop hover so they never squeeze card text */}
                             <div
                               onPointerDown={(e) => e.stopPropagation()}
-                              className="flex items-center gap-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0"
+                              className="flex items-center gap-1 shrink-0 [@media(hover:hover)]:absolute [@media(hover:hover)]:right-1.5 [@media(hover:hover)]:top-1/2 [@media(hover:hover)]:-translate-y-1/2 [@media(hover:hover)]:bg-white/95 [@media(hover:hover)]:dark:bg-zinc-900/95 [@media(hover:hover)]:shadow-sm [@media(hover:hover)]:rounded-lg [@media(hover:hover)]:px-1 [@media(hover:hover)]:py-0.5 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
                             >
                               {!block.completed && onOpenSanctuary && (
                                 <button
@@ -1539,6 +1607,17 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           )}
         </div>
       )}
+
+      {/* Mobile Floating "+" Primary Action Button (above 4-item bottom nav) */}
+      <button
+        type="button"
+        onClick={() => onCreateBlockAt(selectedDate, 9 * 60)}
+        aria-label="Thêm việc mới"
+        title="Thêm việc mới"
+        className="sm:hidden fixed right-4 bottom-20 z-30 w-12 h-12 rounded-full pf-btn-primary shadow-lg flex items-center justify-center"
+      >
+        <Plus className="w-5 h-5" />
+      </button>
 
       <SmartReplanPreviewModal
         open={replanPreviewOpen}
