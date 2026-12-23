@@ -1,5 +1,6 @@
 import { AppData, Roadmap } from '../types';
 import { getTodayKey } from './date';
+import { normalizeCompanionPetSettings } from '../data/petQuotes';
 
 export function exportAppDataToJson(data: AppData, username = 'user'): void {
   // Never export raw API key in backup file for safety
@@ -75,6 +76,9 @@ export function validateImportedData(raw: unknown, currentData: AppData): AppDat
         monthlyEvents: Array.isArray(rawProfile.monthlyEvents)
           ? rawProfile.monthlyEvents
           : currentData.profile.monthlyEvents,
+        companionPet: rawProfile.companionPet
+          ? normalizeCompanionPetSettings(rawProfile.companionPet)
+          : currentData.profile.companionPet,
       }
     : currentData.profile;
 

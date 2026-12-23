@@ -162,8 +162,8 @@ export const ISLAND_PETS_CATALOG: IslandPetSpec[] = [
     id: 'lofi-cat',
     emoji: '🐱',
     label: 'Mèo Cam Lo-Fi',
-    unlockCost: 180,
-    description: 'Chú mèo cam lim dim nằm canh đảo cây của bạn suốt ngày đêm.',
+    unlockCost: 0,
+    description: 'Chú mèo cam lim dim đồng hành miễn phí cùng bạn trên màn Hôm nay và Đảo Cây.',
   },
   {
     id: 'matcha-fox',
@@ -180,6 +180,8 @@ export const ISLAND_PETS_CATALOG: IslandPetSpec[] = [
     description: 'Chú cú đeo tai nghe đồng hành cùng những phiên cày đêm.',
   },
 ];
+
+export const DEFAULT_FREE_PETS: IslandPetId[] = ['lofi-cat'];
 
 export const DEFAULT_FREE_SPECIES: TreeSpeciesId[] = [
   'sprout',
@@ -216,16 +218,24 @@ export function loadGardenUnlocks(userId: string): GardenUnlockState {
   try {
     const raw = localStorage.getItem(`${UNLOCK_PREFIX}${userId}`);
     if (!raw) {
-      return { unlockedSpecies: [...DEFAULT_FREE_SPECIES], unlockedPets: [] };
+      return {
+        unlockedSpecies: [...DEFAULT_FREE_SPECIES],
+        unlockedPets: [...DEFAULT_FREE_PETS],
+      };
     }
     const parsed = JSON.parse(raw) as Partial<GardenUnlockState>;
     const mergedSpecies = Array.from(
       new Set([...DEFAULT_FREE_SPECIES, ...(parsed.unlockedSpecies ?? [])])
     ) as TreeSpeciesId[];
-    const pets = Array.isArray(parsed.unlockedPets) ? (parsed.unlockedPets as IslandPetId[]) : [];
-    return { unlockedSpecies: mergedSpecies, unlockedPets: pets };
+    const mergedPets = Array.from(
+      new Set([...DEFAULT_FREE_PETS, ...(Array.isArray(parsed.unlockedPets) ? parsed.unlockedPets : [])])
+    ) as IslandPetId[];
+    return { unlockedSpecies: mergedSpecies, unlockedPets: mergedPets };
   } catch {
-    return { unlockedSpecies: [...DEFAULT_FREE_SPECIES], unlockedPets: [] };
+    return {
+      unlockedSpecies: [...DEFAULT_FREE_SPECIES],
+      unlockedPets: [...DEFAULT_FREE_PETS],
+    };
   }
 }
 

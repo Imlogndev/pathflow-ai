@@ -15,6 +15,7 @@ import {
   Palette,
 } from 'lucide-react';
 import {
+  CompanionPetSettings,
   LessonItem,
   NavTab,
   Roadmap,
@@ -60,6 +61,13 @@ import {
   loadStreakFreezeState,
   saveStreakFreezeState,
 } from '../utils/streakFreeze';
+import { getEffectiveGardenUnlocks } from '../utils/focusGarden';
+import {
+  normalizeCompanionPetSettings,
+  pickDailyPetQuote,
+} from '../data/petQuotes';
+import { IslandPetAvatar } from './IslandPetAvatar';
+import { PetCompanionModal } from './PetCompanionModal';
 
 interface OverviewViewProps {
   account: UserAccount;
@@ -89,6 +97,7 @@ interface OverviewViewProps {
   totalFriendsCount?: number;
   fullUnlockGarden?: boolean;
   activeMascot?: ThemeMascotId;
+  onUpdateCompanionPet?: (next: CompanionPetSettings) => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -114,7 +123,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onlineFriendsCount = 0,
   totalFriendsCount = 0,
   fullUnlockGarden = false,
+  onUpdateCompanionPet,
 }) => {
+  const [petModalOpen, setPetModalOpen] = useState(false);
+  const [gardenUnlockTick, setGardenUnlockTick] = useState(0);
+  useEffect(() => {
+    const onGardenUpd = () => setGardenUnlockTick((v) => v + 1);
+    window.addEventListener('pathflow:garden-updated', onGardenUpd);
+    return () => window.removeEventListener('pathflow:garden-updated', onGardenUpd);
+  }, []);
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
   const [replanPreviewOpen, setReplanPreviewOpen] = useState(false);
@@ -199,6 +216,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const currentStreakDays = Math.max(streakEval.streakDays, isCheckedInToday ? 1 : 0);
   const totalShields = getTotalShields(streakEval.nextState);
+  const unlockedPets = useMemo(
+    () => getEffectiveGardenUnlocks(account.id, fullUnlockGarden).unlockedPets,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [account.id, fullUnlockGarden, gardenUnlockTick]
+  );
+  const petSettings = useMemo(
+    () => normalizeCompanionPetSettings(profile.companionPet, unlockedPets),
+    [profile.companionPet, unlockedPets]
+  );
+  const dailyPetQuote = useMemo(
+    () => pickDailyPetQuote(petSettings, today, account.id),
+    [petSettings, today, account.id]
+  );
   const weekdayShortLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   const dueFlashcardsCount = useMemo(
     () => getDueFlashcards(roadmaps, today).length,
@@ -277,39 +307,90 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     <div className="pf-view-enter max-w-6xl mx-auto space-y-4">
-      {/* Compact 1-Line Greeting */}
-      <div className="flex items-baseline justify-between gap-2 px-0.5">
-        <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
-            Chào {account.displayName}.
-          </h1>
-          <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
-            {formatFullDateVi(today)} · {todayStats.completedCount}/{todayStats.totalCount} việc ·{' '}
-            {formatDurationVi(todayStats.activeMinutes)}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {onOpenFriends && (
+      {/* Compact Greeting + Shared Island Companion Pet & Daily Quote Bubble */}
+      <div className="space-y-2 px-0.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
+              Chào {account.displayName}.
+            </h1>
+            <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
+              {formatFullDateVi(today)} · {todayStats.completedCount}/{todayStats.totalCount} việc ·{' '}
+              {formatDurationVi(todayStats.activeMinutes)}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Desktop Speech Bubble (inline right next to pet) */}
+            {petSettings.showBubble && (
+              <button
+                type="button"
+                data-testid="pet-quote-bubble-desktop"
+                onClick={() => setPetModalOpen(true)}
+                title="Bấm để tùy chỉnh thú đồng hành & lời nhắn hằng ngày"
+                className="hidden sm:flex items-center max-w-xs lg:max-w-md px-3.5 py-2 rounded-2xl rounded-br-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-colors"
+              >
+                <p className="text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2">
+                  <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
+                    {petSettings.customName}:
+                  </span>
+                  {dailyPetQuote.text}
+                </p>
+              </button>
+            )}
+
+            {onOpenFriends && (
+              <button
+                type="button"
+                data-testid="mobile-friends-btn"
+                onClick={onOpenFriends}
+                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Bạn bè ({totalFriendsCount})
+              </button>
+            )}
+
+            {/* Shared Island Pet Button (only 1 pet on Today screen) */}
             <button
               type="button"
-              data-testid="mobile-friends-btn"
-              onClick={onOpenFriends}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
+              data-testid="overview-pet-btn"
+              onClick={() => setPetModalOpen(true)}
+              aria-label={`Tùy chỉnh thú đồng hành ${petSettings.customName}`}
+              title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
+              className="w-11 h-11 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Bạn bè ({totalFriendsCount})
+              <IslandPetAvatar petId={petSettings.petId} size={34} />
             </button>
-          )}
-          {dueFlashcardsCount > 0 && (
-            <button
-              type="button"
-              onClick={onOpenSrsReview}
-              className="shrink-0 pf-btn-outline px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
-            >
-              Ôn {dueFlashcardsCount} thẻ SM-2
-            </button>
-          )}
+
+            {dueFlashcardsCount > 0 && (
+              <button
+                type="button"
+                onClick={onOpenSrsReview}
+                className="hidden sm:inline-flex shrink-0 pf-btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
+              >
+                Ôn {dueFlashcardsCount} thẻ SM-2
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Mobile Compact Speech Bubble (max 2 lines so Focus Now stays high) */}
+        {petSettings.showBubble && (
+          <button
+            type="button"
+            data-testid="pet-quote-bubble-mobile"
+            onClick={() => setPetModalOpen(true)}
+            className="sm:hidden w-full px-3 py-1.5 rounded-2xl rounded-tr-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left"
+          >
+            <p className="text-[11.5px] text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2">
+              <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
+                {petSettings.customName}:
+              </span>
+              {dailyPetQuote.text}
+            </p>
+          </button>
+        )}
       </div>
 
       {/* 1. FOCUS NOW — Top Priority Card (Single Solid Primary Button on Overview) */}
@@ -868,6 +949,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </section>
       </div>
+
+      <PetCompanionModal
+        open={petModalOpen}
+        onClose={() => setPetModalOpen(false)}
+        settings={petSettings}
+        unlockedPets={unlockedPets}
+        currentQuoteText={dailyPetQuote.text}
+        onChange={(next) => onUpdateCompanionPet?.(next)}
+        onOpenGarden={() => onNavigateTab('tree-studio')}
+      />
     </div>
   );
 };

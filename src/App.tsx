@@ -2496,6 +2496,19 @@ export function App() {
               totalFriendsCount={friends.length}
               fullUnlockGarden={isFullUnlocked}
               activeMascot={activeTheme.mascot}
+              onUpdateCompanionPet={(nextPet) =>
+                setData((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        profile: {
+                          ...prev.profile,
+                          companionPet: nextPet,
+                        },
+                      }
+                    : prev
+                )
+              }
             />
           )}
 

@@ -368,6 +368,23 @@ export interface PublicProfileSettings {
   sharedRoadmapIds?: string[];
 }
 
+export type PetVoiceTone = 'gentle' | 'funny' | 'firm';
+export type PetQuoteSourceMode = 'mixed' | 'custom_only';
+
+export interface PetCustomQuote {
+  id: string;
+  text: string; // plain text, max 100 chars
+}
+
+export interface CompanionPetSettings {
+  petId: 'lofi-cat' | 'matcha-fox' | 'night-owl';
+  customName: string; // max 24 chars
+  tone: PetVoiceTone;
+  sourceMode: PetQuoteSourceMode;
+  showBubble: boolean;
+  customQuotes: PetCustomQuote[];
+}
+
 export interface UserLifestyleProfile {
   userMode?: UserMode;
   focusStyle: FocusStyle;
@@ -389,6 +406,7 @@ export interface UserLifestyleProfile {
   contact?: UserContactInfo;
   notifications?: NotificationSettings;
   publicProfile?: PublicProfileSettings;
+  companionPet?: CompanionPetSettings;
   workShifts: WorkShiftTemplate[];
   fixedWeeklyEvents: FixedWeeklyEvent[];
   monthlyEvents: MonthlyRecurringEvent[];
