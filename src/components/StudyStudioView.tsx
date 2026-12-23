@@ -123,6 +123,8 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   const [pdfStartPage, setPdfStartPage] = useState<number>(1);
   const [pdfEndPage, setPdfEndPage] = useState<number>(15);
   const [studioErrorBanner, setStudioErrorBanner] = useState<string | null>(null);
+  const [editedPackIds, setEditedPackIds] = useState<Set<string>>(() => new Set());
+  const [confirmRetryPackId, setConfirmRetryPackId] = useState<string | null>(null);
   const [extractingPdf, setExtractingPdf] = useState(false);
   const [generating, setGenerating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -361,8 +363,13 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     }
   };
 
-  const handleRetryPackWithAi = async (targetPack: StudyPack) => {
+  const handleRetryPackWithAi = async (targetPack: StudyPack, forceReplace = false) => {
     if (generating) return;
+    if (!forceReplace && editedPackIds.has(targetPack.id)) {
+      setConfirmRetryPackId(targetPack.id);
+      return;
+    }
+    setConfirmRetryPackId(null);
     setGenerating(true);
     setStudioErrorBanner(null);
     try {
@@ -380,6 +387,11 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
           createdAt: targetPack.createdAt,
         };
         persistPacks(packs.map((p) => (p.id === targetPack.id ? upgraded : p)));
+        setEditedPackIds((prev) => {
+          const next = new Set(prev);
+          next.delete(targetPack.id);
+          return next;
+        });
         if (!res.cached) {
           onAiUsed?.();
         }
@@ -500,6 +512,12 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     packId: string,
     updater: (cards: StudyPack['flashcards']) => StudyPack['flashcards']
   ) => {
+    setEditedPackIds((prev) => {
+      if (prev.has(packId)) return prev;
+      const next = new Set(prev);
+      next.add(packId);
+      return next;
+    });
     const nextPacks = packs.map((p) =>
       p.id === packId
         ? { ...p, flashcards: updater(p.flashcards), updatedAt: new Date().toISOString() }
@@ -1037,35 +1055,66 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                 {activePack.generatedBy !== 'gemini' && (
                   <div
                     data-testid="study-local-fallback-banner"
-                    className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 space-y-2"
                   >
-                    <div className="min-w-0">
-                      <p className="font-semibold">
-                        Bản nháp cục bộ (không phải kết quả AI)
-                      </p>
-                      <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                        Hệ thống tạm tách ý cơ bản trên máy khi máy chủ AI bận hoặc chưa khả dụng — lượt AI của bạn không bị trừ.
-                      </p>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <p className="font-semibold">
+                          Bản nháp cục bộ (không phải kết quả AI)
+                        </p>
+                        <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                          Hệ thống tạm tách ý cơ bản trên máy khi máy chủ AI bận hoặc chưa khả dụng — lượt AI của bạn không bị trừ.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="study-retry-ai-btn"
+                        disabled={generating}
+                        onClick={() => void handleRetryPackWithAi(activePack)}
+                        className="shrink-0 px-3.5 py-2 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition-colors"
+                      >
+                        {generating ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Đang gọi AI (tối đa 30s)...</span>
+                          </>
+                        ) : (
+                          <>
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Thử lại bằng AI</span>
+                          </>
+                        )}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      data-testid="study-retry-ai-btn"
-                      disabled={generating}
-                      onClick={() => void handleRetryPackWithAi(activePack)}
-                      className="shrink-0 px-3.5 py-2 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition-colors"
-                    >
-                      {generating ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Đang gọi AI (tối đa 30s)...</span>
-                        </>
-                      ) : (
-                        <>
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Thử lại bằng AI</span>
-                        </>
-                      )}
-                    </button>
+                    {confirmRetryPackId === activePack.id && (
+                      <div
+                        data-testid="study-retry-confirm-box"
+                        className="rounded-lg border border-amber-400/80 dark:border-amber-500/50 bg-white/90 dark:bg-zinc-900/90 p-2.5 space-y-2 text-[11px] text-zinc-800 dark:text-zinc-200"
+                      >
+                        <p className="font-semibold">
+                          Bạn đã chỉnh sửa thẻ trong bản nháp này. Thử lại bằng AI sẽ thay thế các thẻ bạn vừa sửa — bạn muốn tiếp tục không?
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid="study-retry-confirm-btn"
+                            disabled={generating}
+                            onClick={() => void handleRetryPackWithAi(activePack, true)}
+                            className="px-3 py-2 min-h-[44px] sm:min-h-0 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+                          >
+                            Thay bằng thẻ AI mới
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="study-retry-cancel-btn"
+                            onClick={() => setConfirmRetryPackId(null)}
+                            className="px-3 py-2 min-h-[44px] sm:min-h-0 rounded-lg text-xs font-semibold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200"
+                          >
+                            Giữ thẻ đã sửa
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">

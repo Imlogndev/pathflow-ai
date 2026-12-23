@@ -32,14 +32,14 @@ describe('AI Reliability: timeout budget, fallback, log safety & quota accountin
     expect(computeModelAttemptBudgetMs(1800, 1, 2)).toBe(0);
   });
 
-  it('enables fallback model gemini-3.8-flash for study-pack and study-chat', () => {
+  it('retries gemini-3.5-flash-lite for study-pack and study-chat within 30s budget', () => {
     expect(getCandidateModelsForAction('study-pack')).toEqual([
       'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
     ]);
     expect(getCandidateModelsForAction('study-chat')).toEqual([
       'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
     ]);
     expect(getThinkingLevelForModel('gemini-3.5-flash-lite')).toBe('minimal');
     expect(getThinkingLevelForModel('gemini-3.8-flash')).toBe('low');

@@ -45,7 +45,8 @@ export function getCandidateModelsForAction(
     if (requestedModel && ALLOWED_MODELS.has(requestedModel) && requestedModel !== 'gemini-3.5-flash-lite') {
       return [requestedModel, 'gemini-3.5-flash-lite'];
     }
-    return ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+    // Retry gemini-3.5-flash-lite (fast ~5-7s) within the strict <30s server budget
+    return ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'];
   }
   const chosen = requestedModel || defaultEnvModel || 'gemini-3.8-flash';
   const primaryModel = ALLOWED_MODELS.has(chosen) ? chosen : 'gemini-3.5-flash-lite';
