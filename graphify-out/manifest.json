@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797930022.4540546,
-    "seen": 1797930024.2038023,
+    "mtime": 1797997482.322543,
+    "seen": 1797997484.831393,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797930022.4540546,
-    "seen": 1797930024.2038023,
+    "mtime": 1797997482.322543,
+    "seen": 1797997484.831393,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1797929668.3077009,
-    "seen": 1797929767.486607,
-    "ast_hash": "862a46395dc8ecce856ccab468bec942",
+    "mtime": 1797997461.4248586,
+    "seen": 1797997484.831393,
+    "ast_hash": "24ae598c51fa3482e9203f285c5a20ac",
     "semantic_hash": ""
   },
   "src/components/AdminView.tsx": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/components/FocusRoomHubView.tsx": {
-    "mtime": 1797929668.2414668,
-    "seen": 1797929767.4877067,
-    "ast_hash": "fb5d06fd5d8c21ab51425f7668ba49f4",
+    "mtime": 1797997461.3900242,
+    "seen": 1797997484.831393,
+    "ast_hash": "199e6539b8f208cc288cd4bf1707aac9",
     "semantic_hash": ""
   },
   "src/components/FocusSanctuaryModal.tsx": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "src/components/TreeCustomizerStudio.tsx": {
-    "mtime": 1797930003.1331377,
-    "seen": 1797930024.2038023,
-    "ast_hash": "a5bf5a45a42f60f6e379c32ef433c22f",
+    "mtime": 1797930644.7739015,
+    "seen": 1797930665.553436,
+    "ast_hash": "d852737433d197b500a26e5499f163ee",
     "semantic_hash": ""
   },
   "src/components/UpgradeModal.tsx": {
@@ -432,8 +432,8 @@
     "semantic_hash": ""
   },
   "src/services/friendsService.ts": {
-    "mtime": 1797925242.1294703,
-    "seen": 1797925765.5428379,
+    "mtime": 1797997123.41054,
+    "seen": 1797997484.831393,
     "ast_hash": "ad29e2f868e40f2bb5fac5b7a4777a4d",
     "semantic_hash": ""
   },
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "src/utils/focusPod.ts": {
-    "mtime": 1797927943.3985796,
-    "seen": 1797928131.5250926,
-    "ast_hash": "da09319d9f65e8ddd4bb3de01d085610",
+    "mtime": 1797997461.3608158,
+    "seen": 1797997484.831393,
+    "ast_hash": "2a1c7aa5c9e3965db4f2db442e7099b2",
     "semantic_hash": ""
   },
   "src/utils/focusSanctuaryRules.ts": {
@@ -1050,8 +1050,8 @@
     "semantic_hash": ""
   },
   "src/utils/__tests__/auditFixes.test.ts": {
-    "mtime": 1797925096.4918723,
-    "seen": 1797925765.5451539,
+    "mtime": 1797997123.4068973,
+    "seen": 1797997484.831393,
     "ast_hash": "2009ae6f577fb454bfbbc337c0ea421d",
     "semantic_hash": ""
   },
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "src/utils/__tests__/liveAuditFixes.test.ts": {
-    "mtime": 1797928111.7277308,
-    "seen": 1797928131.5240374,
-    "ast_hash": "0c609853f53fe042ab420a379a9f92fb",
+    "mtime": 1797997431.6754556,
+    "seen": 1797997484.831393,
+    "ast_hash": "b30e68ac96afd28fe2cd588c22e68d37",
     "semantic_hash": ""
   },
   "supabase/admin_upgrade.sql": {

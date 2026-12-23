@@ -39,6 +39,7 @@ import {
   calculateSharedFocusPoints,
   clampPodDuration,
   clearPendingFocusPodCode,
+  countRealUsersInRoom,
   createInitialFocusPod,
   FocusPodMember,
   FocusPodState,
@@ -51,6 +52,7 @@ import {
   upsertPodMember,
 } from '../utils/focusPod';
 import { shouldSubscribePresence } from '../utils/accounts';
+import type { OnlinePresencePeer } from '../services/friendsService';
 import {
   FOCUS_YOUTUBE_STATIONS,
   buildYouTubeEmbedUrl,
@@ -68,7 +70,6 @@ import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
 import { launchCelebrationConfetti } from '../utils/confetti';
 import { supabase } from '../services/supabaseClient';
-import { countLiveUsersByRoom, OnlinePresencePeer } from '../services/friendsService';
 
 export interface FeaturedRoomPreset {
   code: string;
@@ -160,8 +161,8 @@ interface FocusRoomHubViewProps {
   account: UserAccount;
   todayBlocks: TimelineBlock[];
   initialRoomCode?: string | null;
-  onlineFriendsCount?: number;
   onlinePeers?: OnlinePresencePeer[];
+  onlineFriendsCount?: number;
   fullUnlock?: boolean;
   onConsumedInitialRoom?: () => void;
   onSessionCompleted: (minutes: number, roomName: string, earnedPoints?: number) => void;
@@ -176,8 +177,8 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   account,
   todayBlocks,
   initialRoomCode,
-  onlineFriendsCount = 0,
   onlinePeers = [],
+  onlineFriendsCount = 0,
   fullUnlock = false,
   onConsumedInitialRoom,
   onSessionCompleted,
@@ -256,10 +257,6 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
 
   // Presence & share state
   const [onlineCount, setOnlineCount] = useState<number>(1);
-  const liveRoomCounts = useMemo(
-    () => countLiveUsersByRoom(onlinePeers, activePod?.code ?? null),
-    [onlinePeers, activePod?.code]
-  );
   const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -1912,6 +1909,14 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
             {displayedRooms.map((room, idx) => {
               const isHeroRow = lobbyTab === 'featured' && idx < 2;
               const isFav = favorites.includes(room.code);
+              const isGuestView = !shouldSubscribePresence(account);
+              const liveRoomUsers = countRealUsersInRoom({
+                roomCode: room.code,
+                onlinePeers,
+                currentUserId: account.id,
+                currentActiveRoomCode: null,
+                isGuest: isGuestView,
+              });
               return (
                 <div
                   key={room.code}
@@ -1938,31 +1943,24 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                         >
                           ✦ NỔI BẬT
                         </span>
-                        {(() => {
-                          const canLive = shouldSubscribePresence(account);
-                          const liveCount = canLive
-                            ? (liveRoomCounts[room.code.toUpperCase()] ?? 0)
-                            : 0;
-                          return (
-                            <span
-                              title={
-                                canLive
-                                  ? liveCount > 0
-                                    ? `Đang có ${liveCount} người học trực tiếp trong phòng này`
-                                    : 'Chưa có ai trong phòng — bấm Vào phòng để bắt đầu'
-                                  : 'Chế độ Khách (không đồng bộ người học trực tuyến)'
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-black/55 border border-white/15 text-zinc-100 backdrop-blur-md"
-                            >
-                              <Users
-                                className={`w-3 h-3 ${
-                                  canLive && liveCount > 0 ? 'text-emerald-400' : 'text-zinc-400'
-                                }`}
-                              />
-                              {canLive ? `${liveCount}` : '0 · Khách'}
-                            </span>
-                          );
-                        })()}
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/55 border border-white/15 text-zinc-100 backdrop-blur-md">
+                          {isGuestView ? (
+                            <>
+                              <Users className="w-3 h-3 text-zinc-300" />
+                              <span>Phòng mẫu · Chế độ Khách</span>
+                            </>
+                          ) : liveRoomUsers > 0 ? (
+                            <>
+                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                              <span className="text-emerald-200">{liveRoomUsers} đang học</span>
+                            </>
+                          ) : (
+                            <>
+                              <Users className="w-3 h-3 text-indigo-300" />
+                              <span>Sẵn sàng · Mở phòng</span>
+                            </>
+                          )}
+                        </span>
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium bg-black/55 border border-white/15 text-zinc-200 backdrop-blur-md">
                           <BookOpen className="w-3 h-3 text-indigo-300" />
                           {room.defaultMinutes}p

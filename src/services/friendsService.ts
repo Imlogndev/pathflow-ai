@@ -125,36 +125,6 @@ export function removeFriendConnection(userId: string, username: string): Friend
   return next;
 }
 
-export function countLiveUsersByRoom(
-  peers: OnlinePresencePeer[],
-  selfRoomCode?: string | null
-): Record<string, number> {
-  const counts: Record<string, number> = {};
-  const seenUsersByRoom = new Map<string, Set<string>>();
-
-  for (const peer of peers) {
-    const code = peer.roomCode?.trim().toUpperCase();
-    if (!code) continue;
-    let bucket = seenUsersByRoom.get(code);
-    if (!bucket) {
-      bucket = new Set<string>();
-      seenUsersByRoom.set(code, bucket);
-    }
-    bucket.add(peer.userId || peer.username);
-  }
-
-  for (const [code, users] of seenUsersByRoom.entries()) {
-    counts[code] = users.size;
-  }
-
-  const normalizedSelf = selfRoomCode?.trim().toUpperCase();
-  if (normalizedSelf) {
-    counts[normalizedSelf] = (counts[normalizedSelf] ?? 0) + 1;
-  }
-
-  return counts;
-}
-
 export function subscribeGlobalPresence(
   account: UserAccount,
   studyContext: { roomCode?: string; roomName?: string } | null,

@@ -7,7 +7,12 @@ import {
 import { sanitizeAppUrl } from '../../config/appConfig';
 import { shouldSubscribePresence, shouldUseCloudSync } from '../accounts';
 import { GUEST_ACCOUNT_ID } from '../guestMode';
-import { reconcilePodMembers, FocusPodState, FocusPodMember } from '../focusPod';
+import {
+  countRealUsersInRoom,
+  reconcilePodMembers,
+  FocusPodState,
+  FocusPodMember,
+} from '../focusPod';
 import { UserAccount } from '../../types';
 
 const guestAccount: UserAccount = {
@@ -100,5 +105,59 @@ describe('Live browser audit fixes — TDD regression suite', () => {
     expect(next.members).toHaveLength(1);
     expect(next.members[0].id).toBe('u1');
     expect(next.members[0].sessionsDone).toBe(2);
+  });
+
+  it('countRealUsersInRoom counts deduplicated real users per roomCode, returns 0 when empty or Guest', () => {
+    const peers = [
+      { userId: 'u1', roomCode: 'POD-GLIMMER01' },
+      { userId: 'u1', roomCode: 'pod-glimmer01' }, // duplicate across tabs
+      { userId: 'u2', roomCode: 'POD-GLIMMER01' },
+      { userId: 'u3', roomCode: 'POD-QUIET02' },
+      { userId: 'u4' }, // online in lobby, not in a room
+    ];
+
+    // Deduplicated peers + currentUser already in peers
+    expect(
+      countRealUsersInRoom({
+        roomCode: 'POD-GLIMMER01',
+        onlinePeers: peers,
+        currentUserId: 'u1',
+        currentActiveRoomCode: 'POD-GLIMMER01',
+        isGuest: false,
+      })
+    ).toBe(2);
+
+    // Current user in room not yet echoed in peers still counts (+1)
+    expect(
+      countRealUsersInRoom({
+        roomCode: 'POD-QUIET02',
+        onlinePeers: peers,
+        currentUserId: 'u9',
+        currentActiveRoomCode: 'POD-QUIET02',
+        isGuest: false,
+      })
+    ).toBe(2);
+
+    // Empty room returns 0 (never fake numbers)
+    expect(
+      countRealUsersInRoom({
+        roomCode: 'POD-OCEAN03',
+        onlinePeers: peers,
+        currentUserId: 'u1',
+        currentActiveRoomCode: null,
+        isGuest: false,
+      })
+    ).toBe(0);
+
+    // Guest mode never exposes real online peer count
+    expect(
+      countRealUsersInRoom({
+        roomCode: 'POD-GLIMMER01',
+        onlinePeers: peers,
+        currentUserId: GUEST_ACCOUNT_ID,
+        currentActiveRoomCode: null,
+        isGuest: true,
+      })
+    ).toBe(0);
   });
 });

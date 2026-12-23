@@ -183,6 +183,37 @@ export function upsertPodMember(
   return { ...pod, members };
 }
 
+export interface RoomPresencePeer {
+  userId: string;
+  roomCode?: string;
+}
+
+export function countRealUsersInRoom(params: {
+  roomCode: string;
+  onlinePeers: RoomPresencePeer[];
+  currentUserId?: string;
+  currentActiveRoomCode?: string | null;
+  isGuest?: boolean;
+}): number {
+  if (params.isGuest) return 0;
+  const target = params.roomCode.trim().toUpperCase();
+  if (!target) return 0;
+  const ids = new Set<string>();
+  for (const peer of params.onlinePeers) {
+    if (peer.userId && peer.roomCode && peer.roomCode.trim().toUpperCase() === target) {
+      ids.add(peer.userId);
+    }
+  }
+  if (
+    params.currentUserId &&
+    params.currentActiveRoomCode &&
+    params.currentActiveRoomCode.trim().toUpperCase() === target
+  ) {
+    ids.add(params.currentUserId);
+  }
+  return ids.size;
+}
+
 export function reconcilePodMembers(
   pod: FocusPodState,
   selfMember: FocusPodMember,
