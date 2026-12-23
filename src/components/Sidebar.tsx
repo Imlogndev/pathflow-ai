@@ -518,19 +518,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {isGuest && onGuestSignIn ? (
-          <button
-            type="button"
-            data-testid="sidebar-guest-signin-btn"
-            onClick={() => {
-              onGuestSignIn();
-              onCloseMobile();
-            }}
-            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors"
-            title="Đăng nhập để lưu lịch khách lên tài khoản"
-          >
-            <LogIn className="w-3.5 h-3.5" />
-            <span>Đăng nhập</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="sidebar-guest-signin-btn"
+              onClick={() => {
+                onGuestSignIn();
+                onCloseMobile();
+              }}
+              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors"
+              title="Đăng nhập để lưu lịch khách lên tài khoản"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Đăng nhập</span>
+            </button>
+            <button
+              type="button"
+              data-testid="sidebar-guest-exit-btn"
+              onClick={() => {
+                onLogout();
+                onCloseMobile();
+              }}
+              className="shrink-0 flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200/80 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-500/30 hover:bg-rose-50/70 dark:hover:bg-rose-500/10 transition-colors"
+              title="Thoát Chế độ Khách về trang giới thiệu"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Thoát</span>
+            </button>
+          </div>
         ) : (
           <button
             type="button"
