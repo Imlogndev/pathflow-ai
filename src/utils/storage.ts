@@ -118,6 +118,48 @@ export function validateImportedData(raw: unknown, currentData: AppData): AppDat
   };
 }
 
+export type ParseBackupResult =
+  | {
+      ok: true;
+      data: AppData;
+      summary: { roadmapCount: number; blockCount: number };
+    }
+  | { ok: false; error: string };
+
+export function parseBackupFileText(
+  rawText: string,
+  currentData: AppData
+): ParseBackupResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return {
+      ok: false,
+      error:
+        'File không phải định dạng JSON hợp lệ. Vui lòng chọn đúng file sao lưu .json của PathFlow (dữ liệu hiện tại chưa bị thay đổi).',
+    };
+  }
+
+  const valid = validateImportedData(parsed, currentData);
+  if (!valid) {
+    return {
+      ok: false,
+      error:
+        'File JSON sai định dạng sao lưu PathFlow (thiếu danh sách lộ trình hoặc khung giờ hợp lệ). Dữ liệu hiện tại chưa bị thay đổi.',
+    };
+  }
+
+  return {
+    ok: true,
+    data: valid,
+    summary: {
+      roadmapCount: valid.roadmaps.length,
+      blockCount: valid.timelineBlocks.length,
+    },
+  };
+}
+
 export function getRoadmapStats(roadmap: Roadmap) {
   let totalLessons = 0;
   let completedLessons = 0;

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Map,
@@ -7,8 +7,6 @@ import {
   UserCog,
   Sun,
   Moon,
-  Download,
-  Upload,
   LogOut,
   X,
   FileUp,
@@ -50,8 +48,6 @@ interface SidebarProps {
   onlineFriendsCount?: number;
   totalFriendsCount?: number;
   onToggleTheme: () => void;
-  onExportJson: () => void;
-  onImportJson: (file: File) => void;
   onLogout: () => void;
   onOpenUpgrade: () => void;
   canInstallPwa?: boolean;
@@ -105,8 +101,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onlineFriendsCount = 0,
   totalFriendsCount = 0,
   onToggleTheme,
-  onExportJson,
-  onImportJson,
   onLogout,
   canInstallPwa,
   onInstallPwa,
@@ -115,7 +109,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   syncMode,
   syncStatus,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [roadmapsExpanded, setRoadmapsExpanded] = useState(false);
   const [utilitiesExpanded, setUtilitiesExpanded] = useState(false);
 
@@ -135,14 +128,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [mobileOpen, onCloseMobile]);
   const avatarStyle = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
   const quota = getAiQuotaStatus(account, appData);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      onImportJson(file);
-      e.target.value = '';
-    }
-  };
 
   const sidebarContent = (
     <div className="pf-main-sidebar flex flex-col h-full bg-zinc-50/90 dark:bg-zinc-900/95 border-r border-zinc-200/80 dark:border-zinc-800/90 w-64 select-none">
@@ -523,42 +508,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        <div className="grid grid-cols-3 gap-1">
-          <button
-            type="button"
-            onClick={onExportJson}
-            className="flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-            title="Xuất dữ liệu tài khoản này ra JSON"
-          >
-            <Download className="w-3 h-3" />
-            <span>Xuất</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-            title="Nhập dữ liệu từ file JSON"
-          >
-            <Upload className="w-3 h-3" />
-            <span>Nhập</span>
-          </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200/80 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-500/30 hover:bg-rose-50/70 dark:hover:bg-rose-500/10 transition-colors"
-            title="Chuyển tài khoản / Đăng xuất"
-          >
-            <LogOut className="w-3 h-3" />
-            <span>Thoát</span>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200/80 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-500/30 hover:bg-rose-50/70 dark:hover:bg-rose-500/10 transition-colors"
+          title="Chuyển tài khoản / Đăng xuất"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Đăng xuất</span>
+        </button>
       </div>
     </div>
   );

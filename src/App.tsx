@@ -45,7 +45,8 @@ import {
   syncCloudPublicProfile,
   updateAccountPassword,
 } from './services/cloudService';
-import { exportAppDataToJson, validateImportedData } from './utils/storage';
+import { exportAppDataToJson } from './utils/storage';
+import { saveConflictBackup } from './utils/cloudConflictBackup';
 import { shouldUseCloudSync } from './utils/accounts';
 import {
   isFreeformCreatorUnlocked,
@@ -1068,24 +1069,21 @@ export function App() {
 
   const handleExportJson = () => {
     exportAppDataToJson(data, activeAccount.username);
-    showToast('Đã xuất file sao lưu JSON cho tài khoản này.');
+    showToast('Đã tải file sao lưu JSON xuống máy.');
   };
 
-  const handleImportJson = async (file: File) => {
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const valid = validateImportedData(parsed, data);
-      if (!valid) {
-        showToast('File JSON không đúng định dạng PathFlow.', 'error');
-        return;
-      }
-      setData(valid);
-      setSelectedRoadmapId(valid.roadmaps[0]?.id ?? null);
-      showToast('Đã nhập dữ liệu từ file JSON thành công.');
-    } catch {
-      showToast('Không thể đọc file JSON. Vui lòng kiểm tra lại.', 'error');
-    }
+  const handleRestoreBackupData = (nextData: AppData) => {
+    saveConflictBackup(activeAccount.id, {
+      replacedSource: 'local',
+      reason: 'before-json-restore',
+      remoteUpdatedAt: null,
+      data,
+    });
+    setData(nextData);
+    setSelectedRoadmapId(nextData.roadmaps[0]?.id ?? null);
+    showToast(
+      'Đã khôi phục dữ liệu từ file sao lưu (bản sao dữ liệu cũ đã được lưu dự phòng trên máy).'
+    );
   };
 
   // --- Auto-generate Balanced Week (preserving manual blocks) ---
@@ -2152,8 +2150,6 @@ export function App() {
         onlineFriendsCount={onlineFriendsCount}
         totalFriendsCount={friends.length}
         onToggleTheme={handleToggleTheme}
-        onExportJson={handleExportJson}
-        onImportJson={handleImportJson}
         onLogout={handleLogout}
         onOpenUpgrade={() => setUpgradeModalOpen(true)}
         canInstallPwa={Boolean(pwaPromptEvent)}
@@ -2754,12 +2750,15 @@ export function App() {
           {activeTab === 'profile' && (
             <ProfileView
               account={activeAccount}
+              appData={data}
               profile={data.profile}
               roadmaps={data.roadmaps}
               timelineBlocks={data.timelineBlocks}
               onUpdateAccount={handleUpdateAccount}
               onUpdateProfile={handleUpdateProfile}
               onAutoGenerateWeek={handleAutoGenerateWeek}
+              onExportJson={handleExportJson}
+              onRestoreData={handleRestoreBackupData}
               onExportCalendarIcs={handleExportCalendarIcs}
               onGoToSmartImport={() => setActiveTab('import')}
               onOpenLegalPage={(slug) => navigateLegalPage(slug)}

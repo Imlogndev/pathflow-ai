@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Plus,
   Trash2,
@@ -23,9 +23,13 @@ import {
   Loader2,
   Smartphone,
   Moon,
+  Download,
+  Upload,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   AccentColor,
+  AppData,
   Chronotype,
   FocusStyle,
   FixedWeeklyEvent,
@@ -63,14 +67,19 @@ import { isNativeStoreApp } from '../utils/platform';
 import { requestNativeNotificationPermission } from '../utils/nativeBridge';
 import { isAnalyticsOptedOut, setAnalyticsOptOut } from '../utils/analytics';
 
+import { parseBackupFileText } from '../utils/storage';
+
 interface ProfileViewProps {
   account: UserAccount;
+  appData?: AppData;
   profile: UserLifestyleProfile;
   roadmaps?: Roadmap[];
   timelineBlocks?: TimelineBlock[];
   onUpdateAccount: (patch: Partial<UserAccount>) => void;
   onUpdateProfile: (next: UserLifestyleProfile) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
+  onExportJson?: () => void;
+  onRestoreData?: (nextData: AppData) => void;
   onExportCalendarIcs?: () => void;
   onGoToSmartImport?: () => void;
   onOpenLegalPage?: (slug: 'privacy' | 'terms' | 'delete-account') => void;
@@ -98,12 +107,15 @@ function normalizeExternalUrl(raw?: string): string {
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   account,
+  appData,
   profile,
   roadmaps = [],
   timelineBlocks = [],
   onUpdateAccount,
   onUpdateProfile,
   onAutoGenerateWeek,
+  onExportJson,
+  onRestoreData,
   onExportCalendarIcs,
   onGoToSmartImport,
   onOpenLegalPage,
@@ -116,6 +128,42 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     () => !isAnalyticsOptedOut()
   );
   const [digestPreview, setDigestPreview] = useState<string | null>(null);
+  const backupFileInputRef = useRef<HTMLInputElement>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<{
+    fileName: string;
+    data: AppData;
+    roadmapCount: number;
+    blockCount: number;
+  } | null>(null);
+
+  const handleSelectBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !appData) return;
+    setBackupError(null);
+    try {
+      const text = await file.text();
+      const parsed = parseBackupFileText(text, appData);
+      if (!parsed.ok) {
+        setPendingRestore(null);
+        setBackupError(parsed.error);
+        onNotify?.(parsed.error, 'error');
+        return;
+      }
+      setPendingRestore({
+        fileName: file.name,
+        data: parsed.data,
+        roadmapCount: parsed.summary.roadmapCount,
+        blockCount: parsed.summary.blockCount,
+      });
+    } catch {
+      const msg = 'Không thể đọc file đã chọn. Vui lòng thử lại với file sao lưu .json hợp lệ.';
+      setPendingRestore(null);
+      setBackupError(msg);
+      onNotify?.(msg, 'error');
+    }
+  };
 
   const handleSendTestDigest = async () => {
     setSendingDigest(true);
@@ -1964,6 +2012,124 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           );
         })()}
       </section>
+
+      {/* Sao lưu dữ liệu (Export / Restore JSON với xác nhận & bản sao dự phòng) */}
+      {(onExportJson || onRestoreData) && (
+        <section
+          className="p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 space-y-4"
+          data-testid="data-backup-section"
+        >
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Download className="w-4 h-4 text-indigo-500" />
+              Sao lưu dữ liệu
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Tự quản lý bản sao lưu ngoại tuyến cho tài khoản này bằng file JSON.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {onExportJson && (
+              <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2">
+                <button
+                  type="button"
+                  onClick={onExportJson}
+                  data-testid="download-backup-btn"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  Tải bản sao lưu
+                </button>
+                <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Lưu lịch, lộ trình, tiến độ, hồ sơ và cài đặt thành một file JSON trên máy (không chứa khóa API).
+                </p>
+              </div>
+            )}
+
+            {onRestoreData && (
+              <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => backupFileInputRef.current?.click()}
+                  data-testid="restore-backup-btn"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  <Upload className="w-4 h-4 shrink-0" />
+                  Khôi phục từ file
+                </button>
+                <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Mở file JSON đã sao lưu để <strong>thay thế</strong> lịch, lộ trình, hồ sơ và tiến độ hiện tại (điểm thưởng và cài đặt API giữ nguyên). Trước khi thay, app tự lưu bản sao dự phòng trên máy.
+                </p>
+                <input
+                  ref={backupFileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleSelectBackupFile}
+                  className="hidden"
+                  data-testid="restore-backup-input"
+                />
+              </div>
+            )}
+          </div>
+
+          {backupError && (
+            <div
+              role="alert"
+              data-testid="backup-error-alert"
+              className="p-3 rounded-xl border border-rose-200 dark:border-rose-500/40 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{backupError}</span>
+            </div>
+          )}
+
+          {pendingRestore && (
+            <div
+              role="dialog"
+              aria-label="Xác nhận khôi phục dữ liệu"
+              data-testid="restore-confirm-box"
+              className="p-4 rounded-xl border border-amber-300 dark:border-amber-600/60 bg-amber-50/80 dark:bg-amber-950/30 space-y-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-amber-900 dark:text-amber-200">
+                    Xác nhận khôi phục từ file “{pendingRestore.fileName}”?
+                  </p>
+                  <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                    Hiện tại: <strong>{roadmaps.length} lộ trình · {timelineBlocks.length} khung giờ</strong> → Trong file:{' '}
+                    <strong>{pendingRestore.roadmapCount} lộ trình · {pendingRestore.blockCount} khung giờ</strong>.
+                    Lịch, lộ trình và tiến độ hiện tại sẽ bị thay thế (app sẽ tự lưu một bản sao dữ liệu hiện tại trên máy trước khi khôi phục).
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="confirm-restore-btn"
+                  onClick={() => {
+                    onRestoreData?.(pendingRestore.data);
+                    setPendingRestore(null);
+                    setBackupError(null);
+                  }}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-colors"
+                >
+                  Xác nhận khôi phục
+                </button>
+                <button
+                  type="button"
+                  data-testid="cancel-restore-btn"
+                  onClick={() => setPendingRestore(null)}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  Hủy
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Store & GDPR Privacy Compliance / Account Deletion */}
       {onOpenLegalPage && (
