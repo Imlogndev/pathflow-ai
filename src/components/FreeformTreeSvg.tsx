@@ -2,6 +2,7 @@ import React, { useId } from 'react';
 import {
   FreeformStickerKind,
   FreeformTreeDesign,
+  resolveTreeGrowthVisuals,
   sanitizeFreeformDesign,
 } from '../utils/freeformTree';
 import { CustomTreeBaseId, CustomTreeTopperId } from '../utils/treeCustomizer';
@@ -11,6 +12,7 @@ interface FreeformTreeSvgProps {
   topperId?: CustomTreeTopperId;
   baseId?: CustomTreeBaseId;
   glowIntensity?: number;
+  growthPercent?: number;
   className?: string;
   interactive?: boolean;
   onCanvasPlace?: (x: number, y: number) => void;
@@ -108,11 +110,13 @@ export const FreeformTreeSvg: React.FC<FreeformTreeSvgProps> = ({
   topperId = 'star',
   baseId = 'wood',
   glowIntensity = 75,
+  growthPercent = 100,
   className = 'w-56 h-64',
   interactive = false,
   onCanvasPlace,
 }) => {
   const safe = sanitizeFreeformDesign(design);
+  const growth = resolveTreeGrowthVisuals(growthPercent);
   const rawUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const glowId = `ff-glow-${rawUid}`;
   const glowOpacity = Math.max(0.15, Math.min(0.85, glowIntensity / 100));
@@ -347,18 +351,43 @@ export const FreeformTreeSvg: React.FC<FreeformTreeSvgProps> = ({
         </filter>
       </defs>
 
-      {/* Ambient Aura */}
-      <circle cx="110" cy="126" r="76" fill={safe.glowColor} opacity={glowOpacity * 0.18} />
+      {/* Ambient Aura (lights up at Stage 4: 75%+) */}
+      {growth.showGlow && (
+        <circle cx="110" cy="126" r="76" fill={safe.glowColor} opacity={glowOpacity * 0.22} />
+      )}
 
       {renderBase()}
-      {renderTrunk()}
-      {renderCanopy()}
-      {renderTopper()}
 
-      {/* User-placed interactive stickers */}
-      {safe.stickers.map((stk) => (
-        <StickerSvg key={stk.id} kind={stk.kind} x={stk.x} y={stk.y} scale={stk.scale} />
-      ))}
+      {/* Stage 1 (0–19%): Cute sprouting seedling */}
+      {growth.stage === 1 ? (
+        <g style={{ transition: 'transform 450ms ease' }}>
+          <path d="M110 206 Q110 186 110 176" stroke="#16a34a" strokeWidth="4.5" strokeLinecap="round" />
+          <ellipse cx="99" cy="176" rx="12" ry="6" transform="rotate(-24 99 176)" fill={safe.canopyPrimary} />
+          <ellipse cx="121" cy="176" rx="12" ry="6" transform="rotate(24 121 176)" fill={safe.canopySecondary} />
+        </g>
+      ) : (
+        <g
+          transform={`translate(110 206) scale(${growth.trunkScale}) translate(-110 -206)`}
+          style={{ transition: 'transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)' }}
+        >
+          {renderTrunk()}
+          {growth.showCanopy && (
+            <g
+              transform={`translate(110 ${canopyBottomY}) scale(${growth.canopyScale}) translate(-110 ${-canopyBottomY})`}
+              style={{ transition: 'transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)' }}
+            >
+              {renderCanopy()}
+            </g>
+          )}
+          {growth.showGlow && renderTopper()}
+        </g>
+      )}
+
+      {/* User-placed interactive stickers (bloom at Stage 5: 100%) */}
+      {growth.showStickers &&
+        safe.stickers.map((stk) => (
+          <StickerSvg key={stk.id} kind={stk.kind} x={stk.x} y={stk.y} scale={stk.scale} />
+        ))}
     </svg>
   );
 };

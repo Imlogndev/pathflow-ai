@@ -126,6 +126,11 @@ import {
 } from './utils/publicProfile';
 import { loadFocusGarden } from './utils/focusGarden';
 import { loadCustomTreeConfig } from './utils/treeCustomizer';
+import {
+  clearPendingIslandInvite,
+  extractIslandInviteFromWindow,
+  joinDuoIslandCloud,
+} from './utils/duoIsland';
 import { useToast } from './hooks/useToast';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
 import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
@@ -330,6 +335,27 @@ export function App() {
     useCustomTreeArtwork?: boolean;
   }>({ open: false });
   const [scrollToGardenToken, setScrollToGardenToken] = useState(0);
+  const [gardenInitialTab, setGardenInitialTab] = useState<'personal' | 'duo'>('personal');
+
+  // Auto-join Duo Island when user opens an invite link /?island=ISLAND-XXXXXX
+  useEffect(() => {
+    if (!activeAccount) return;
+    const pendingCode = extractIslandInviteFromWindow();
+    if (!pendingCode) return;
+    clearPendingIslandInvite();
+    void joinDuoIslandCloud(pendingCode, {
+      id: activeAccount.id,
+      name: activeAccount.displayName,
+    }).then((res) => {
+      if (res.ok && res.island) {
+        setGardenInitialTab('duo');
+        setActiveTab('tree-studio');
+        setScrollToGardenToken((t) => t + 1);
+        showToast(`💞 Đã tham gia Đảo Chung "${res.island.name}"!`);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeAccount?.id]);
   const [voiceReplannerOpen, setVoiceReplannerOpen] = useState(false);
   const [themeStudioOpen, setThemeStudioOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
@@ -2283,6 +2309,11 @@ export function App() {
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
               onOpenFriends={() => setFriendsModalOpen(true)}
+              onOpenDuoIsland={() => {
+                setGardenInitialTab('duo');
+                setActiveTab('tree-studio');
+                setScrollToGardenToken((t) => t + 1);
+              }}
               onlineFriendsCount={onlineFriendsCount}
               fullUnlockGarden={isFullUnlocked}
               activeMascot={activeTheme.mascot}
@@ -2320,8 +2351,11 @@ export function App() {
             <TreeCustomizerStudio
               key={activeAccount.id}
               userId={activeAccount.id}
+              displayName={activeAccount.displayName}
+              isPro={isAccountPro(activeAccount)}
               fullUnlock={isFullUnlocked}
               scrollToGardenToken={scrollToGardenToken}
+              initialGardenTab={gardenInitialTab}
               freeformUnlocked={isFreeformCreatorUnlocked(
                 data.rewards,
                 isAccountPro(activeAccount),
@@ -2755,6 +2789,7 @@ export function App() {
             open={sanctuaryTarget.open}
             onClose={() => setSanctuaryTarget({ open: false })}
             userId={activeAccount.id}
+            userDisplayName={activeAccount.displayName}
             availablePoints={ensureRewardsState(data.rewards).points}
             fullUnlock={isFullUnlocked}
             initialTaskTitle={sanctuaryTarget.taskTitle}
@@ -2823,6 +2858,11 @@ export function App() {
             onJoinFriendRoom={(roomCode) => {
               setInitialPodCode(roomCode);
               setActiveTab('focus-rooms');
+            }}
+            onOpenDuoIsland={() => {
+              setGardenInitialTab('duo');
+              setActiveTab('tree-studio');
+              setScrollToGardenToken((t) => t + 1);
             }}
             onNotify={showToast}
           />

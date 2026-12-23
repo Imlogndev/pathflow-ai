@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797998485.385161,
-    "seen": 1797998489.1451788,
+    "mtime": 1797999853.2889495,
+    "seen": 1797999857.0230324,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797998485.385161,
-    "seen": 1797998489.1451788,
+    "mtime": 1797999853.2889495,
+    "seen": 1797999857.0230324,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1797998480.4185169,
-    "seen": 1797998489.1461759,
-    "ast_hash": "ee9011dc1e313717b2050c4f5acb34ac",
+    "mtime": 1797999830.5730925,
+    "seen": 1797999857.0245972,
+    "ast_hash": "a26fa398edec92c6939818fcaccea97c",
     "semantic_hash": ""
   },
   "src/components/AdminView.tsx": {
@@ -204,15 +204,15 @@
     "semantic_hash": ""
   },
   "src/components/FocusRoomHubView.tsx": {
-    "mtime": 1797997461.3900242,
-    "seen": 1797997484.831393,
-    "ast_hash": "199e6539b8f208cc288cd4bf1707aac9",
+    "mtime": 1797999830.6257224,
+    "seen": 1797999857.0245972,
+    "ast_hash": "5d5619fb5a136855cd09f7bafbfa4c69",
     "semantic_hash": ""
   },
   "src/components/FocusSanctuaryModal.tsx": {
-    "mtime": 1797929668.223009,
-    "seen": 1797929767.4877067,
-    "ast_hash": "f6589efa11dba01f2bc9c941460c77a3",
+    "mtime": 1797999796.2159574,
+    "seen": 1797999857.0245972,
+    "ast_hash": "b7ecaa3793f47814a846adb845686cba",
     "semantic_hash": ""
   },
   "src/components/FreeSlotModal.tsx": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "src/components/FriendsModal.tsx": {
-    "mtime": 1797560949.4323545,
-    "seen": 1797918844.3813715,
-    "ast_hash": "67f7fc540af4e642dbf26668bf825ace",
+    "mtime": 1797999796.3113098,
+    "seen": 1797999857.0245972,
+    "ast_hash": "a51f7788400eb6b83cbfa79619485ff0",
     "semantic_hash": ""
   },
   "src/components/GuestWizardModal.tsx": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "src/components/LivingGardenScene.tsx": {
-    "mtime": 1797929668.286224,
-    "seen": 1797929767.4877067,
-    "ast_hash": "8872db08d6644d84a81a83dc5432dde9",
+    "mtime": 1797999725.2743328,
+    "seen": 1797999857.0256827,
+    "ast_hash": "cd5135f3c4a23c4c0535f1633f4f4f91",
     "semantic_hash": ""
   },
   "src/components/Modal.tsx": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/components/OverviewView.tsx": {
-    "mtime": 1797998430.221678,
-    "seen": 1797998489.1486983,
-    "ast_hash": "9ee33ac506228638b27e864a7454bcd6",
+    "mtime": 1797999796.2585847,
+    "seen": 1797999857.0256827,
+    "ast_hash": "1d30d0007e4ae3806ac532de2a18e5eb",
     "semantic_hash": ""
   },
   "src/components/PillarRingsCard.tsx": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "src/components/TreeCustomizerStudio.tsx": {
-    "mtime": 1797930644.7739015,
-    "seen": 1797930665.553436,
-    "ast_hash": "d852737433d197b500a26e5499f163ee",
+    "mtime": 1797999796.1599593,
+    "seen": 1797999857.0267694,
+    "ast_hash": "3cb64510956910b6718c7e6c2f23b4d4",
     "semantic_hash": ""
   },
   "src/components/UpgradeModal.tsx": {
@@ -612,9 +612,9 @@
     "semantic_hash": ""
   },
   "src/utils/nativeBridge.ts": {
-    "mtime": 1797427685.9844148,
-    "seen": 1797918844.3813715,
-    "ast_hash": "bb26ba5876d0cf9cfda5ea97312e9c36",
+    "mtime": 1797999649.0028517,
+    "seen": 1797999857.030032,
+    "ast_hash": "5726c727e726186121658bb355456db2",
     "semantic_hash": ""
   },
   "src/utils/pdfExtractor.ts": {
@@ -666,9 +666,9 @@
     "semantic_hash": ""
   },
   "src/utils/sound.ts": {
-    "mtime": 1797340599.458832,
-    "seen": 1797918844.3813715,
-    "ast_hash": "783f1c1b93905426b91e0b88b1de29fc",
+    "mtime": 1797999648.9605956,
+    "seen": 1797999857.031085,
+    "ast_hash": "3a12de4a5a395df70d9d1d668f4e8e86",
     "semantic_hash": ""
   },
   "src/utils/srs.ts": {
@@ -1092,9 +1092,9 @@
     "semantic_hash": ""
   },
   "src/components/FreeformTreeSvg.tsx": {
-    "mtime": 1797929588.0682967,
-    "seen": 1797929767.4877067,
-    "ast_hash": "d060ffd97f623d684081c09d3242d6da",
+    "mtime": 1797999725.2308981,
+    "seen": 1797999857.0245972,
+    "ast_hash": "9a73bae09ef9ba9b1eec1117ec0d9246",
     "semantic_hash": ""
   },
   "src/utils/__tests__/freeformTree.test.ts": {
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "src/utils/freeformTree.ts": {
-    "mtime": 1797929747.380089,
-    "seen": 1797929767.4908063,
-    "ast_hash": "3d29ac315c6c860023bcd0d6dd61367a",
+    "mtime": 1797999648.9205534,
+    "seen": 1797999857.030032,
+    "ast_hash": "25d50eb322a7fbc5b0b4e2524d1decd8",
     "semantic_hash": ""
   },
   "supabase/pro_plan_upgrade.sql": {
@@ -1155,6 +1155,24 @@
     "mtime": 1797998016.9509757,
     "seen": 1797998489.1602712,
     "ast_hash": "ee9871778965d4a238f1ad06c97c83b6",
+    "semantic_hash": ""
+  },
+  "src/components/DuoIslandPanel.tsx": {
+    "mtime": 1797999725.3451128,
+    "seen": 1797999857.0245972,
+    "ast_hash": "7eab4e21d6325435ebc9a3f53af3ba30",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/duoIslandAndGrowth.test.ts": {
+    "mtime": 1797999511.5400448,
+    "seen": 1797999857.027864,
+    "ast_hash": "cc1e26d885027b5b667be8048d00404b",
+    "semantic_hash": ""
+  },
+  "src/utils/duoIsland.ts": {
+    "mtime": 1797999567.0124295,
+    "seen": 1797999857.030032,
+    "ast_hash": "724b0e893e4dafa8945fb451a1eb5303",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -6,6 +6,19 @@ import { isNativeStoreApp } from './platform';
  * Configures Native Android/iOS Status Bar to match PathFlow theme.
  * No-ops gracefully on Web/PWA.
  */
+/**
+ * Subtle tactile haptic pulse (12ms) on supported Android / Mobile devices.
+ */
+export function triggerLightHaptic(durationMs = 12): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(durationMs);
+    }
+  } catch {
+    // ignore unsupported environments
+  }
+}
+
 export async function syncNativeStatusBar(theme: 'light' | 'dark'): Promise<void> {
   if (!isNativeStoreApp()) return;
   try {

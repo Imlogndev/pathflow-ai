@@ -48,11 +48,15 @@ import {
 import { LivingGardenScene } from './LivingGardenScene';
 import { FreeformTreeSvg } from './FreeformTreeSvg';
 import { FreeformTreeCreator } from './FreeformTreeCreator';
+import { DuoIslandPanel } from './DuoIslandPanel';
 
 interface TreeCustomizerStudioProps {
   userId: string;
+  displayName?: string;
+  isPro?: boolean;
   fullUnlock?: boolean;
   scrollToGardenToken?: number;
+  initialGardenTab?: 'personal' | 'duo';
   freeformUnlocked?: boolean;
   availablePoints?: number;
   onUnlockFreeform?: () => void;
@@ -189,6 +193,7 @@ export const TreeArtworkSvg: React.FC<{
   baseId?: CustomTreeBaseId;
   mode?: 'preset' | 'freeform';
   freeform?: FreeformTreeDesign;
+  growthPercent?: number;
   className?: string;
 }> = ({
   styleId,
@@ -200,6 +205,7 @@ export const TreeArtworkSvg: React.FC<{
   baseId = 'wood',
   mode,
   freeform,
+  growthPercent = 100,
   className = 'w-64 h-72',
 }) => {
   const uid = useId().replace(/:/g, '');
@@ -210,6 +216,7 @@ export const TreeArtworkSvg: React.FC<{
         topperId={topperId}
         baseId={baseId}
         glowIntensity={glowIntensity}
+        growthPercent={growthPercent}
         className={className}
       />
     );
@@ -398,8 +405,11 @@ export const TreeArtworkSvg: React.FC<{
 
 export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   userId,
+  displayName = 'Bạn',
+  isPro = false,
   fullUnlock = false,
   scrollToGardenToken = 0,
+  initialGardenTab = 'personal',
   freeformUnlocked = false,
   availablePoints = 0,
   onUnlockFreeform,
@@ -422,6 +432,11 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   const [savedPulse, setSavedPulse] = useState(false);
   const [gardenTick, setGardenTick] = useState(0);
   const [highlightGarden, setHighlightGarden] = useState(false);
+  const [gardenTab, setGardenTab] = useState<'personal' | 'duo'>(initialGardenTab);
+
+  useEffect(() => {
+    setGardenTab(initialGardenTab);
+  }, [initialGardenTab]);
 
   useEffect(() => {
     const refresh = () => setGardenTick((v) => v + 1);
@@ -1186,7 +1201,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
         </div>
       </section>
 
-      {/* Planted Focus Trees Garden & History (Shows exactly where every focused tree lives!) */}
+      {/* Planted Focus Trees Garden & Co-op Duo Island Switcher */}
       <section
         id="pf-planted-garden"
         className={`scroll-mt-6 rounded-3xl border bg-white dark:bg-zinc-900 p-5 sm:p-6 space-y-4 transition-all duration-500 ${
@@ -1195,6 +1210,48 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             : 'border-zinc-200 dark:border-zinc-800'
         }`}
       >
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-zinc-100 dark:border-zinc-800">
+          <div className="inline-flex p-1 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setGardenTab('personal')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                gardenTab === 'personal'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              }`}
+            >
+              🏝️ Đảo Cá Nhân ({plantedTrees.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setGardenTab('duo')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                gardenTab === 'duo'
+                  ? 'bg-rose-500 text-white shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              }`}
+            >
+              💞 Đảo Chung (Co-op)
+            </button>
+          </div>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Mẹo: Chạm vào bất kỳ cây nào trên đảo để xem thông tin &amp; rung lá 🍃
+          </span>
+        </div>
+
+        {gardenTab === 'duo' ? (
+          <DuoIslandPanel
+            userId={userId}
+            displayName={displayName}
+            isPro={isPro}
+            fullUnlock={fullUnlock}
+            onOpenSanctuary={handlePlantPreviewStarter}
+            onOpenUpgrade={onOpenUpgrade}
+            onNotify={onNotify}
+          />
+        ) : (
+        <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
@@ -1250,6 +1307,8 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               })}
             </div>
           </div>
+        )}
+        </>
         )}
       </section>
     </div>

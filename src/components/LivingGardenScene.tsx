@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sparkles, Trees } from 'lucide-react';
+import { Sparkles, Trees, Volume2, VolumeX } from 'lucide-react';
 import {
   countGardenTreeTiers,
   FocusGardenTree,
@@ -7,13 +7,30 @@ import {
   IslandPetId,
   loadFocusGarden,
   resolveGardenSkyMode,
+  TREE_SPECIES_META,
 } from '../utils/focusGarden';
 import { FreeformTreeSvg } from './FreeformTreeSvg';
+import type { DuoIslandDecorId } from '../utils/duoIsland';
+import {
+  isGardenSfxMuted,
+  playLeafRustleSound,
+  setGardenSfxMuted,
+} from '../utils/sound';
+import { triggerLightHaptic } from '../utils/nativeBridge';
+
+export type GardenDisplayTree = FocusGardenTree & {
+  plantedByName?: string;
+};
 
 interface LivingGardenSceneProps {
   userId: string;
   fullUnlock?: boolean;
   onOpenSanctuary: () => void;
+  overrideTrees?: GardenDisplayTree[];
+  hasMist?: boolean;
+  decorations?: DuoIslandDecorId[];
+  headerBadge?: string;
+  headerTitle?: string;
 }
 
 // Scenic curated coordinates on the floating island meadow
@@ -188,8 +205,16 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
   userId,
   fullUnlock = false,
   onOpenSanctuary,
+  overrideTrees,
+  hasMist = false,
+  decorations = [],
+  headerBadge,
+  headerTitle,
 }) => {
   const [gardenVersion, setGardenVersion] = useState(0);
+  const [selectedTree, setSelectedTree] = useState<GardenDisplayTree | null>(null);
+  const [tappedTreeId, setTappedTreeId] = useState<string | null>(null);
+  const [sfxMuted, setSfxMuted] = useState<boolean>(() => isGardenSfxMuted());
   const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
   );
@@ -209,7 +234,20 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
     return () => obs.disconnect();
   }, []);
 
-  const trees = useMemo(() => loadFocusGarden(userId), [userId, gardenVersion]);
+  const trees: GardenDisplayTree[] = useMemo(
+    () => (overrideTrees ? overrideTrees : loadFocusGarden(userId)),
+    [overrideTrees, userId, gardenVersion]
+  );
+
+  const handleTapTree = (tree: GardenDisplayTree) => {
+    setSelectedTree(tree);
+    setTappedTreeId(tree.id);
+    playLeafRustleSound();
+    triggerLightHaptic(12);
+    window.setTimeout(() => {
+      setTappedTreeId((cur) => (cur === tree.id ? null : cur));
+    }, 700);
+  };
   const unlocks = useMemo(
     () => getEffectiveGardenUnlocks(userId, fullUnlock),
     [userId, fullUnlock, gardenVersion]
@@ -231,22 +269,39 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
             <Trees className="w-3.5 h-3.5" />
-            Đảo Năng Lượng · Focus Sanctuary
+            {headerBadge || 'Đảo Năng Lượng · Focus Sanctuary'}
           </p>
           <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
-            {trees.length > 0
+            {headerTitle
+              ? headerTitle
+              : trees.length > 0
               ? `${trees.length} cây đã nở (${totalMinutes} phút tập trung)`
               : 'Hòn đảo đang chờ mầm xanh đầu tiên'}
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={onOpenSanctuary}
-          className="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center gap-1 shrink-0 transition-colors"
-        >
-          <Sparkles className="w-3 h-3 text-amber-300" />
-          Trồng cây
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !sfxMuted;
+              setSfxMuted(next);
+              setGardenSfxMuted(next);
+            }}
+            title={sfxMuted ? 'Bật tiếng lá & chuông gió' : 'Tắt tiếng lá & chuông gió'}
+            aria-label={sfxMuted ? 'Bật âm thanh đảo cây' : 'Tắt âm thanh đảo cây'}
+            className="p-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+          >
+            {sfxMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-500" />}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSanctuary}
+            className="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center gap-1 shrink-0 transition-colors"
+          >
+            <Sparkles className="w-3 h-3 text-amber-300" />
+            Trồng cây
+          </button>
+        </div>
       </div>
 
       {/* Illustrated 2D Floating Island SVG Landscape */}
@@ -327,7 +382,31 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
           {/* Sparkling Mini Pond */}
           <ellipse cx="180" cy="136" rx="24" ry="7" fill="#38bdf8" opacity="0.75" />
 
-          {/* Planted Vector Trees */}
+          {/* Optional Pro Duo Island Decorations */}
+          {decorations.includes('wooden-bridge') && (
+            <g transform="translate(180, 134)">
+              <path d="M-24 2 Q0 -7 24 2" stroke="#b45309" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+              <path d="M-22 -2 Q0 -11 22 -2" stroke="#f59e0b" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+            </g>
+          )}
+          {decorations.includes('twin-lanterns') && (
+            <g>
+              <circle cx="142" cy="126" r="4.2" fill="#f97316" />
+              <circle cx="142" cy="126" r="8" fill="#fde047" opacity="0.25" />
+              <circle cx="218" cy="126" r="4.2" fill="#f97316" />
+              <circle cx="218" cy="126" r="8" fill="#fde047" opacity="0.25" />
+            </g>
+          )}
+          {decorations.includes('tea-bench') && (
+            <g transform="translate(262, 137)">
+              <rect x="-10" y="-4" width="20" height="4" rx="1.5" fill="#92400e" />
+              <line x1="-7" y1="0" x2="-7" y2="5" stroke="#78350f" strokeWidth="2" />
+              <line x1="7" y1="0" x2="7" y2="5" stroke="#78350f" strokeWidth="2" />
+              <circle cx="0" cy="-6" r="2.2" fill="#34d399" />
+            </g>
+          )}
+
+          {/* Planted Vector & Free-Form Trees (Interactive Tap!) */}
           {trees.length === 0 ? (
             <>
               <VectorTree species="sprout" x={180} y={126} scale={1.1} delayMs={0} />
@@ -336,40 +415,85 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
           ) : (
             trees.slice(0, ISLAND_SLOTS.length).map((tree, idx) => {
               const slot = ISLAND_SLOTS[idx];
-              if (tree.customTree?.mode === 'freeform' && tree.customTree.freeform) {
-                const w = 44 * slot.scale;
-                const h = 50 * slot.scale;
-                return (
-                  <g
-                    key={tree.id}
-                    style={{
-                      transformOrigin: `${slot.x}px ${slot.y}px`,
-                      animation: `garden-sway 4.8s ease-in-out ${idx * 400}ms infinite`,
-                    }}
-                  >
-                    <svg x={slot.x - w / 2} y={slot.y - h + 6} width={w} height={h} viewBox="0 0 220 250">
-                      <FreeformTreeSvg
-                        design={tree.customTree.freeform}
-                        topperId={tree.customTree.topperId}
-                        baseId={tree.customTree.baseId}
-                        glowIntensity={tree.customTree.glowIntensity}
-                        className="w-full h-full"
-                      />
-                    </svg>
-                  </g>
-                );
-              }
+              const isTapped = tappedTreeId === tree.id;
               return (
-                <VectorTree
+                <g
                   key={tree.id}
-                  species={tree.species}
-                  x={slot.x}
-                  y={slot.y}
-                  scale={slot.scale}
-                  delayMs={idx * 400}
-                />
+                  onClick={() => handleTapTree(tree)}
+                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Xem thông tin cây ${tree.title}`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleTapTree(tree);
+                    }
+                  }}
+                >
+                  {tree.customTree?.mode === 'freeform' && tree.customTree.freeform ? (
+                    <g
+                      style={{
+                        transformOrigin: `${slot.x}px ${slot.y}px`,
+                        transform: isTapped ? 'scale(1.16)' : 'scale(1)',
+                        transition: 'transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                        animation: `garden-sway 4.8s ease-in-out ${idx * 400}ms infinite`,
+                      }}
+                    >
+                      <svg
+                        x={slot.x - (44 * slot.scale) / 2}
+                        y={slot.y - 50 * slot.scale + 6}
+                        width={44 * slot.scale}
+                        height={50 * slot.scale}
+                        viewBox="0 0 220 250"
+                      >
+                        <FreeformTreeSvg
+                          design={tree.customTree.freeform}
+                          topperId={tree.customTree.topperId}
+                          baseId={tree.customTree.baseId}
+                          glowIntensity={tree.customTree.glowIntensity}
+                          className="w-full h-full"
+                        />
+                      </svg>
+                    </g>
+                  ) : (
+                    <g
+                      style={{
+                        transformOrigin: `${slot.x}px ${slot.y}px`,
+                        transform: isTapped ? 'scale(1.16)' : 'scale(1)',
+                        transition: 'transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                      }}
+                    >
+                      <VectorTree
+                        species={tree.species}
+                        x={slot.x}
+                        y={slot.y}
+                        scale={slot.scale}
+                        delayMs={idx * 400}
+                      />
+                    </g>
+                  )}
+
+                  {/* Falling petals burst when tapped */}
+                  {isTapped && (
+                    <g className="pointer-events-none">
+                      <circle cx={slot.x - 10} cy={slot.y - 24} r="2.6" fill="#f9a8d4" opacity="0.95" />
+                      <circle cx={slot.x + 12} cy={slot.y - 28} r="2.2" fill="#fde047" opacity="0.95" />
+                      <circle cx={slot.x + 4} cy={slot.y - 16} r="2" fill="#6ee7b7" opacity="0.9" />
+                    </g>
+                  )}
+                </g>
               );
             })
+          )}
+
+          {/* Gentle No-Guilt Mist Overlay on Duo Island when nobody studied today */}
+          {hasMist && (
+            <g className="pointer-events-none" opacity="0.58">
+              <ellipse cx="110" cy="128" rx="76" ry="18" fill="#e2e8f0" />
+              <ellipse cx="240" cy="134" rx="82" ry="19" fill="#cbd5e1" />
+              <ellipse cx="176" cy="118" rx="68" ry="15" fill="#f8fafc" opacity="0.65" />
+            </g>
           )}
 
           {/* Unlocked Island Pets strolling on the meadow */}
@@ -396,6 +520,30 @@ export const LivingGardenScene: React.FC<LivingGardenSceneProps> = ({
             />
           ))}
         </svg>
+
+        {/* Interactive Tree Tap Tooltip Pill */}
+        {selectedTree && (
+          <div className="px-3 py-2 bg-zinc-950/90 text-white text-[11px] flex items-center justify-between gap-2 border-t border-white/10">
+            <div className="min-w-0 truncate">
+              <span className="font-bold text-emerald-300">
+                {TREE_SPECIES_META[selectedTree.species]?.emoji ?? '🌳'}{' '}
+                {selectedTree.customTree?.treeName || selectedTree.title}
+              </span>
+              <span className="text-zinc-300">
+                {' '}· {selectedTree.minutes}p
+                {selectedTree.plantedByName ? ` · bởi ${selectedTree.plantedByName}` : ''}
+                {' '}· {new Date(selectedTree.plantedAt).toLocaleDateString('vi-VN')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedTree(null)}
+              className="text-[10px] text-zinc-400 hover:text-white shrink-0"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Tier Rarity & Unlocks Micro-Bar */}

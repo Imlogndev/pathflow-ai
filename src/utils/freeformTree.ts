@@ -235,6 +235,73 @@ const RANDOM_PRESET_PALETTES = [
   { trunk: '#38bdf8', primary: '#a78bfa', secondary: '#6d28d9', glow: '#f472b6' },
 ];
 
+export interface TreeGrowthVisuals {
+  stage: 1 | 2 | 3 | 4 | 5;
+  label: string;
+  trunkScale: number;
+  canopyScale: number;
+  showCanopy: boolean;
+  showGlow: boolean;
+  showStickers: boolean;
+}
+
+export function resolveTreeGrowthVisuals(growthPercent = 100): TreeGrowthVisuals {
+  const pct = clamp(Number(growthPercent), 0, 100);
+  if (pct >= 100) {
+    return {
+      stage: 5,
+      label: 'Nở rộ hoàn mỹ ✨',
+      trunkScale: 1,
+      canopyScale: 1,
+      showCanopy: true,
+      showGlow: true,
+      showStickers: true,
+    };
+  }
+  if (pct >= 75) {
+    return {
+      stage: 4,
+      label: 'Tỏa sáng viền Glow 🌟',
+      trunkScale: 0.95,
+      canopyScale: 0.92,
+      showCanopy: true,
+      showGlow: true,
+      showStickers: false,
+    };
+  }
+  if (pct >= 45) {
+    return {
+      stage: 3,
+      label: 'Bung tán lá xanh 🌿',
+      trunkScale: 0.85,
+      canopyScale: 0.78,
+      showCanopy: true,
+      showGlow: false,
+      showStickers: false,
+    };
+  }
+  if (pct >= 20) {
+    return {
+      stage: 2,
+      label: 'Vươn thân vững vàng 🌱',
+      trunkScale: 0.72,
+      canopyScale: 0.35,
+      showCanopy: false,
+      showGlow: false,
+      showStickers: false,
+    };
+  }
+  return {
+    stage: 1,
+    label: 'Hạt giống nảy mầm 🌰',
+    trunkScale: 0.42,
+    canopyScale: 0.15,
+    showCanopy: false,
+    showGlow: false,
+    showStickers: false,
+  };
+}
+
 export function createRandomFreeformDesign(): FreeformTreeDesign {
   const trunks: FreeformTrunkStyle[] = ['classic', 'bonsai', 'twin', 'crystal'];
   const canopies: FreeformCanopyStyle[] = ['pine', 'cloud', 'sakura', 'crystal'];

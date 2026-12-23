@@ -60,6 +60,10 @@ import {
   detectDeadlineStress,
   pickFocusNowTarget,
 } from '../utils/smartReplan';
+import {
+  evaluateIslandMistState,
+  loadUserDuoIslandsLocal,
+} from '../utils/duoIsland';
 import { Modal } from './Modal';
 
 interface OverviewViewProps {
@@ -83,6 +87,7 @@ interface OverviewViewProps {
   onOpenVoiceReplanner?: () => void;
   onOpenThemeStudio?: () => void;
   onOpenFriends?: () => void;
+  onOpenDuoIsland?: () => void;
   onlineFriendsCount?: number;
   fullUnlockGarden?: boolean;
   activeMascot?: ThemeMascotId;
@@ -105,6 +110,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenVoiceReplanner,
   onOpenThemeStudio,
   onOpenFriends,
+  onOpenDuoIsland,
   onlineFriendsCount = 0,
   fullUnlockGarden = false,
   activeMascot = 'none',
@@ -130,6 +136,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     () => buildSmartReplanProposal(timelineBlocks, profile, today, nowMin),
     [timelineBlocks, profile, today, nowMin]
   );
+
+  const primaryDuoIsland = useMemo(
+    () => loadUserDuoIslandsLocal(account.id)[0] ?? null,
+    [account.id]
+  );
+  const duoMist = primaryDuoIsland ? evaluateIslandMistState(primaryDuoIsland, today) : null;
 
   // Daily Check-In Streak (persisted per user in localStorage)
   const checkinKey = `pathflow_daily_checkins_v1_${account.id}`;
@@ -472,6 +484,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             >
               <Zap className="w-3.5 h-3.5" />
               <span>Cứu Deadline ({replanProposal.changes.length})</span>
+            </button>
+          )}
+
+          {onOpenDuoIsland && (
+            <button
+              type="button"
+              onClick={onOpenDuoIsland}
+              className="px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              title={duoMist ? duoMist.label : 'Lập Đảo Chung 2 người cùng bạn thân'}
+            >
+              <span>💞</span>
+              <span>
+                {primaryDuoIsland
+                  ? `${primaryDuoIsland.name} · ${primaryDuoIsland.streakDays}🔥`
+                  : 'Đảo Chung 2 người'}
+              </span>
             </button>
           )}
         </div>

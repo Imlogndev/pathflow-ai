@@ -68,6 +68,7 @@ import {
 } from '../utils/focusGarden';
 import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
+import { plantOnAllUserDuoIslands } from '../utils/duoIsland';
 import { launchCelebrationConfetti } from '../utils/confetti';
 import { supabase } from '../services/supabaseClient';
 
@@ -759,6 +760,14 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       getEffectiveGardenUnlocks(account.id, fullUnlock)
     );
     plantGardenTree(account.id, {
+      title: `Focus Room: ${activePod.name}`,
+      minutes: creditedMins,
+      species: chosenSpecies,
+      customTree: customTree,
+    });
+    plantOnAllUserDuoIslands({
+      userId: account.id,
+      userName: account.displayName,
       title: `Focus Room: ${activePod.name}`,
       minutes: creditedMins,
       species: chosenSpecies,

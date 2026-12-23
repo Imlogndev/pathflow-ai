@@ -29,6 +29,7 @@ interface FriendsModalProps {
   onlinePeers: OnlinePresencePeer[];
   onFriendsChanged: (next: FriendConnection[]) => void;
   onJoinFriendRoom: (roomCode: string) => void;
+  onOpenDuoIsland?: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -40,6 +41,7 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
   onlinePeers,
   onFriendsChanged,
   onJoinFriendRoom,
+  onOpenDuoIsland,
   onNotify,
 }) => {
   const [friendInput, setFriendInput] = useState('');
@@ -241,6 +243,28 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* Quick Co-op Duo Island Invite CTA */}
+        {onOpenDuoIsland && (
+          <div className="p-3.5 rounded-2xl border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="text-xs text-rose-900 dark:text-rose-100">
+              <p className="font-bold">💞 Mời bạn thân lập Đảo Chung (Co-op Duo Island)</p>
+              <p className="text-[11px] text-rose-700/90 dark:text-rose-200/80">
+                Cùng trồng cây chung 1 hòn đảo &amp; giữ Duo Streak dịu dàng mỗi ngày!
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenDuoIsland();
+              }}
+              className="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold whitespace-nowrap shrink-0"
+            >
+              Mở Đảo Chung →
+            </button>
+          </div>
+        )}
 
         {/* Suggested Online Learners on PathFlow (1-Click Add!) */}
         {suggestedPeers.length > 0 && (

@@ -54,12 +54,20 @@ import {
   saveStudyPacks,
 } from '../services/studyStudioService';
 import { launchCelebrationConfetti } from '../utils/confetti';
-import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
+import {
+  notifyFocusCompleteBrowser,
+  playFocusCompleteChime,
+  playStageUpChime,
+} from '../utils/sound';
+import { triggerLightHaptic } from '../utils/nativeBridge';
+import { plantOnAllUserDuoIslands } from '../utils/duoIsland';
+import { resolveTreeGrowthVisuals } from '../utils/freeformTree';
 
 interface FocusSanctuaryModalProps {
   open: boolean;
   onClose: () => void;
   userId: string;
+  userDisplayName?: string;
   availablePoints?: number;
   fullUnlock?: boolean;
   initialTaskTitle?: string;
@@ -88,6 +96,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   open,
   onClose,
   userId,
+  userDisplayName = 'Bạn',
   availablePoints = 0,
   fullUnlock = false,
   initialTaskTitle,
@@ -294,6 +303,15 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       species,
       customTree: showCustomArtwork ? customTreeConfig : undefined,
     });
+    plantOnAllUserDuoIslands({
+      userId,
+      userName: userDisplayName,
+      title: taskTitle,
+      minutes: check.creditedMinutes,
+      species,
+      customTree: showCustomArtwork ? customTreeConfig : undefined,
+    });
+    triggerLightHaptic(25);
     onSessionCompleted(check.creditedMinutes, taskTitle);
   };
 
@@ -332,6 +350,18 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, running, completedNow, focusedSeconds, totalSeconds]);
+
+  const growthStageRef = useRef<number>(1);
+  useEffect(() => {
+    const pct =
+      totalSeconds > 0 ? Math.min(100, Math.round((focusedSeconds / totalSeconds) * 100)) : 0;
+    const nextStage = resolveTreeGrowthVisuals(pct).stage;
+    if (running && nextStage > growthStageRef.current) {
+      playStageUpChime();
+      triggerLightHaptic(15);
+    }
+    growthStageRef.current = nextStage;
+  }, [focusedSeconds, totalSeconds, running]);
 
   const updateChannel = (id: AmbientChannelId, vol: number) => {
     if (!engineRef.current) {
@@ -549,6 +579,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                     baseId={customTreeConfig.baseId}
                     mode={customTreeConfig.mode}
                     freeform={customTreeConfig.freeform}
+                    growthPercent={completedNow ? 100 : progress}
                     className="w-16 h-20 drop-shadow-lg"
                   />
                 </div>
@@ -569,10 +600,10 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
               <p className="text-5xl font-bold font-mono tracking-tight tabular-nums">
                 {mm}:{ss}
               </p>
-              <span className="text-[11px] font-medium text-indigo-200/85 truncate max-w-[180px]">
+              <span className="text-[11px] font-medium text-indigo-200/85 truncate max-w-[190px]">
                 {completedNow
                   ? `Đã trồng ${showCustomArtwork ? customTreeConfig.treeName : spSpec.label}!`
-                  : `${progress}% · ${showCustomArtwork ? customTreeConfig.treeName : spSpec.label}`}
+                  : `${progress}% · ${resolveTreeGrowthVisuals(progress).label}`}
               </span>
             </div>
           </div>
