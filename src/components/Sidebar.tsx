@@ -114,7 +114,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   syncStatus,
 }) => {
   const [roadmapsExpanded, setRoadmapsExpanded] = useState(false);
-  const [utilitiesExpanded, setUtilitiesExpanded] = useState(false);
+  const [utilitiesExpanded, setUtilitiesExpanded] = useState(() =>
+    COMPACT_UTILITY_ITEMS.some((item) => item.id === activeTab)
+  );
+
+  // Auto-expand "Tiện ích nhanh" when navigating programmatically (e.g. clone from Kho mẫu -> Lộ trình)
+  useEffect(() => {
+    if (COMPACT_UTILITY_ITEMS.some((item) => item.id === activeTab)) {
+      setUtilitiesExpanded(true);
+    }
+  }, [activeTab]);
 
   // Close mobile drawer on Escape & lock background scroll when open
   useEffect(() => {
@@ -364,6 +373,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => {
                       onChangeTab(item.id);
                       onCloseMobile();

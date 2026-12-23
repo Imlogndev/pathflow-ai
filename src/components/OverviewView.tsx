@@ -294,7 +294,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               type="button"
               data-testid="mobile-friends-btn"
               onClick={onOpenFriends}
-              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Bạn bè ({totalFriendsCount})
@@ -304,7 +304,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onOpenSrsReview}
-              className="shrink-0 pf-btn-outline px-2.5 py-1 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
+              className="shrink-0 pf-btn-outline px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
             >
               Ôn {dueFlashcardsCount} thẻ SM-2
             </button>
@@ -345,7 +345,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenSanctuary(focusNow.title, focusNow.durationMinutes)}
-              className="pf-btn-primary px-4 py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+              className="pf-btn-primary px-4 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Bắt đầu Focus ngay</span>
@@ -355,7 +355,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('focus-rooms')}
-            className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="pf-btn-outline px-3.5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <span>Phòng học chung</span>
           </button>
@@ -364,7 +364,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onOpenVoiceReplanner}
-              className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="pf-btn-outline px-3.5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span>Đổi lịch giọng nói</span>
             </button>
@@ -374,7 +374,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => setReplanPreviewOpen(true)}
-              className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="pf-btn-outline px-3.5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-bold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Zap className="w-3.5 h-3.5 text-amber-500" />
               <span>Xếp lại hôm nay ({replanProposal.changes.length})</span>
@@ -385,7 +385,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onUndoSmartReplan}
-              className="pf-btn-outline px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="pf-btn-outline px-3.5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-bold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span>↺ Hoàn tác xếp lịch</span>
             </button>

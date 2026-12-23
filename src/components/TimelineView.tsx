@@ -583,7 +583,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => onChangeDate(addDays(selectedDate, -1))}
-              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="p-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               aria-label="Ngày trước (Phím ←)"
               title="Ngày trước (Phím ←)"
             >
@@ -592,7 +592,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => onChangeDate(today)}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="px-2.5 py-1 min-h-[44px] sm:min-h-0 rounded-lg text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               title="Về hôm nay (Phím T)"
             >
               Hôm nay
@@ -600,7 +600,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => onChangeDate(addDays(selectedDate, 1))}
-              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="p-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               aria-label="Ngày sau (Phím →)"
               title="Ngày sau (Phím →)"
             >
@@ -781,7 +781,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               onClick={() => setOpenMenu((m) => (m === 'tools' ? null : 'tools'))}
               aria-expanded={openMenu === 'tools'}
               aria-haspopup="menu"
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shadow-2xs transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 rounded-xl text-xs font-medium border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 shadow-2xs transition-colors"
               title="Phòng Focus, Tìm giờ rảnh, Đồng bộ lịch .ics & Weekly Wrapped"
               aria-label="Mở tiện ích lịch"
             >

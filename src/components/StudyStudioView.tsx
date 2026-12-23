@@ -152,6 +152,15 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
 
   // V8 Community UGC Marketplace state
   const [viewMode, setViewMode] = useState<'mine' | 'community'>('mine');
+  const creatorPanelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!creatingNew) return;
+    const raf = window.requestAnimationFrame(() => {
+      creatorPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [creatingNew]);
   const [communityPacks, setCommunityPacks] = useState<CommunityStudyPackItem[]>([]);
   const [communityQuery, setCommunityQuery] = useState('');
   const [communityLoading, setCommunityLoading] = useState(false);
@@ -519,20 +528,20 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {nearestExam && (
-            <div className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-500" />
-              <span>
-                Còn <strong>{nearestExam.daysLeft} ngày</strong> thi ·{' '}
-                <span className="max-w-[140px] truncate inline-block align-bottom">
-                  {nearestExam.title}
-                </span>
+            <div
+              data-testid="study-exam-countdown"
+              className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-xs font-semibold inline-flex items-start gap-1.5 max-w-full"
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+              <span className="leading-snug break-words">
+                Còn <strong>{nearestExam.daysLeft} ngày</strong> thi · {nearestExam.title}
               </span>
             </div>
           )}
           <button
             type="button"
             onClick={onOpenSmartImport}
-            className="px-3 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5"
+            className="min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5"
           >
             <Camera className="w-3.5 h-3.5 text-indigo-500" />
             <span>Quét ảnh TKB</span>
@@ -542,7 +551,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
             onClick={() =>
               setViewMode((m) => (m === 'community' ? 'mine' : 'community'))
             }
-            className={`px-3 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
+            className={`min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
               viewMode === 'community'
                 ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
                 : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
@@ -553,11 +562,15 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
           </button>
           <button
             type="button"
+            data-testid="study-new-pack-btn"
             onClick={() => {
               setViewMode('mine');
               setCreatingNew(true);
+              window.requestAnimationFrame(() => {
+                creatorPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              });
             }}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center gap-1.5"
+            className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Bộ ôn thi mới</span>
@@ -734,7 +747,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
         {/* Right Canvas: Creator Dropzone OR Active Study Pack Workspace */}
         <section className="lg:col-span-8 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden">
           {creatingNew || !activePack ? (
-            <div className="p-5 sm:p-6 space-y-5">
+            <div ref={creatorPanelRef} data-testid="study-creator-form" className="scroll-mt-20 p-5 sm:p-6 space-y-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
@@ -1572,7 +1585,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                               setCardIdx((i) => Math.max(0, i - 1));
                               setCardFlipped(false);
                             }}
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-800 disabled:opacity-40"
+                        className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-800 disabled:opacity-40"
                       >
                         ← Thẻ trước
                       </button>
@@ -1585,7 +1598,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                           );
                           setCardFlipped(false);
                         }}
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 disabled:opacity-40"
+                        className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 disabled:opacity-40"
                       >
                         Thẻ tiếp →
                       </button>

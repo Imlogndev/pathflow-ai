@@ -259,9 +259,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     [selectedCat]
   );
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { 'Tất cả': COMMUNITY_ROADMAP_TEMPLATES.length };
+    COMMUNITY_ROADMAP_TEMPLATES.forEach((t) => {
+      counts[t.category] = (counts[t.category] ?? 0) + 1;
+    });
+    return counts;
+  }, []);
+
   const visibleTemplates = useMemo(
-    () => (showAllTemplates ? filteredTemplates : filteredTemplates.slice(0, 3)),
-    [filteredTemplates, showAllTemplates]
+    () =>
+      selectedCat !== 'Tất cả' || showAllTemplates
+        ? filteredTemplates
+        : filteredTemplates.slice(0, 3),
+    [filteredTemplates, selectedCat, showAllTemplates]
   );
 
   const scrollToSection = (sectionId: string) => {
@@ -323,17 +334,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* Minimal Glass Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-zinc-200/70 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-15 flex items-center justify-between gap-2 sm:gap-4">
           <a
             href="#"
             onClick={(e) => {
               e.preventDefault();
               scrollToSection('');
             }}
-            className="flex items-center gap-2.5 min-w-0"
+            className="flex items-center gap-2 shrink-0"
           >
-            <PathFlowLogo size={32} className="shadow-xs rounded-xl" />
-            <span className="font-bold text-sm sm:text-base tracking-tight truncate">
+            <PathFlowLogo size={30} className="shadow-xs rounded-xl shrink-0" />
+            <span className="font-bold text-sm sm:text-base tracking-tight whitespace-nowrap">
               PathFlow AI
             </span>
           </a>
@@ -381,20 +392,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap"
             >
               Đăng nhập
             </button>
             <button
               type="button"
               onClick={() => (onStartGuestWizard ? onStartGuestWizard() : onOpenAuth('register'))}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 shadow-xs transition-all active:scale-[0.98] inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 shadow-xs transition-all active:scale-[0.98] inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span>Dùng thử miễn phí</span>
+              <span className="sm:hidden">Dùng thử</span>
+              <span className="hidden sm:inline">Dùng thử miễn phí</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -881,13 +893,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCat(cat)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  className={`min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                     selectedCat === cat
                       ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900'
                       : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70'
                   }`}
                 >
-                  {cat}
+                  {cat} ({categoryCounts[cat] ?? 0})
                 </button>
               ))}
             </div>
@@ -922,7 +934,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCloneCta(tpl)}
-                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+                      className="min-h-[44px] sm:min-h-0 px-2 py-2 sm:py-0 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
                     >
                       Nhân bản miễn phí
                       <ArrowRight className="w-3.5 h-3.5" />
