@@ -68,6 +68,7 @@ import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
 import { launchCelebrationConfetti } from '../utils/confetti';
 import { supabase } from '../services/supabaseClient';
+import { countLiveUsersByRoom, OnlinePresencePeer } from '../services/friendsService';
 
 export interface FeaturedRoomPreset {
   code: string;
@@ -79,7 +80,6 @@ export interface FeaturedRoomPreset {
   badgeColor: string;
   defaultMinutes: number;
   youtubeStationId: string;
-  basePresenceHint: number;
 }
 
 export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
@@ -93,7 +93,6 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     badgeColor: 'text-emerald-300 bg-emerald-950/80 border-emerald-400/35',
     defaultMinutes: 50,
     youtubeStationId: 'piano-rain',
-    basePresenceHint: 18,
   },
   {
     code: 'POD-QUIET02',
@@ -105,7 +104,6 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     badgeColor: 'text-rose-300 bg-rose-950/80 border-rose-400/35',
     defaultMinutes: 25,
     youtubeStationId: 'lofi-girl',
-    basePresenceHint: 11,
   },
   {
     code: 'POD-OCEAN03',
@@ -117,7 +115,6 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     badgeColor: 'text-teal-300 bg-teal-950/80 border-teal-400/35',
     defaultMinutes: 50,
     youtubeStationId: 'piano-warm',
-    basePresenceHint: 7,
   },
   {
     code: 'POD-ZEN04',
@@ -129,7 +126,6 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     badgeColor: 'text-amber-200 bg-amber-950/80 border-amber-400/35',
     defaultMinutes: 90,
     youtubeStationId: 'lofi-night',
-    basePresenceHint: 9,
   },
   {
     code: 'POD-MIDNIGHT05',
@@ -141,7 +137,6 @@ export const FEATURED_FOCUS_ROOMS: FeaturedRoomPreset[] = [
     badgeColor: 'text-fuchsia-200 bg-fuchsia-950/80 border-fuchsia-400/35',
     defaultMinutes: 45,
     youtubeStationId: 'lofi-night',
-    basePresenceHint: 14,
   },
 ];
 
@@ -166,6 +161,7 @@ interface FocusRoomHubViewProps {
   todayBlocks: TimelineBlock[];
   initialRoomCode?: string | null;
   onlineFriendsCount?: number;
+  onlinePeers?: OnlinePresencePeer[];
   fullUnlock?: boolean;
   onConsumedInitialRoom?: () => void;
   onSessionCompleted: (minutes: number, roomName: string, earnedPoints?: number) => void;
@@ -181,6 +177,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   todayBlocks,
   initialRoomCode,
   onlineFriendsCount = 0,
+  onlinePeers = [],
   fullUnlock = false,
   onConsumedInitialRoom,
   onSessionCompleted,
@@ -259,6 +256,10 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
 
   // Presence & share state
   const [onlineCount, setOnlineCount] = useState<number>(1);
+  const liveRoomCounts = useMemo(
+    () => countLiveUsersByRoom(onlinePeers, activePod?.code ?? null),
+    [onlinePeers, activePod?.code]
+  );
   const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -1937,10 +1938,31 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                         >
                           ✦ NỔI BẬT
                         </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-black/55 border border-white/15 text-zinc-100 backdrop-blur-md">
-                          <Users className="w-3 h-3 text-emerald-400" />
-                          {shouldSubscribePresence(account) ? room.basePresenceHint : 'Phòng mẫu · Chế độ Khách'}
-                        </span>
+                        {(() => {
+                          const canLive = shouldSubscribePresence(account);
+                          const liveCount = canLive
+                            ? (liveRoomCounts[room.code.toUpperCase()] ?? 0)
+                            : 0;
+                          return (
+                            <span
+                              title={
+                                canLive
+                                  ? liveCount > 0
+                                    ? `Đang có ${liveCount} người học trực tiếp trong phòng này`
+                                    : 'Chưa có ai trong phòng — bấm Vào phòng để bắt đầu'
+                                  : 'Chế độ Khách (không đồng bộ người học trực tuyến)'
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-black/55 border border-white/15 text-zinc-100 backdrop-blur-md"
+                            >
+                              <Users
+                                className={`w-3 h-3 ${
+                                  canLive && liveCount > 0 ? 'text-emerald-400' : 'text-zinc-400'
+                                }`}
+                              />
+                              {canLive ? `${liveCount}` : '0 · Khách'}
+                            </span>
+                          );
+                        })()}
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium bg-black/55 border border-white/15 text-zinc-200 backdrop-blur-md">
                           <BookOpen className="w-3 h-3 text-indigo-300" />
                           {room.defaultMinutes}p

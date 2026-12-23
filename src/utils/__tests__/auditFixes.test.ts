@@ -8,6 +8,7 @@ import { computeNextSrsState } from '../srs';
 import { getWeekOfMonth } from '../date';
 import { createInitialFocusPod, mergeFocusPodStates } from '../focusPod';
 import { BUILT_IN_THEMES, getReadableAccentTextColor } from '../themeEngine';
+import { countLiveUsersByRoom, OnlinePresencePeer } from '../../services/friendsService';
 import { createCustomUserWorkspaceData } from '../../data/seedData';
 import type { UserAccount, TimelineBlock } from '../../types';
 
@@ -332,5 +333,57 @@ describe('PathFlow P0/P1 Audit Regression Suite (TDD)', () => {
       const ratio = contrastRatio(theme.colors.accent, onAccent);
       expect(ratio, `Theme ${theme.id} (${theme.colors.accent} vs ${onAccent})`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('Focus Room lobby counts real online peers per room (no hardcoded fake counts)', () => {
+    const peers: OnlinePresencePeer[] = [
+      {
+        userId: 'u1',
+        username: 'an',
+        displayName: 'An',
+        avatarColor: 'indigo',
+        status: 'studying',
+        roomCode: 'pod-glimmer01',
+        roomName: 'The Glimmer',
+        lastSeenAt: '2026-12-23T03:00:00.000Z',
+      },
+      {
+        userId: 'u1', // duplicate tab/entry for same user should be deduplicated
+        username: 'an',
+        displayName: 'An',
+        avatarColor: 'indigo',
+        status: 'studying',
+        roomCode: 'POD-GLIMMER01',
+        roomName: 'The Glimmer',
+        lastSeenAt: '2026-12-23T03:00:00.000Z',
+      },
+      {
+        userId: 'u2',
+        username: 'binh',
+        displayName: 'Bình',
+        avatarColor: 'emerald',
+        status: 'studying',
+        roomCode: 'POD-GLIMMER01',
+        roomName: 'The Glimmer',
+        lastSeenAt: '2026-12-23T03:00:00.000Z',
+      },
+      {
+        userId: 'u3',
+        username: 'chi',
+        displayName: 'Chi',
+        avatarColor: 'rose',
+        status: 'online', // browsing Overview, not in any Focus Room
+        lastSeenAt: '2026-12-23T03:00:00.000Z',
+      },
+    ];
+
+    const counts = countLiveUsersByRoom(peers);
+    expect(counts['POD-GLIMMER01']).toBe(2);
+    expect(counts['POD-QUIET02']).toBeUndefined();
+
+    const withSelf = countLiveUsersByRoom(peers, 'pod-quiet02');
+    expect(withSelf['POD-GLIMMER01']).toBe(2);
+    expect(withSelf['POD-QUIET02']).toBe(1);
+    expect(countLiveUsersByRoom([])).toEqual({});
   });
 });

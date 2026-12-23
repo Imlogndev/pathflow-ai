@@ -2209,6 +2209,7 @@ export function App() {
               todayBlocks={data.timelineBlocks.filter((b) => b.date === getTodayKey())}
               initialRoomCode={initialPodCode}
               onlineFriendsCount={onlineFriendsCount}
+              onlinePeers={onlinePeers}
               fullUnlock={isFullUnlocked}
               onConsumedInitialRoom={() => setInitialPodCode(null)}
               onSessionCompleted={(mins, roomName, earnedPoints) =>
