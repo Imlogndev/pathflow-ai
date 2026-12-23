@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1798000938.2342484,
-    "seen": 1798000942.7006173,
+    "mtime": 1798002150.1348922,
+    "seen": 1798002153.4044554,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1798000938.2342484,
-    "seen": 1798000942.7016592,
+    "mtime": 1798002150.1348922,
+    "seen": 1798002153.4044554,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1798000868.7012784,
-    "seen": 1798000942.705883,
-    "ast_hash": "ecf7b148ae4115bddf5407d6f61b1c13",
+    "mtime": 1798002075.7053125,
+    "seen": 1798002153.4044554,
+    "ast_hash": "c9c965f32fef456c984d07084fdae158",
     "semantic_hash": ""
   },
   "src/components/AdminView.tsx": {
@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "src/components/FocusSanctuaryModal.tsx": {
-    "mtime": 1798000810.1285472,
-    "seen": 1798000942.7088947,
-    "ast_hash": "1eba6dd55ead8d50cb685a43207a7b9b",
+    "mtime": 1798002144.9486265,
+    "seen": 1798002153.4044554,
+    "ast_hash": "289a02ddaaed849bd2232e35abacd83d",
     "semantic_hash": ""
   },
   "src/components/FreeSlotModal.tsx": {
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "src/components/RewardsView.tsx": {
-    "mtime": 1798000868.3661604,
-    "seen": 1798000942.7124918,
-    "ast_hash": "25a6cdfe6fff5c80bdc68be944956951",
+    "mtime": 1798002088.546598,
+    "seen": 1798002153.4044554,
+    "ast_hash": "01eaac944d45fbaa74012f7a00b626a3",
     "semantic_hash": ""
   },
   "src/components/RoadmapView.tsx": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "src/components/TimelineView.tsx": {
-    "mtime": 1798000731.667387,
-    "seen": 1798000942.7153912,
-    "ast_hash": "5172f42dc692f5d278f449d26e45df94",
+    "mtime": 1798002075.6421943,
+    "seen": 1798002153.4044554,
+    "ast_hash": "6de72919696f04922a54f869f9fafdc9",
     "semantic_hash": ""
   },
   "src/components/TreeCustomizerStudio.tsx": {
@@ -1044,9 +1044,9 @@
     "semantic_hash": ""
   },
   "src/hooks/useToast.ts": {
-    "mtime": 1797925569.7140412,
-    "seen": 1797925765.5428379,
-    "ast_hash": "ae28517a96d547569a4d4a075bc79869",
+    "mtime": 1798002075.5865388,
+    "seen": 1798002153.4044554,
+    "ast_hash": "903e6e455755c716218625e2ffbf341e",
     "semantic_hash": ""
   },
   "src/utils/__tests__/auditFixes.test.ts": {
@@ -1188,15 +1188,27 @@
     "semantic_hash": ""
   },
   "src/utils/focusSessionPersistence.ts": {
-    "mtime": 1798000682.5590076,
-    "seen": 1798000942.7283998,
-    "ast_hash": "1593ae841e28bd917009d2d1955fb5b7",
+    "mtime": 1798002041.3804848,
+    "seen": 1798002153.4044554,
+    "ast_hash": "96907f9ae837ed6c6c336985bd2edd5d",
     "semantic_hash": ""
   },
   "src/utils/streakFreeze.ts": {
-    "mtime": 1798000932.4306235,
-    "seen": 1798000942.7315457,
-    "ast_hash": "e2e280e99dfbff0985d96e58b0d89c91",
+    "mtime": 1798002041.4444494,
+    "seen": 1798002153.4044554,
+    "ast_hash": "231a0d1599f5093b3f4f1e510922f614",
+    "semantic_hash": ""
+  },
+  "supabase/duo_islands_v10.sql": {
+    "mtime": 1797999567.0543854,
+    "seen": 1798000946.4689548,
+    "ast_hash": "f7828192686803dc9b9c854fc83a3176",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/v11Verification.test.ts": {
+    "mtime": 1798002010.8376074,
+    "seen": 1798002153.4044554,
+    "ast_hash": "c5325e38f057ab6dfdf4a643117ee69b",
     "semantic_hash": ""
   },
   "package-lock.json": {

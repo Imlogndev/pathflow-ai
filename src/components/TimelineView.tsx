@@ -166,6 +166,7 @@ interface TimelineViewProps {
   onUpdateBlock: (block: TimelineBlock) => void;
   onToggleBlockComplete: (blockId: string) => void;
   onDuplicateBlockTomorrow: (block: TimelineBlock) => void;
+  onQuickShiftBlockTomorrow?: (block: TimelineBlock) => void;
   onDeleteBlock: (blockId: string) => void;
   onScheduleLessonToDate: (
     roadmap: Roadmap,
@@ -198,6 +199,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onUpdateBlock,
   onToggleBlockComplete,
   onDuplicateBlockTomorrow,
+  onQuickShiftBlockTomorrow,
   onDeleteBlock,
   onScheduleLessonToDate,
   onAutoGenerateWeek,
@@ -1072,9 +1074,13 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      onUpdateBlock({ ...b, date: addDays(b.date, 1) });
+                                      if (onQuickShiftBlockTomorrow) {
+                                        onQuickShiftBlockTomorrow(b);
+                                      } else {
+                                        onUpdateBlock({ ...b, date: addDays(b.date, 1) });
+                                      }
                                     }}
-                                    className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                                    className="shrink-0 min-w-[44px] min-h-[44px] sm:min-w-[26px] sm:min-h-[26px] -my-2 sm:my-0 flex items-center justify-center rounded-lg text-xs sm:text-[10px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
                                     title="Dời sang ngày mai (chạm nhanh trên Mobile)"
                                     aria-label="Dời sang ngày mai"
                                   >

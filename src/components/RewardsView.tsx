@@ -75,6 +75,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
   const state = ensureRewardsState(rewards);
   const level = getLevelInfo(state.totalEarned);
   const [unlockTick, setUnlockTick] = useState(0);
+  const [freezeBuyCooldown, setFreezeBuyCooldown] = useState(false);
   const gardenUnlocks = account
     ? getEffectiveGardenUnlocks(account.id, fullUnlock)
     : { unlockedSpecies: [], unlockedPets: [] };
@@ -289,10 +290,13 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
             </div>
             <button
               type="button"
-              disabled={!canBuy}
+              disabled={!canBuy || freezeBuyCooldown}
               onClick={() => {
+                if (freezeBuyCooldown) return;
+                setFreezeBuyCooldown(true);
                 onBuyStreakFreeze();
                 setUnlockTick((v) => v + 1);
+                window.setTimeout(() => setFreezeBuyCooldown(false), 600);
               }}
               className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-45 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
             >

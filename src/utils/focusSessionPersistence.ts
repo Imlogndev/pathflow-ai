@@ -3,6 +3,7 @@ import { TreeSpeciesId } from './focusGarden';
 import { sortTimelineBlocks } from './date';
 
 export interface PersistedFocusSession {
+  sessionId?: string;
   taskTitle: string;
   totalMinutes: number;
   species: TreeSpeciesId;
@@ -14,11 +15,52 @@ export interface PersistedFocusSession {
 }
 
 export interface RestoredFocusSession extends PersistedFocusSession {
+  sessionId: string;
   elapsedSeconds: number;
 }
 
 const SESSION_PREFIX = 'pathflow_active_focus_session_v1_';
+const CLAIMED_PREFIX = 'pathflow_claimed_focus_sessions_v1_';
 const MAX_SESSION_AGE_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+export function getActiveFocusSessionStorageKey(userId: string): string {
+  return `${SESSION_PREFIX}${userId}`;
+}
+
+export function createFocusSessionId(): string {
+  return `fs_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function isFocusSessionClaimed(userId: string, sessionId?: string | null): boolean {
+  if (!userId || !sessionId || typeof localStorage === 'undefined') return false;
+  try {
+    const raw = localStorage.getItem(`${CLAIMED_PREFIX}${userId}`);
+    if (!raw) return false;
+    const list = JSON.parse(raw) as string[];
+    return Array.isArray(list) && list.includes(sessionId);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Atomic cross-tab idempotency guard: returns true ONLY on the first claim for a given sessionId.
+ */
+export function claimFocusSessionOnce(userId: string, sessionId?: string | null): boolean {
+  if (!userId || !sessionId || typeof localStorage === 'undefined') return true;
+  if (isFocusSessionClaimed(userId, sessionId)) return false;
+  try {
+    const raw = localStorage.getItem(`${CLAIMED_PREFIX}${userId}`);
+    const existing = raw ? (JSON.parse(raw) as string[]) : [];
+    const list = Array.isArray(existing) ? existing : [];
+    if (list.includes(sessionId)) return false;
+    const next = [...list, sessionId].slice(-40);
+    localStorage.setItem(`${CLAIMED_PREFIX}${userId}`, JSON.stringify(next));
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 export function saveActiveFocusSession(
   userId: string,
@@ -74,7 +116,14 @@ export function restoreActiveFocusSession(
         : 0;
     const elapsedSeconds = Math.min(totalSeconds, acc + liveDelta);
 
+    const sid = typeof parsed.sessionId === 'string' && parsed.sessionId ? parsed.sessionId : createFocusSessionId();
+    if (isFocusSessionClaimed(userId, sid)) {
+      clearActiveFocusSession(userId);
+      return null;
+    }
+
     return {
+      sessionId: sid,
       taskTitle: parsed.taskTitle,
       totalMinutes: parsed.totalMinutes,
       species: (parsed.species as TreeSpeciesId) || 'sprout',

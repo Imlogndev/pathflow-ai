@@ -2485,15 +2485,21 @@ export function App() {
               fullUnlock={isFullUnlocked}
               onUnlockGardenItem={handleUnlockGardenItem}
               onBuyStreakFreeze={() => {
-                const curFreeze = loadStreakFreezeState(activeAccount.id);
-                const res = buyStreakFreezeShield(data.rewards, curFreeze);
-                if (!res.ok) {
-                  showToast(res.error || 'Chưa đủ điểm để đổi Khiên Giữ Chuỗi.', 'error');
-                  return;
+                let outcome: { ok: boolean; error?: string } = { ok: false };
+                setData((prev) => {
+                  if (!prev) return prev;
+                  const curFreeze = loadStreakFreezeState(activeAccount.id);
+                  const res = buyStreakFreezeShield(prev.rewards, curFreeze);
+                  outcome = { ok: res.ok, error: res.error };
+                  if (!res.ok) return prev;
+                  saveStreakFreezeState(activeAccount.id, res.nextFreeze);
+                  return { ...prev, rewards: res.nextRewards };
+                });
+                if (!outcome.ok) {
+                  showToast(outcome.error || 'Chưa đủ điểm để đổi Khiên Giữ Chuỗi.', 'error');
+                } else {
+                  showToast('🛡️ Đã đổi thành công +1 Khiên Giữ Chuỗi (-120đ)!');
                 }
-                saveStreakFreezeState(activeAccount.id, res.nextFreeze);
-                setData((prev) => (prev ? { ...prev, rewards: res.nextRewards } : prev));
-                showToast('🛡️ Đã đổi thành công +1 Khiên Giữ Chuỗi (-120đ)!');
               }}
               onClaimReferralCode={(code) => {
                 const res = validateAndClaimReferral(
@@ -2549,6 +2555,18 @@ export function App() {
               onUpdateBlock={handleUpdateBlockDirect}
               onToggleBlockComplete={handleToggleBlockComplete}
               onDuplicateBlockTomorrow={handleDuplicateBlockTomorrow}
+              onQuickShiftBlockTomorrow={(blk) => {
+                const prevDate = blk.date;
+                const nextDate = addDays(blk.date, 1);
+                handleUpdateBlockDirect({ ...blk, date: nextDate });
+                showToast(`Đã đẩy "${blk.title}" sang ngày mai.`, 'success', {
+                  undoLabel: 'Hoàn tác',
+                  durationMs: 5000,
+                  undoAction: () => {
+                    handleUpdateBlockDirect({ ...blk, date: prevDate });
+                  },
+                });
+              }}
               onDeleteBlock={handleDeleteBlock}
               onScheduleLessonToDate={handleScheduleLesson}
               onAutoGenerateWeek={handleAutoGenerateWeek}

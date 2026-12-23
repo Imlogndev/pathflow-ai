@@ -31,7 +31,7 @@ export function useToast() {
     (
       text: string,
       type: 'success' | 'error' = 'success',
-      options?: { undoAction?: () => void; undoLabel?: string }
+      options?: { undoAction?: () => void; undoLabel?: string; durationMs?: number }
     ) => {
       if (timerRef.current) clearTimeout(timerRef.current);
       const id = ++seqRef.current;
@@ -42,7 +42,7 @@ export function useToast() {
         undoAction: options?.undoAction,
         undoLabel: options?.undoLabel,
       });
-      const ttl = options?.undoAction ? 6000 : 3500;
+      const ttl = options?.durationMs ?? (options?.undoAction ? 5000 : 3500);
       timerRef.current = setTimeout(() => {
         setToast((prev) => (prev?.id === id ? null : prev));
         timerRef.current = null;

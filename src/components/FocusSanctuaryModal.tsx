@@ -63,8 +63,12 @@ import { triggerLightHaptic } from '../utils/nativeBridge';
 import { plantOnAllUserDuoIslands } from '../utils/duoIsland';
 import { resolveTreeGrowthVisuals } from '../utils/freeformTree';
 import {
+  claimFocusSessionOnce,
   clearActiveFocusSession,
+  createFocusSessionId,
   findNextUpBlock,
+  getActiveFocusSessionStorageKey,
+  isFocusSessionClaimed,
   restoreActiveFocusSession,
   saveActiveFocusSession,
 } from '../utils/focusSessionPersistence';
@@ -191,6 +195,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   const startedAtMsRef = useRef<number | null>(null);
   const accumulatedSecRef = useRef<number>(0);
   const hasClaimedRef = useRef(false);
+  const sessionIdRef = useRef<string>(createFocusSessionId());
 
   useEffect(() => {
     try {
@@ -227,7 +232,9 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         (!initialTaskTitle ||
           restored.taskTitle.trim().toLowerCase() === initialTaskTitle.trim().toLowerCase());
 
-      if (restored && matchesRequested && restored.elapsedSeconds > 0 && restored.elapsedSeconds < restored.totalMinutes * 60) {
+      if (restored && matchesRequested && restored.elapsedSeconds > 0 && !isFocusSessionClaimed(userId, restored.sessionId)) {
+        const cappedElapsed = Math.min(restored.totalMinutes * 60, restored.elapsedSeconds);
+        sessionIdRef.current = restored.sessionId;
         setTaskTitle(restored.taskTitle);
         setTotalMinutes(restored.totalMinutes);
         setCustomMinutesInput(String(restored.totalMinutes));
@@ -235,15 +242,17 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
         setSpecies(restored.species);
         setShowCustomArtwork(restored.useCustomTreeArtwork);
         setLockedSpeciesHint(null);
-        setFocusedSeconds(restored.elapsedSeconds);
-        setRunning(restored.running);
+        setFocusedSeconds(cappedElapsed);
+        setRunning(restored.running && cappedElapsed < restored.totalMinutes * 60);
         setCompletedNow(false);
         setSavedToVault(false);
         setRestoredFromReload(true);
         hasClaimedRef.current = false;
-        accumulatedSecRef.current = restored.elapsedSeconds;
-        startedAtMsRef.current = restored.running ? Date.now() : null;
+        accumulatedSecRef.current = cappedElapsed;
+        startedAtMsRef.current =
+          restored.running && cappedElapsed < restored.totalMinutes * 60 ? Date.now() : null;
       } else {
+        sessionIdRef.current = createFocusSessionId();
         setRestoredFromReload(false);
         setShowCustomArtwork(Boolean(useCustomTreeArtwork));
         let resolvedMins = mins;
@@ -323,10 +332,20 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
 
   const finishFocusSession = (forceFullSeconds?: number) => {
     if (hasClaimedRef.current) return;
-    const effectiveFocused =
-      typeof forceFullSeconds === 'number' ? forceFullSeconds : focusedSeconds;
+    const effectiveFocused = Math.min(
+      totalSeconds,
+      typeof forceFullSeconds === 'number' ? forceFullSeconds : focusedSeconds
+    );
     const check = evaluateFocusClaimEligibility(totalMinutes, effectiveFocused);
     if (!check.eligible) return;
+    // Cross-tab idempotency key: guarantees 2 open tabs or reload can NEVER double-award points
+    if (!claimFocusSessionOnce(userId, sessionIdRef.current)) {
+      hasClaimedRef.current = true;
+      setRunning(false);
+      setCompletedNow(true);
+      clearActiveFocusSession(userId);
+      return;
+    }
 
     hasClaimedRef.current = true;
     clearActiveFocusSession(userId);
@@ -334,12 +353,13 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     setRunning(false);
     setCompletedNow(true);
     setFocusedSeconds(totalSeconds);
+    const safeCreditedMins = Math.min(totalMinutes, check.creditedMinutes);
     playFocusCompleteChime();
     launchCelebrationConfetti();
-    notifyFocusCompleteBrowser(taskTitle, check.creditedMinutes);
+    notifyFocusCompleteBrowser(taskTitle, safeCreditedMins);
     plantGardenTree(userId, {
       title: taskTitle,
-      minutes: check.creditedMinutes,
+      minutes: safeCreditedMins,
       species,
       customTree: showCustomArtwork ? customTreeConfig : undefined,
     });
@@ -347,12 +367,12 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       userId,
       userName: userDisplayName,
       title: taskTitle,
-      minutes: check.creditedMinutes,
+      minutes: safeCreditedMins,
       species,
       customTree: showCustomArtwork ? customTreeConfig : undefined,
     });
     triggerLightHaptic(25);
-    onSessionCompleted(check.creditedMinutes, taskTitle);
+    onSessionCompleted(safeCreditedMins, taskTitle);
   };
 
   // Wall-clock accurate timer with F5/reload persistence & deduplicated second updates
@@ -364,6 +384,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       }
       if (open && accumulatedSecRef.current > 0 && !completedNow) {
         saveActiveFocusSession(userId, {
+          sessionId: sessionIdRef.current,
           taskTitle,
           totalMinutes,
           species,
@@ -379,6 +400,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     const nowStart = Date.now();
     startedAtMsRef.current = nowStart;
     saveActiveFocusSession(userId, {
+      sessionId: sessionIdRef.current,
       taskTitle,
       totalMinutes,
       species,
@@ -399,10 +421,24 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     const onVis = () => {
       if (document.visibilityState === 'visible') syncElapsed();
     };
+    const onStorage = (ev: StorageEvent) => {
+      if (!ev.key) return;
+      if (isFocusSessionClaimed(userId, sessionIdRef.current)) {
+        hasClaimedRef.current = true;
+        setRunning(false);
+        setCompletedNow(true);
+        return;
+      }
+      if (ev.key === getActiveFocusSessionStorageKey(userId) && ev.newValue === null) {
+        setRunning(false);
+      }
+    };
     document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('storage', onStorage);
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('storage', onStorage);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, running, totalSeconds]);

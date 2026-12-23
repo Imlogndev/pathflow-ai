@@ -93,24 +93,43 @@ export function evaluateStreakWithFreeze(
   const protectedSet = new Set(state.protectedDates);
 
   const yesterdayKey = addDays(todayKey, -1);
-  const twoDaysAgoKey = addDays(todayKey, -2);
 
   let shieldConsumed = false;
   let nextState = state;
 
-  const missedYesterday = !checkedSet.has(yesterdayKey) && !protectedSet.has(yesterdayKey);
-  const hadPriorMomentum = checkedSet.has(twoDaysAgoKey) || protectedSet.has(twoDaysAgoKey);
+  // Scan backward from yesterday up to 7 days to find consecutive missed days before prior streak
+  const gapDates: string[] = [];
+  let foundPriorActivity = false;
+  for (let d = 1; d <= 7; d++) {
+    const dk = addDays(todayKey, -d);
+    if (checkedSet.has(dk) || protectedSet.has(dk)) {
+      foundPriorActivity = true;
+      break;
+    }
+    gapDates.push(dk);
+  }
 
-  if (missedYesterday && hadPriorMomentum && getTotalShields(state) > 0) {
+  // Only consume shields if user has enough shields to bridge the entire missed gap
+  if (foundPriorActivity && gapDates.length > 0 && gapDates.length <= getTotalShields(state)) {
     shieldConsumed = true;
-    const useFree = state.freeShieldsAvailable > 0;
+    let freeLeft = state.freeShieldsAvailable;
+    let bonusLeft = state.bonusShields;
+    const nextProtected = [...state.protectedDates];
+    for (const gd of gapDates) {
+      if (freeLeft > 0) {
+        freeLeft -= 1;
+      } else {
+        bonusLeft = Math.max(0, bonusLeft - 1);
+      }
+      nextProtected.push(gd);
+      protectedSet.add(gd);
+    }
     nextState = {
       ...state,
-      freeShieldsAvailable: useFree ? state.freeShieldsAvailable - 1 : state.freeShieldsAvailable,
-      bonusShields: useFree ? state.bonusShields : Math.max(0, state.bonusShields - 1),
-      protectedDates: [...state.protectedDates, yesterdayKey].slice(-30),
+      freeShieldsAvailable: freeLeft,
+      bonusShields: bonusLeft,
+      protectedDates: Array.from(new Set(nextProtected)).slice(-30),
     };
-    protectedSet.add(yesterdayKey);
   }
 
   // Count consecutive active/protected days ending today (or yesterday if today not yet checked)
