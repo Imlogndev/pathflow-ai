@@ -2629,22 +2629,19 @@ export function App() {
                   showToast(res.error, 'error');
                   return;
                 }
-                handleUpdateAccount({
-                  planTier: 'pro',
-                  planExpiresAt: res.nextPlanExpiresAt,
-                });
+                // Security: never grant Pro tier from client-side referral validation
                 setData((prev) => {
                   if (!prev) return prev;
                   const aw = awardPoints(
                     prev.rewards,
                     res.bonusPoints,
-                    `Nhận thưởng giới thiệu từ mã ${res.code} (+7 ngày Pro)`
+                    `Nhận thưởng giới thiệu từ mã ${res.code}`
                   );
                   return { ...prev, rewards: aw.nextState };
                 });
                 setIncomingReferralCode(null);
                 showToast(
-                  `Chúc mừng! Bạn vừa nhận +${res.bonusPoints} điểm thưởng và 7 ngày PathFlow Pro (đến ${res.nextPlanExpiresAt})!`
+                  `Chúc mừng! Bạn vừa nhận +${res.bonusPoints} điểm thưởng từ mã giới thiệu ${res.code}!`
                 );
               }}
               onNotify={showToast}

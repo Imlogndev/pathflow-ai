@@ -93,6 +93,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true, ignored: true, reason: 'Underpaid amount' });
   }
 
+  // Mandatory idempotency key from gateway transaction ID / referenceCode (never fallback to Date.now())
+  const rawTxRef = String(body.id ?? body.referenceCode ?? '').trim();
+  if (!rawTxRef) {
+    return res.status(400).json({
+      error: 'Missing transaction reference id (id or referenceCode required).',
+    });
+  }
+  const orderCode = `PF_TX_${createHash('sha256').update(rawTxRef).digest('hex').slice(0, 16).toUpperCase()}`;
+
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
@@ -117,21 +126,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true, ignored: true, reason: 'User not found' });
   }
 
-  // Idempotency key from gateway transaction ID / referenceCode so retries never double-credit
-  const rawTxRef = String(body.id ?? body.referenceCode ?? '').trim();
-  const orderCode = rawTxRef
-    ? `PF_TX_${createHash('sha256').update(rawTxRef).digest('hex').slice(0, 16).toUpperCase()}`
-    : `PF_${Date.now().toString(36).toUpperCase()}`;
-
-  if (rawTxRef) {
-    const { data: existingOrder } = await sb
-      .from('payment_orders')
-      .select('id')
-      .eq('order_code', orderCode)
-      .maybeSingle();
-    if (existingOrder?.id) {
-      return res.status(200).json({ ok: true, duplicate: true, orderCode });
-    }
+  const { data: existingOrder } = await sb
+    .from('payment_orders')
+    .select('id')
+    .eq('order_code', orderCode)
+    .maybeSingle();
+  if (existingOrder?.id) {
+    return res.status(200).json({ ok: true, duplicate: true, orderCode });
   }
 
   // Extend from current active plan_expires_at if still in the future

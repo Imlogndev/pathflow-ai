@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { validateImportedData } from '../storage';
 import { buildGuestWorkspaceFromWizard } from '../guestMode';
 import { getDayBlockStats } from '../date';
 import { AppData, TimelineBlock } from '../../types';
+import paymentHandler from '../../../api/payment';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 describe('Step 2 Safety Checks (Legacy Data Compatibility & Day Stats Accuracy)', () => {
   it('2.1 Legacy user localStorage/Cloud data opens in new version without losing or altering schedule blocks', () => {
@@ -171,5 +174,76 @@ describe('Step 2 Safety Checks (Legacy Data Compatibility & Day Stats Accuracy)'
       completedCount: 1,
       activeMinutes: 90,
     });
+  });
+});
+
+describe('Security Patches (Payment Webhook Idempotency & No Client Pro Self-Upgrade)', () => {
+  const prevEnv = {
+    VIETQR_BANK_ID: process.env.VIETQR_BANK_ID,
+    VIETQR_ACCOUNT_NO: process.env.VIETQR_ACCOUNT_NO,
+    SEPAY_WEBHOOK_SECRET: process.env.SEPAY_WEBHOOK_SECRET,
+  };
+
+  afterEach(() => {
+    process.env.VIETQR_BANK_ID = prevEnv.VIETQR_BANK_ID;
+    process.env.VIETQR_ACCOUNT_NO = prevEnv.VIETQR_ACCOUNT_NO;
+    process.env.SEPAY_WEBHOOK_SECRET = prevEnv.SEPAY_WEBHOOK_SECRET;
+  });
+
+  const invokePayment = async (
+    method: string,
+    body?: Record<string, unknown>,
+    headers: Record<string, string> = {}
+  ) => {
+    let statusCode = 0;
+    let payload: unknown = null;
+    const res = {
+      setHeader() {},
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(data: unknown) {
+        payload = data;
+      },
+    };
+    await paymentHandler({ method, body, headers } as never, res as never);
+    return { statusCode, payload };
+  };
+
+  it('api/payment rejects live webhook payloads missing id and referenceCode with HTTP 400 (strict idempotency)', async () => {
+    process.env.VIETQR_BANK_ID = 'MB';
+    process.env.VIETQR_ACCOUNT_NO = '000000';
+    process.env.SEPAY_WEBHOOK_SECRET = 'qa_unit_test_secret';
+
+    // Missing auth -> 401
+    const unauth = await invokePayment('POST', {
+      content: 'PATHFLOW 1Y qa_rls_a',
+      transferAmount: 199000,
+    });
+    expect(unauth.statusCode).toBe(401);
+
+    // Valid auth, but missing both id and referenceCode -> 400
+    const missingRef = await invokePayment(
+      'POST',
+      {
+        content: 'PATHFLOW 1Y qa_rls_a',
+        transferAmount: 199000,
+      },
+      { authorization: 'Bearer qa_unit_test_secret' }
+    );
+    expect(missingRef.statusCode).toBe(400);
+    expect(String((missingRef.payload as { error?: string })?.error || '')).toMatch(
+      /Missing transaction reference/i
+    );
+  });
+
+  it('App.tsx referral claim handler NEVER grants client-side Pro tier', () => {
+    const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    const claimIdx = appSrc.indexOf('onClaimReferralCode=');
+    expect(claimIdx).toBeGreaterThan(-1);
+    const snippet = appSrc.slice(claimIdx, claimIdx + 900);
+    expect(snippet).not.toContain("planTier: 'pro'");
+    expect(snippet).not.toContain('handleUpdateAccount');
   });
 });
