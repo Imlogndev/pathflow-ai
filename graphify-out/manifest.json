@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797999853.2889495,
-    "seen": 1797999857.0230324,
+    "mtime": 1798000938.2342484,
+    "seen": 1798000942.7006173,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797999853.2889495,
-    "seen": 1797999857.0230324,
+    "mtime": 1798000938.2342484,
+    "seen": 1798000942.7016592,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1797999830.5730925,
-    "seen": 1797999857.0245972,
-    "ast_hash": "a26fa398edec92c6939818fcaccea97c",
+    "mtime": 1798000868.7012784,
+    "seen": 1798000942.705883,
+    "ast_hash": "ecf7b148ae4115bddf5407d6f61b1c13",
     "semantic_hash": ""
   },
   "src/components/AdminView.tsx": {
@@ -204,15 +204,15 @@
     "semantic_hash": ""
   },
   "src/components/FocusRoomHubView.tsx": {
-    "mtime": 1797999830.6257224,
-    "seen": 1797999857.0245972,
-    "ast_hash": "5d5619fb5a136855cd09f7bafbfa4c69",
+    "mtime": 1798000711.6867864,
+    "seen": 1798000942.7088947,
+    "ast_hash": "8cefb1c5cf4084a5c23fd3ba6fe253c4",
     "semantic_hash": ""
   },
   "src/components/FocusSanctuaryModal.tsx": {
-    "mtime": 1797999796.2159574,
-    "seen": 1797999857.0245972,
-    "ast_hash": "b7ecaa3793f47814a846adb845686cba",
+    "mtime": 1798000810.1285472,
+    "seen": 1798000942.7088947,
+    "ast_hash": "1eba6dd55ead8d50cb685a43207a7b9b",
     "semantic_hash": ""
   },
   "src/components/FreeSlotModal.tsx": {
@@ -228,9 +228,9 @@
     "semantic_hash": ""
   },
   "src/components/GuestWizardModal.tsx": {
-    "mtime": 1797427465.703269,
-    "seen": 1797918844.3813715,
-    "ast_hash": "593dc8e7c59d0d65599680d1b7ff3470",
+    "mtime": 1798000868.6143026,
+    "seen": 1798000942.7099495,
+    "ast_hash": "7eead5f24d49c3c599b35a489c23ef5f",
     "semantic_hash": ""
   },
   "src/components/HangoutModal.tsx": {
@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "src/components/LandingPage.tsx": {
-    "mtime": 1797998104.6809337,
-    "seen": 1797998489.1476777,
-    "ast_hash": "3040ce0e902f0b609107f3738bcd17ea",
+    "mtime": 1798000868.5133193,
+    "seen": 1798000942.7099495,
+    "ast_hash": "35bd77830ae72363c060accfd2962145",
     "semantic_hash": ""
   },
   "src/components/LegalPagesView.tsx": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/components/OverviewView.tsx": {
-    "mtime": 1797999796.2585847,
-    "seen": 1797999857.0256827,
-    "ast_hash": "1d30d0007e4ae3806ac532de2a18e5eb",
+    "mtime": 1798000899.222836,
+    "seen": 1798000942.710989,
+    "ast_hash": "267371c6154feb7f51df714e80cc0aef",
     "semantic_hash": ""
   },
   "src/components/PillarRingsCard.tsx": {
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "src/components/RewardsView.tsx": {
-    "mtime": 1797929684.5026307,
-    "seen": 1797929767.4877067,
-    "ast_hash": "baa74b5a5672ee9765ffc233d4da1a27",
+    "mtime": 1798000868.3661604,
+    "seen": 1798000942.7124918,
+    "ast_hash": "25a6cdfe6fff5c80bdc68be944956951",
     "semantic_hash": ""
   },
   "src/components/RoadmapView.tsx": {
@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "src/components/TimelineView.tsx": {
-    "mtime": 1797925506.5163865,
-    "seen": 1797925765.5407028,
-    "ast_hash": "2455aa1f2afb0cd39641c01d07ebdeb8",
+    "mtime": 1798000731.667387,
+    "seen": 1798000942.7153912,
+    "ast_hash": "5172f42dc692f5d278f449d26e45df94",
     "semantic_hash": ""
   },
   "src/components/TreeCustomizerStudio.tsx": {
-    "mtime": 1797999796.1599593,
-    "seen": 1797999857.0267694,
-    "ast_hash": "3cb64510956910b6718c7e6c2f23b4d4",
+    "mtime": 1798000731.8350039,
+    "seen": 1798000942.7153912,
+    "ast_hash": "9c7cd3605d3c9950fb380908127c7f9b",
     "semantic_hash": ""
   },
   "src/components/UpgradeModal.tsx": {
@@ -378,9 +378,9 @@
     "semantic_hash": ""
   },
   "src/components/WeeklyWrappedModal.tsx": {
-    "mtime": 1797358810.336979,
-    "seen": 1797918844.3813715,
-    "ast_hash": "7b50bc8bf890d3f71dadfd76c6c5902a",
+    "mtime": 1798000899.3054934,
+    "seen": 1798000942.7164679,
+    "ast_hash": "c884a0987b98ffc360489ef4f4b00a84",
     "semantic_hash": ""
   },
   "src/config/appConfig.ts": {
@@ -1173,6 +1173,30 @@
     "mtime": 1797999567.0124295,
     "seen": 1797999857.030032,
     "ast_hash": "724b0e893e4dafa8945fb451a1eb5303",
+    "semantic_hash": ""
+  },
+  "supabase/public_profiles_v9.sql": {
+    "mtime": 1797998177.3894863,
+    "seen": 1797999860.3725302,
+    "ast_hash": "f436cce61b71c1529953022cb9780782",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/perfAndRetention.test.ts": {
+    "mtime": 1798000656.475904,
+    "seen": 1798000942.72153,
+    "ast_hash": "c150e5cd5c0750818b7b2ed48da035cb",
+    "semantic_hash": ""
+  },
+  "src/utils/focusSessionPersistence.ts": {
+    "mtime": 1798000682.5590076,
+    "seen": 1798000942.7283998,
+    "ast_hash": "1593ae841e28bd917009d2d1955fb5b7",
+    "semantic_hash": ""
+  },
+  "src/utils/streakFreeze.ts": {
+    "mtime": 1798000932.4306235,
+    "seen": 1798000942.7315457,
+    "ast_hash": "e2e280e99dfbff0985d96e58b0d89c91",
     "semantic_hash": ""
   },
   "package-lock.json": {

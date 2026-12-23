@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Download, Sparkles, Brain, Heart, Briefcase, BookOpen } from 'lucide-react';
 import { TimelineBlock, UserAccount, UserLifestyleProfile } from '../types';
 import { formatDurationVi, formatShortDateVi, getWeekDates } from '../utils/date';
+import { getTotalShields, loadStreakFreezeState } from '../utils/streakFreeze';
 import { calculatePillarBreakdown } from '../utils/scheduler';
 import { getStudyProtocolMeta } from '../data/scienceMethods';
 import { Modal } from './Modal';
@@ -290,7 +291,9 @@ export const WeeklyWrappedModal: React.FC<WeeklyWrappedModalProps> = ({
                 <Brain className="w-3 h-3" /> NGHỈ NGƠI
               </p>
               <p className="text-base font-bold mt-1">{formatDurationVi(breakdown.minutes.rest)}</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">Power Nap 20p &amp; Sleep Anchor</p>
+              <p className="text-[10px] text-zinc-400 mt-0.5">
+                Power Nap 20p · 🛡️ {getTotalShields(loadStreakFreezeState(account.id))} Khiên giữ chuỗi
+              </p>
             </div>
           </div>
 

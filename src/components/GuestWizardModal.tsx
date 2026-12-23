@@ -279,7 +279,7 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
               <ul className="space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  Tự xếp <strong>7 ngày Timeline chuẩn khoa học</strong> (Ultradian 90/20 + Quy tắc 70%)
+                  Tự xếp <strong>7 ngày Timeline linh hoạt theo sức bạn</strong> (gợi ý nhịp 25/5, 50/10 hoặc 90/20 + chừa khoảng thở nghỉ ngơi)
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />

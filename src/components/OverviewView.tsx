@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Circle,
@@ -64,6 +64,12 @@ import {
   evaluateIslandMistState,
   loadUserDuoIslandsLocal,
 } from '../utils/duoIsland';
+import {
+  evaluateStreakWithFreeze,
+  getTotalShields,
+  loadStreakFreezeState,
+  saveStreakFreezeState,
+} from '../utils/streakFreeze';
 import { Modal } from './Modal';
 
 interface OverviewViewProps {
@@ -119,8 +125,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const weekDates = useMemo(() => getWeekDates(today), [today]);
   const [replanPreviewOpen, setReplanPreviewOpen] = useState(false);
 
-  const nowDate = new Date();
-  const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+  // Memoize current minute (updates once per 60s instead of creating new Date() on every render)
+  const [nowMin, setNowMin] = useState(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  });
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const d = new Date();
+      const m = d.getHours() * 60 + d.getMinutes();
+      setNowMin((prev) => (prev === m ? prev : m));
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const focusNow = useMemo(
     () => pickFocusNowTarget(timelineBlocks, roadmaps, today, nowMin),
@@ -172,26 +189,27 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     [weekDates, checkedDays]
   );
 
-  const currentStreakDays = useMemo(() => {
-    const set = new Set(checkedDays);
-    let streak = 0;
-    const base = new Date(`${today}T00:00:00`);
-    for (let i = 0; i < 60; i++) {
-      const d = new Date(base);
-      d.setDate(base.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
-      if (set.has(key)) {
-        streak++;
-      } else if (i === 0) {
-        continue; // allow checking streak up to yesterday if not checked in yet today
-      } else {
-        break;
-      }
+  const [freezeTick, setFreezeTick] = useState(0);
+  useEffect(() => {
+    const onUpd = () => setFreezeTick((v) => v + 1);
+    window.addEventListener('pathflow:freeze-updated', onUpd);
+    return () => window.removeEventListener('pathflow:freeze-updated', onUpd);
+  }, []);
+
+  const streakEval = useMemo(() => {
+    const rawFreeze = loadStreakFreezeState(account.id, today);
+    return evaluateStreakWithFreeze(checkedDays, rawFreeze, today);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account.id, checkedDays, today, freezeTick]);
+
+  useEffect(() => {
+    if (streakEval.shieldConsumed) {
+      saveStreakFreezeState(account.id, streakEval.nextState);
     }
-    return Math.max(streak, isCheckedInToday ? 1 : 0);
-  }, [checkedDays, today, isCheckedInToday]);
+  }, [account.id, streakEval.shieldConsumed, streakEval.nextState]);
+
+  const currentStreakDays = Math.max(streakEval.streakDays, isCheckedInToday ? 1 : 0);
+  const totalShields = getTotalShields(streakEval.nextState);
 
   const todayDateObj = new Date(`${today}T00:00:00`);
   const monthLabel = `Tháng ${todayDateObj.getMonth() + 1}`;
@@ -371,7 +389,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <p className="text-sm font-extrabold text-zinc-900 dark:text-white leading-tight">
                   {currentStreakDays} ngày
                 </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Chuỗi điểm danh</p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                  <span>Chuỗi điểm danh</span>
+                  <span
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 whitespace-nowrap"
+                    title="Khiên Giữ Chuỗi tự động bảo vệ streak nếu bạn bận nghỉ 1 ngày (miễn phí 1 khiên/tuần)"
+                  >
+                    🛡️ {totalShields} khiên
+                  </span>
+                </p>
               </div>
             </div>
           </div>

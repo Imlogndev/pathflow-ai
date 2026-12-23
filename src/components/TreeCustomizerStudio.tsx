@@ -498,7 +498,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
   };
 
   const particles = useMemo(() => {
-    const count = config.particleMode === 'none' ? 0 : Math.round((config.particleDensity / 100) * 34);
+    const count = config.particleMode === 'none' ? 0 : Math.round((config.particleDensity / 100) * 18);
     return Array.from({ length: count }, (_, i) => ({
       id: i,
       left: `${(i * 29 + 7) % 96}%`,
@@ -905,9 +905,9 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             className="relative rounded-2xl border border-white/10 overflow-hidden min-h-[420px] sm:min-h-[460px] flex items-center justify-center"
             style={{ background: skyMeta.gradient }}
           >
-            {/* Twinkling Starfield */}
+            {/* Twinkling Starfield (capped at 12 nodes for 60fps mobile GPU) */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              {Array.from({ length: 24 }, (_, idx) => (
+              {Array.from({ length: 12 }, (_, idx) => (
                 <span
                   key={idx}
                   className="absolute rounded-full bg-amber-100 animate-pulse"

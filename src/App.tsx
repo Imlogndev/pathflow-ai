@@ -131,6 +131,11 @@ import {
   extractIslandInviteFromWindow,
   joinDuoIslandCloud,
 } from './utils/duoIsland';
+import {
+  buyStreakFreezeShield,
+  loadStreakFreezeState,
+  saveStreakFreezeState,
+} from './utils/streakFreeze';
 import { useToast } from './hooks/useToast';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
 import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
@@ -2479,6 +2484,17 @@ export function App() {
               onDeleteReward={handleDeleteReward}
               fullUnlock={isFullUnlocked}
               onUnlockGardenItem={handleUnlockGardenItem}
+              onBuyStreakFreeze={() => {
+                const curFreeze = loadStreakFreezeState(activeAccount.id);
+                const res = buyStreakFreezeShield(data.rewards, curFreeze);
+                if (!res.ok) {
+                  showToast(res.error || 'Chưa đủ điểm để đổi Khiên Giữ Chuỗi.', 'error');
+                  return;
+                }
+                saveStreakFreezeState(activeAccount.id, res.nextFreeze);
+                setData((prev) => (prev ? { ...prev, rewards: res.nextRewards } : prev));
+                showToast('🛡️ Đã đổi thành công +1 Khiên Giữ Chuỗi (-120đ)!');
+              }}
               onClaimReferralCode={(code) => {
                 const res = validateAndClaimReferral(
                   activeAccount.id,
@@ -2790,6 +2806,7 @@ export function App() {
             onClose={() => setSanctuaryTarget({ open: false })}
             userId={activeAccount.id}
             userDisplayName={activeAccount.displayName}
+            todayBlocks={data.timelineBlocks.filter((b) => b.date === getTodayKey())}
             availablePoints={ensureRewardsState(data.rewards).points}
             fullUnlock={isFullUnlocked}
             initialTaskTitle={sanctuaryTarget.taskTitle}

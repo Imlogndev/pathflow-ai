@@ -28,6 +28,11 @@ import {
   TreeSpeciesId,
 } from '../utils/focusGarden';
 import {
+  getTotalShields,
+  loadStreakFreezeState,
+  STREAK_FREEZE_COST,
+} from '../utils/streakFreeze';
+import {
   buildReferralInviteUrl,
   generateReferralCode,
   hasUserClaimedReferral,
@@ -49,6 +54,7 @@ interface RewardsViewProps {
     costPoints: number,
     label: string
   ) => void;
+  onBuyStreakFreeze?: () => void;
   onNotify?: (text: string, type?: 'success' | 'error') => void;
 }
 
@@ -63,6 +69,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
   fullUnlock = false,
   onClaimReferralCode,
   onUnlockGardenItem,
+  onBuyStreakFreeze,
   onNotify,
 }) => {
   const state = ensureRewardsState(rewards);
@@ -261,6 +268,39 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
         <span>• Đạt mục tiêu 1 Giai đoạn: <strong>+150đ</strong></span>
         <span>• Chinh phục trọn 1 Lộ trình: <strong>+500đ</strong></span>
       </div>
+
+      {/* Streak Freeze Shield Shop Card */}
+      {account && onBuyStreakFreeze && (() => {
+        const freezeState = loadStreakFreezeState(account.id);
+        const shields = getTotalShields(freezeState);
+        const canBuy = state.points >= STREAK_FREEZE_COST;
+        return (
+          <section className="p-4 sm:p-5 rounded-2xl border border-sky-200/80 dark:border-sky-500/30 bg-gradient-to-r from-sky-50/80 via-white to-indigo-50/60 dark:from-sky-950/25 dark:via-zinc-900 dark:to-indigo-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                🛡️ Khiên Giữ Chuỗi (Streak Freeze · Ngày nghỉ bù)
+              </p>
+              <h2 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
+                Bạn đang có {shields} Khiên bảo vệ ({freezeState.freeShieldsAvailable} miễn phí/tuần + {freezeState.bonusShields} tích lũy)
+              </h2>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                Bận đột xuất 1 ngày sẽ tự động kích hoạt khiên giữ nguyên chuỗi Streak — không bao giờ trừ nhầm ngày bạn đã học!
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={!canBuy}
+              onClick={() => {
+                onBuyStreakFreeze();
+                setUnlockTick((v) => v + 1);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-45 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+            >
+              🛡️ Đổi thêm 1 Khiên (-{STREAK_FREEZE_COST}đ)
+            </button>
+          </section>
+        );
+      })()}
 
       {/* Forest-Style Unlock Shop: Rare Tree Species & Island Pets */}
       {account && onUnlockGardenItem && (

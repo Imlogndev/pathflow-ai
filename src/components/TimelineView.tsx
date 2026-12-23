@@ -424,6 +424,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     let moved = false;
     let latestStart = initialStart;
     let latestDuration = initialDuration;
+    let emittedStart = -1;
+    let emittedDuration = -1;
 
     const handlePointerMove = (ev: PointerEvent) => {
       const deltaY = ev.clientY - startY;
@@ -442,7 +444,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         );
       }
 
-      if (moved) {
+      if (moved && (latestStart !== emittedStart || latestDuration !== emittedDuration)) {
+        emittedStart = latestStart;
+        emittedDuration = latestDuration;
         setDragPreview({
           blockId: block.id,
           startMinute: latestStart,
@@ -1068,6 +1072,18 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
+                                      onUpdateBlock({ ...b, date: addDays(b.date, 1) });
+                                    }}
+                                    className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                                    title="Dời sang ngày mai (chạm nhanh trên Mobile)"
+                                    aria-label="Dời sang ngày mai"
+                                  >
+                                    →
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
                                       onToggleBlockComplete(b.id);
                                     }}
                                     className="shrink-0 text-zinc-400 hover:text-emerald-500"
@@ -1192,7 +1208,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                           if (suppressNextClickRef.current) return;
                           onEditBlock(block);
                         }}
-                        className={`group pointer-events-auto absolute rounded-xl border overflow-hidden cursor-grab active:cursor-grabbing transition-all ${
+                        className={`group pointer-events-auto touch-none absolute rounded-xl border overflow-hidden cursor-grab active:cursor-grabbing transition-[box-shadow,transform,opacity] ${
                           cat.cardBg
                         } ${cat.cardBorder} ${
                           isDraggingThis
@@ -1364,11 +1380,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                           )}
                         </div>
 
-                        {/* Bottom Resize Handle */}
+                        {/* Bottom Resize Handle (touch-none for silky mobile drag) */}
                         <div
                           onPointerDown={(e) => startPointerInteraction(e, block, 'resize')}
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize flex items-center justify-center hover:bg-zinc-900/10 dark:hover:bg-white/10"
+                          className="absolute inset-x-0 bottom-0 h-3 touch-none cursor-ns-resize flex items-center justify-center hover:bg-zinc-900/10 dark:hover:bg-white/10"
                           title="Kéo để thay đổi thời lượng"
                         >
                           <span className="w-8 h-0.5 rounded-full bg-zinc-400/50 opacity-0 group-hover:opacity-100" />

@@ -62,12 +62,21 @@ import {
 import { triggerLightHaptic } from '../utils/nativeBridge';
 import { plantOnAllUserDuoIslands } from '../utils/duoIsland';
 import { resolveTreeGrowthVisuals } from '../utils/freeformTree';
+import {
+  clearActiveFocusSession,
+  findNextUpBlock,
+  restoreActiveFocusSession,
+  saveActiveFocusSession,
+} from '../utils/focusSessionPersistence';
+import { formatMinutesToTime, getTodayKey } from '../utils/date';
+import type { TimelineBlock } from '../types';
 
 interface FocusSanctuaryModalProps {
   open: boolean;
   onClose: () => void;
   userId: string;
   userDisplayName?: string;
+  todayBlocks?: TimelineBlock[];
   availablePoints?: number;
   fullUnlock?: boolean;
   initialTaskTitle?: string;
@@ -97,6 +106,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   onClose,
   userId,
   userDisplayName = 'Bạn',
+  todayBlocks = [],
   availablePoints = 0,
   fullUnlock = false,
   initialTaskTitle,
@@ -175,6 +185,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   });
   const [newCheckText, setNewCheckText] = useState('');
   const [savedToVault, setSavedToVault] = useState(false);
+  const [restoredFromReload, setRestoredFromReload] = useState(false);
 
   const engineRef = useRef<AmbientSoundEngine | null>(null);
   const startedAtMsRef = useRef<number | null>(null);
@@ -208,33 +219,60 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
           : 50;
       const freshUnlocks = getEffectiveGardenUnlocks(userId, fullUnlock);
       setBypassDurationForQa(fullUnlock);
-      setShowCustomArtwork(Boolean(useCustomTreeArtwork));
-      let resolvedMins = mins;
-      let resolvedSpecies = initialSpecies
-        ? initialSpecies
-        : pickBestAvailableSpecies(mins, freshUnlocks);
-      if (initialSpecies) {
-        const spec = getTreeSpeciesSpec(initialSpecies);
-        if (!fullUnlock && resolvedMins < spec.minMinutes) {
-          resolvedMins = spec.minMinutes;
+
+      // Auto-recover active session across F5 / mobile background tab reload!
+      const restored = restoreActiveFocusSession(userId);
+      const matchesRequested =
+        restored &&
+        (!initialTaskTitle ||
+          restored.taskTitle.trim().toLowerCase() === initialTaskTitle.trim().toLowerCase());
+
+      if (restored && matchesRequested && restored.elapsedSeconds > 0 && restored.elapsedSeconds < restored.totalMinutes * 60) {
+        setTaskTitle(restored.taskTitle);
+        setTotalMinutes(restored.totalMinutes);
+        setCustomMinutesInput(String(restored.totalMinutes));
+        setCustomTimeOpen(false);
+        setSpecies(restored.species);
+        setShowCustomArtwork(restored.useCustomTreeArtwork);
+        setLockedSpeciesHint(null);
+        setFocusedSeconds(restored.elapsedSeconds);
+        setRunning(restored.running);
+        setCompletedNow(false);
+        setSavedToVault(false);
+        setRestoredFromReload(true);
+        hasClaimedRef.current = false;
+        accumulatedSecRef.current = restored.elapsedSeconds;
+        startedAtMsRef.current = restored.running ? Date.now() : null;
+      } else {
+        setRestoredFromReload(false);
+        setShowCustomArtwork(Boolean(useCustomTreeArtwork));
+        let resolvedMins = mins;
+        let resolvedSpecies = initialSpecies
+          ? initialSpecies
+          : pickBestAvailableSpecies(mins, freshUnlocks);
+        if (initialSpecies) {
+          const spec = getTreeSpeciesSpec(initialSpecies);
+          if (!fullUnlock && resolvedMins < spec.minMinutes) {
+            resolvedMins = spec.minMinutes;
+          }
+          const ev = evaluateSpeciesAvailability(initialSpecies, resolvedMins, freshUnlocks);
+          if (!ev.canPlant && !fullUnlock) {
+            resolvedSpecies = pickBestAvailableSpecies(resolvedMins, freshUnlocks);
+          }
         }
-        const ev = evaluateSpeciesAvailability(initialSpecies, resolvedMins, freshUnlocks);
-        if (!ev.canPlant && !fullUnlock) {
-          resolvedSpecies = pickBestAvailableSpecies(resolvedMins, freshUnlocks);
-        }
+        setTotalMinutes(resolvedMins);
+        setCustomMinutesInput(String(resolvedMins));
+        setCustomTimeOpen(false);
+        setSpecies(resolvedSpecies);
+        setLockedSpeciesHint(null);
+        setFocusedSeconds(0);
+        setRunning(false);
+        setCompletedNow(false);
+        setSavedToVault(false);
+        hasClaimedRef.current = false;
+        startedAtMsRef.current = null;
+        accumulatedSecRef.current = 0;
       }
-      setTotalMinutes(resolvedMins);
-      setCustomMinutesInput(String(resolvedMins));
-      setCustomTimeOpen(false);
-      setSpecies(resolvedSpecies);
-      setLockedSpeciesHint(null);
-      setFocusedSeconds(0);
-      setRunning(false);
-      setCompletedNow(false);
-      setSavedToVault(false);
-      hasClaimedRef.current = false;
-      startedAtMsRef.current = null;
-      accumulatedSecRef.current = 0;
     } else {
       engineRef.current?.dispose();
     }
@@ -291,6 +329,8 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     if (!check.eligible) return;
 
     hasClaimedRef.current = true;
+    clearActiveFocusSession(userId);
+    setRestoredFromReload(false);
     setRunning(false);
     setCompletedNow(true);
     setFocusedSeconds(totalSeconds);
@@ -315,21 +355,45 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     onSessionCompleted(check.creditedMinutes, taskTitle);
   };
 
-  // Wall-clock accurate timer (immune to browser background-tab 1-min setInterval throttling)
+  // Wall-clock accurate timer with F5/reload persistence & deduplicated second updates
   useEffect(() => {
     if (!open || !running) {
       if (startedAtMsRef.current !== null) {
         accumulatedSecRef.current += Math.floor((Date.now() - startedAtMsRef.current) / 1000);
         startedAtMsRef.current = null;
       }
+      if (open && accumulatedSecRef.current > 0 && !completedNow) {
+        saveActiveFocusSession(userId, {
+          taskTitle,
+          totalMinutes,
+          species,
+          useCustomTreeArtwork: showCustomArtwork,
+          running: false,
+          startedAtMs: null,
+          accumulatedSec: accumulatedSecRef.current,
+          savedAtMs: Date.now(),
+        });
+      }
       return;
     }
-    startedAtMsRef.current = Date.now();
+    const nowStart = Date.now();
+    startedAtMsRef.current = nowStart;
+    saveActiveFocusSession(userId, {
+      taskTitle,
+      totalMinutes,
+      species,
+      useCustomTreeArtwork: showCustomArtwork,
+      running: true,
+      startedAtMs: nowStart,
+      accumulatedSec: accumulatedSecRef.current,
+      savedAtMs: nowStart,
+    });
     const syncElapsed = () => {
       if (startedAtMsRef.current === null) return;
       const elapsed =
         accumulatedSecRef.current + Math.floor((Date.now() - startedAtMsRef.current) / 1000);
-      setFocusedSeconds(Math.min(totalSeconds, Math.max(0, elapsed)));
+      const clamped = Math.min(totalSeconds, Math.max(0, elapsed));
+      setFocusedSeconds((prev) => (prev === clamped ? prev : clamped));
     };
     const id = setInterval(syncElapsed, 500);
     const onVis = () => {
@@ -340,6 +404,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, running, totalSeconds]);
 
   // Trigger session completion cleanly outside state updaters with fresh taskTitle/species
@@ -605,8 +670,48 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   ? `Đã trồng ${showCustomArtwork ? customTreeConfig.treeName : spSpec.label}!`
                   : `${progress}% · ${resolveTreeGrowthVisuals(progress).label}`}
               </span>
+              {restoredFromReload && !completedNow && (
+                <span className="text-[10px] font-semibold text-emerald-300">
+                  ⏱️ Đã khôi phục sau tải lại trang
+                </span>
+              )}
             </div>
           </div>
+
+          {/* Compact "Next Up" Task Strip for smooth flow transitions */}
+          {(() => {
+            const nowD = new Date();
+            const nextUp = findNextUpBlock(
+              todayBlocks,
+              getTodayKey(),
+              nowD.getHours() * 60 + nowD.getMinutes(),
+              taskTitle
+            );
+            if (!nextUp) return null;
+            return (
+              <div className="w-full max-w-md px-3.5 py-2.5 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-between gap-2.5 text-xs">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    Tiếp theo · {formatMinutesToTime(nextUp.startMinute)} ({nextUp.durationMinutes}p)
+                  </p>
+                  <p className="text-xs font-semibold text-white truncate">{nextUp.title}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearActiveFocusSession(userId);
+                    setRestoredFromReload(false);
+                    setRunning(false);
+                    setTaskTitle(nextUp.title);
+                    applyDurationMinutes(nextUp.durationMinutes || 50);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-indigo-100 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  Chuyển sang →
+                </button>
+              </div>
+            );
+          })()}
 
           {/* Duration Presets + Custom Picker */}
           <div className="w-full max-w-md space-y-2.5">

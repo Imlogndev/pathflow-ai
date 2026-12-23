@@ -50,7 +50,7 @@ const DEMO_SCENARIOS: Record<
     score: 94,
     risk: 15,
     rings: [88, 82, 76, 84],
-    note: 'Môn khó đặt đúng đỉnh năng lượng 08:30 (Ultradian 90/20), chừa 30% khoảng thở buổi tối.',
+    note: 'Môn khó đặt đúng khung giờ tỉnh táo (gợi ý linh hoạt 25/5, 50/10 hoặc 90/20 tùy sức bạn), chừa khoảng thở thư giãn buổi tối.',
     blocks: [
       {
         time: '08:30–10:00',
@@ -347,7 +347,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="text-center max-w-3xl mx-auto space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Phòng Ôn Thi AI từ PDF · Timeline chuẩn khoa học cho Sinh viên &amp; GenZ</span>
+              <span>Phòng Ôn Thi AI từ PDF · Lộ trình Active Recall &amp; Timeline linh hoạt cho Sinh viên &amp; GenZ</span>
             </div>
 
             <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-zinc-900 dark:text-white leading-[1.08]">
@@ -929,7 +929,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-300 pt-2">
                   {[
                     'Tối đa 3 lộ trình cá nhân & 5 lượt Gemini AI / ngày',
-                    'Xếp lịch tuần chuẩn khoa học + Flashcard SM-2',
+                    'Xếp lịch tuần linh hoạt theo sức bạn + Flashcard SM-2',
                     'Phòng Focus Đắm Chìm nhạc Piano & Mưa + Đảo Cây',
                     'Đồng bộ Cloud bảo mật & dùng trên điện thoại (PWA)',
                   ].map((f) => (
