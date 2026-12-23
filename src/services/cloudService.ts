@@ -218,9 +218,20 @@ function hydrateWorkspaceData(raw: Partial<AppData> | undefined, account: UserAc
   return fresh;
 }
 
+export type CloudSaveResult =
+  | { status: 'saved'; updatedAt: string }
+  | {
+      status: 'conflict';
+      remoteUpdatedAt: string | null;
+      remoteData: AppData;
+      remoteAccount: UserAccount;
+    }
+  | { status: 'error'; message: string };
+
 export async function fetchActiveCloudSession(): Promise<{
   account: UserAccount;
   data: AppData;
+  updatedAt: string | null;
   banned?: boolean;
 } | null> {
   if (!supabase) return null;
@@ -256,6 +267,7 @@ export async function fetchActiveCloudSession(): Promise<{
     return {
       account,
       data: hydrateWorkspaceData(row.data, account),
+      updatedAt: row.updated_at ? String(row.updated_at) : null,
     };
   }
 
@@ -278,15 +290,26 @@ export async function fetchActiveCloudSession(): Promise<{
     socialLinks: {},
   };
 
-  await saveCloudWorkspace(account, starterData);
-  return { account, data: starterData };
+  const initRes = await saveCloudWorkspace(account, starterData, { expectedUpdatedAt: null });
+  if (initRes.status === 'conflict') {
+    return {
+      account: initRes.remoteAccount,
+      data: initRes.remoteData,
+      updatedAt: initRes.remoteUpdatedAt,
+    };
+  }
+  return {
+    account,
+    data: starterData,
+    updatedAt: initRes.status === 'saved' ? initRes.updatedAt : null,
+  };
 }
 
 export async function signInCloudAccount(
   identifier: string,
   password: string
 ): Promise<
-  | { ok: true; account: UserAccount; data: AppData }
+  | { ok: true; account: UserAccount; data: AppData; updatedAt: string | null }
   | { ok: false; error: string }
 > {
   if (!supabase) {
@@ -322,7 +345,12 @@ export async function signInCloudAccount(
       error: 'Tài khoản đang bị tạm khoá hoặc chưa thể tải dữ liệu từ Cloud.',
     };
   }
-  return { ok: true, account: loaded.account, data: loaded.data };
+  return {
+    ok: true,
+    account: loaded.account,
+    data: loaded.data,
+    updatedAt: loaded.updatedAt,
+  };
 }
 
 export interface GoogleOAuthStatus {
@@ -563,7 +591,13 @@ export async function deleteCurrentCloudAccount(): Promise<{
 export async function signUpCloudAccount(
   payload: CloudRegisterPayload
 ): Promise<
-  | { ok: true; account: UserAccount; data: AppData; needsEmailConfirmation?: false }
+  | {
+      ok: true;
+      account: UserAccount;
+      data: AppData;
+      updatedAt: string | null;
+      needsEmailConfirmation?: false;
+    }
   | { ok: true; needsEmailConfirmation: true; message: string }
   | { ok: false; error: string }
 > {
@@ -650,8 +684,21 @@ export async function signUpCloudAccount(
     socialLinks: {},
   };
 
-  await saveCloudWorkspace(account, starterData);
-  return { ok: true, account, data: starterData };
+  const initRes = await saveCloudWorkspace(account, starterData, { expectedUpdatedAt: null });
+  if (initRes.status === 'conflict') {
+    return {
+      ok: true,
+      account: initRes.remoteAccount,
+      data: initRes.remoteData,
+      updatedAt: initRes.remoteUpdatedAt,
+    };
+  }
+  return {
+    ok: true,
+    account,
+    data: starterData,
+    updatedAt: initRes.status === 'saved' ? initRes.updatedAt : null,
+  };
 }
 
 export async function syncCloudPublicProfile(
@@ -680,11 +727,34 @@ export async function signOutCloudAccount(): Promise<void> {
   await supabase.auth.signOut();
 }
 
+async function fetchRemoteWorkspaceForConflict(
+  account: UserAccount
+): Promise<
+  | { remoteUpdatedAt: string | null; remoteData: AppData; remoteAccount: UserAccount }
+  | null
+> {
+  if (!supabase) return null;
+  const { data: row, error } = await supabase
+    .from('user_workspaces')
+    .select('*')
+    .eq('user_id', account.id)
+    .maybeSingle<WorkspaceRow>();
+  if (error || !row) return null;
+  const authEmail = account.email || `${account.username}@${SYNTHETIC_DOMAIN}`;
+  const remoteAccount = mapCloudAccount(account.id, authEmail, row);
+  return {
+    remoteUpdatedAt: row.updated_at ? String(row.updated_at) : null,
+    remoteData: hydrateWorkspaceData(row.data, remoteAccount),
+    remoteAccount,
+  };
+}
+
 export async function saveCloudWorkspace(
   account: UserAccount,
-  data: AppData
-): Promise<boolean> {
-  if (!supabase) return false;
+  data: AppData,
+  options?: { expectedUpdatedAt?: string | null }
+): Promise<CloudSaveResult> {
+  if (!supabase) return { status: 'error', message: 'Chưa cấu hình kết nối Supabase.' };
   // Optimize JSONB payload size: keep latest 60 AI messages & cap extracted text per resource
   const compactRoadmaps = data.roadmaps.map((rm) => ({
     ...rm,
@@ -713,8 +783,7 @@ export async function saveCloudWorkspace(
     },
   };
 
-  const fullPayload = {
-    user_id: account.id,
+  const updatePayload = {
     username: account.username,
     email: data.profile.contact?.email || account.email || '',
     phone: data.profile.contact?.phone || '',
@@ -724,29 +793,56 @@ export async function saveCloudWorkspace(
     data: sanitizedData,
   };
 
-  const { error } = await supabase
-    .from('user_workspaces')
-    .upsert(fullPayload, { onConflict: 'user_id' });
+  const expectedUpdatedAt = options?.expectedUpdatedAt?.trim() || null;
 
-  if (error) {
-    // Graceful fallback if admin_upgrade.sql columns haven't been run yet
-    if (error.message.includes('column')) {
-      const { error: fallbackErr } = await supabase.from('user_workspaces').upsert(
-        {
-          user_id: account.id,
-          display_name: account.displayName,
-          role_title: account.roleTitle,
-          avatar_color: account.avatarColor,
-          data: sanitizedData,
-        },
-        { onConflict: 'user_id' }
-      );
-      if (!fallbackErr) return true;
+  if (expectedUpdatedAt) {
+    // Conditional UPDATE guarded by exact loaded updated_at (optimistic locking)
+    const { data: rows, error } = await supabase
+      .from('user_workspaces')
+      .update(updatePayload)
+      .eq('user_id', account.id)
+      .eq('updated_at', expectedUpdatedAt)
+      .select('updated_at');
+
+    if (error) {
+      console.error('Lỗi đồng bộ Cloud:', error.message);
+      return { status: 'error', message: error.message };
     }
-    console.error('Lỗi đồng bộ Cloud:', error.message);
-    return false;
+
+    if (Array.isArray(rows) && rows.length === 1 && rows[0]?.updated_at) {
+      return { status: 'saved', updatedAt: String(rows[0].updated_at) };
+    }
+
+    // 0 rows matched -> another tab/device updated user_workspaces since we loaded it
+    const remote = await fetchRemoteWorkspaceForConflict(account);
+    if (remote) {
+      return { status: 'conflict', ...remote };
+    }
+    return {
+      status: 'error',
+      message: 'Phát hiện thay đổi trên Cloud nhưng không thể tải phiên bản mới nhất.',
+    };
   }
-  return true;
+
+  // Brand-new workspace creation: INSERT only (never blind upsert)
+  const { data: insertedRows, error: insertErr } = await supabase
+    .from('user_workspaces')
+    .insert({ user_id: account.id, ...updatePayload })
+    .select('updated_at');
+
+  if (!insertErr && Array.isArray(insertedRows) && insertedRows.length === 1 && insertedRows[0]?.updated_at) {
+    return { status: 'saved', updatedAt: String(insertedRows[0].updated_at) };
+  }
+
+  if (insertErr?.code === '23505') {
+    const remote = await fetchRemoteWorkspaceForConflict(account);
+    if (remote) {
+      return { status: 'conflict', ...remote };
+    }
+  }
+
+  console.error('Lỗi khởi tạo Cloud workspace:', insertErr?.message || 'Unknown error');
+  return { status: 'error', message: insertErr?.message || 'Không thể lưu dữ liệu Cloud.' };
 }
 
 export async function uploadStudyFileToCloud(

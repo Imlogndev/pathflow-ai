@@ -142,6 +142,7 @@ import {
 } from './utils/streakFreeze';
 import { useToast } from './hooks/useToast';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
+import { CloudConflictModal } from './components/CloudConflictModal';
 import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
@@ -323,6 +324,11 @@ export function App() {
   const {
     syncStatus,
     setSyncStatus,
+    conflictState,
+    resolvingConflict,
+    setCloudUpdatedAt,
+    resolveConflictUseRemote,
+    resolveConflictKeepLocal,
     skipNextCloudSaveRef,
     flushAndResetBeforeLogout,
   } = useCloudWorkspaceSync({
@@ -331,6 +337,12 @@ export function App() {
     isCloud,
     onOnlineSynced: () =>
       showToast('Đã có mạng trở lại — tự đồng bộ dữ liệu lên Cloud thành công!'),
+    onApplyRemoteData: (remoteData, remoteAccount) => {
+      setActiveAccount(remoteAccount);
+      setData(remoteData);
+      setSelectedRoadmapId(remoteData.roadmaps[0]?.id ?? null);
+    },
+    onConflictResolved: (msg) => showToast(msg),
   });
 
   const [initialPodCode, setInitialPodCode] = useState<string | null>(() =>
@@ -535,7 +547,11 @@ export function App() {
     if (!isCloud || !supabase) return;
     let mounted = true;
 
-    const applyCloudSessionWithCarryover = (res: { account: UserAccount; data: AppData }) => {
+    const applyCloudSessionWithCarryover = (res: {
+      account: UserAccount;
+      data: AppData;
+      updatedAt?: string | null;
+    }) => {
       let ws = res.data;
       let carried = false;
       try {
@@ -561,6 +577,7 @@ export function App() {
       } catch {
         // ignore storage errors
       }
+      setCloudUpdatedAt(res.updatedAt ?? null);
       skipNextCloudSaveRef.current = !carried;
       setActiveAccount(res.account);
       setData(ws);
@@ -608,7 +625,11 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCloud]);
 
-  const handleAuthenticated = (account: UserAccount, cloudData?: AppData) => {
+  const handleAuthenticated = (
+    account: UserAccount,
+    cloudData?: AppData,
+    cloudUpdatedAt?: string | null
+  ) => {
     let nextAccount = account;
     let nextWs: AppData =
       isCloud && cloudData ? cloudData : loadAccountWorkspace(account);
@@ -691,6 +712,7 @@ export function App() {
     trackFunnelEvent('auth_signup');
 
     if (isCloud) {
+      setCloudUpdatedAt(cloudUpdatedAt ?? null);
       skipNextCloudSaveRef.current = !refBonusMsg && !pendingTemplateId && !carriedGuest;
       setActiveAccount(nextAccount);
       setData(nextWs);
@@ -3164,6 +3186,13 @@ export function App() {
           );
         })()}
       </Suspense>
+
+      <CloudConflictModal
+        conflict={conflictState}
+        resolving={resolvingConflict}
+        onUseRemote={resolveConflictUseRemote}
+        onKeepLocal={() => void resolveConflictKeepLocal()}
+      />
 
       {/* Toast Notification with Optional Undo & ARIA live status */}
       {toast && (

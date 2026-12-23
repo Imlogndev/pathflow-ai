@@ -115,7 +115,11 @@ const GoogleLogoMark: React.FC<{ className?: string }> = ({ className = 'w-5 h-5
 
 interface AuthScreenProps {
   accounts: UserAccount[];
-  onAuthenticated: (account: UserAccount, cloudData?: AppData) => void;
+  onAuthenticated: (
+    account: UserAccount,
+    cloudData?: AppData,
+    cloudUpdatedAt?: string | null
+  ) => void;
   initialMode?: 'login' | 'register';
   onBackToLanding?: () => void;
   incomingReferralCode?: string | null;
@@ -213,7 +217,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           setError(res.error);
           return;
         }
-        onAuthenticated(res.account, res.data);
+        onAuthenticated(res.account, res.data, res.updatedAt);
       } finally {
         setSubmitting(false);
       }
@@ -265,7 +269,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           setLoginPass('');
           return;
         }
-        onAuthenticated(res.account, res.data);
+        onAuthenticated(res.account, res.data, res.updatedAt);
       } finally {
         setSubmitting(false);
       }

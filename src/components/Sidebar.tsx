@@ -59,7 +59,7 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   syncMode: 'cloud' | 'local';
-  syncStatus: 'idle' | 'saving' | 'saved' | 'error';
+  syncStatus: 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 }
 
 const PRIMARY_NAV_ITEMS: {
@@ -191,6 +191,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   syncMode === 'cloud'
                     ? syncStatus === 'error'
                       ? 'text-rose-500'
+                      : syncStatus === 'conflict'
+                      ? 'text-amber-600 dark:text-amber-400'
                       : 'text-emerald-600 dark:text-emerald-400'
                     : 'text-zinc-400'
                 }`}
@@ -199,6 +201,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {syncMode === 'cloud'
                   ? syncStatus === 'saving'
                     ? 'Đang lưu...'
+                    : syncStatus === 'conflict'
+                    ? 'Xung đột'
                     : syncStatus === 'error'
                     ? 'Lỗi sync'
                     : 'Cloud'
