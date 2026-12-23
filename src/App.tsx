@@ -144,6 +144,14 @@ import {
 import { useToast } from './hooks/useToast';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
 import { CloudConflictModal } from './components/CloudConflictModal';
+import { GuestCarryoverModal } from './components/GuestCarryoverModal';
+import {
+  clearGuestCarryoverPending,
+  isGuestCarryoverPending,
+  isWorkspaceTrulyEmpty,
+  markGuestCarryoverPending,
+  mergeGuestIntoCloudWorkspace,
+} from './utils/guestCarryover';
 import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
@@ -252,22 +260,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-function mergeGuestTimelineBlocks(
-  existingBlocks: TimelineBlock[],
-  guestBlocks: TimelineBlock[]
-): TimelineBlock[] {
-  if (guestBlocks.length === 0) return existingBlocks;
-  if (existingBlocks.length <= 5) return guestBlocks;
-  const seen = new Set(
-    existingBlocks.map((b) => `${b.date}|${b.startMinute}|${b.title.trim().toLowerCase()}`)
-  );
-  const extras = guestBlocks.filter(
-    (b) => !seen.has(`${b.date}|${b.startMinute}|${b.title.trim().toLowerCase()}`)
-  );
-  return sortTimelineBlocks([...existingBlocks, ...extras]);
-}
-
-const GUEST_CARRYOVER_KEY = 'pathflow_guest_carryover_pending';
+  // Guest carryover helpers moved to src/utils/guestCarryover.ts
 
 function buildManualIntervalsByDate(
   blocks: TimelineBlock[],
@@ -438,6 +431,7 @@ export function App() {
     typeof window !== 'undefined' ? extractPublicProfileUsername(window.location.pathname) : null
   );
   const guestCarryoverDataRef = useRef<AppData | null>(null);
+  const [pendingGuestCarryover, setPendingGuestCarryover] = useState<AppData | null>(null);
   const activeAccountIdRef = useRef<string | null>(null);
   useEffect(() => {
     activeAccountIdRef.current = activeAccount?.id ?? null;
@@ -576,25 +570,24 @@ export function App() {
       if (activeAccountIdRef.current === res.account.id) return;
       let ws = res.data;
       let carried = false;
-      try {
-        const pendingCarry = sessionStorage.getItem(GUEST_CARRYOVER_KEY) === '1';
-        const guestSess = pendingCarry ? loadGuestSession() : null;
-        if (guestSess?.data) {
-          sessionStorage.removeItem(GUEST_CARRYOVER_KEY);
-          const g = guestSess.data;
-          ws = {
-            ...ws,
-            roadmaps: [
-              ...g.roadmaps,
-              ...ws.roadmaps.filter((r) => !g.roadmaps.some((gr) => gr.title === r.title)),
-            ],
-            timelineBlocks: mergeGuestTimelineBlocks(ws.timelineBlocks, g.timelineBlocks),
-          };
+      const guestSource =
+        guestCarryoverDataRef.current ??
+        (isGuestCarryoverPending() ? loadGuestSession()?.data ?? null : null);
+
+      if (
+        guestSource &&
+        (guestSource.timelineBlocks.length > 0 || guestSource.roadmaps.length > 0)
+      ) {
+        if (isWorkspaceTrulyEmpty(ws)) {
+          ws = mergeGuestIntoCloudWorkspace(ws, guestSource);
+          guestCarryoverDataRef.current = null;
+          clearGuestCarryoverPending();
           clearGuestSession();
           carried = true;
+        } else {
+          // Cloud already has data -> NEVER overwrite silently and NEVER write yet; ask user!
+          setPendingGuestCarryover(guestSource);
         }
-      } catch {
-        // ignore storage errors
       }
       activeAccountIdRef.current = res.account.id;
       setCloudUpdatedAt(res.updatedAt ?? null);
@@ -654,39 +647,25 @@ export function App() {
     let nextWs: AppData =
       isCloud && cloudData ? cloudData : loadAccountWorkspace(account);
 
-    // Carry over Guest Wizard workspace safely (only into newly created / starter accounts, never overwrite existing non-empty schedule)
+    // Carry over Guest workspace safely: auto-apply ONLY if Cloud is truly empty; otherwise ask user without writing to Cloud yet
     let carriedGuest = false;
     const guestSource =
       guestCarryoverDataRef.current ??
-      (() => {
-        try {
-          return sessionStorage.getItem(GUEST_CARRYOVER_KEY) === '1'
-            ? loadGuestSession()?.data ?? null
-            : null;
-        } catch {
-          return null;
-        }
-      })();
-    if (guestSource) {
-      const g = guestSource;
-      const isFreshTarget = nextWs.timelineBlocks.length <= 5;
-      nextWs = {
-        ...nextWs,
-        profile: isFreshTarget ? { ...nextWs.profile, ...g.profile } : nextWs.profile,
-        roadmaps: [
-          ...g.roadmaps,
-          ...nextWs.roadmaps.filter((r) => !g.roadmaps.some((gr) => gr.title === r.title)),
-        ],
-        timelineBlocks: mergeGuestTimelineBlocks(nextWs.timelineBlocks, g.timelineBlocks),
-      };
-      guestCarryoverDataRef.current = null;
-      try {
-        sessionStorage.removeItem(GUEST_CARRYOVER_KEY);
-      } catch {
-        // ignore
+      (isGuestCarryoverPending() ? loadGuestSession()?.data ?? null : null);
+
+    if (
+      guestSource &&
+      (guestSource.timelineBlocks.length > 0 || guestSource.roadmaps.length > 0)
+    ) {
+      if (isWorkspaceTrulyEmpty(nextWs)) {
+        nextWs = mergeGuestIntoCloudWorkspace(nextWs, guestSource);
+        guestCarryoverDataRef.current = null;
+        clearGuestCarryoverPending();
+        clearGuestSession();
+        carriedGuest = true;
+      } else {
+        setPendingGuestCarryover(guestSource);
       }
-      clearGuestSession();
-      carriedGuest = true;
     }
 
     // Auto-clone preselected community template if user clicked one on Landing Page
@@ -1010,11 +989,7 @@ export function App() {
         incomingReferralCode={incomingReferralCode}
         onBackToLanding={() => {
           guestCarryoverDataRef.current = null;
-          try {
-            sessionStorage.removeItem(GUEST_CARRYOVER_KEY);
-          } catch {
-            // ignore
-          }
+          clearGuestCarryoverPending();
           setAuthGateView('landing');
         }}
         onAuthenticated={handleAuthenticated}
@@ -2170,11 +2145,7 @@ export function App() {
         onLogout={handleLogout}
         onGuestSignIn={() => {
           guestCarryoverDataRef.current = data;
-          try {
-            sessionStorage.setItem(GUEST_CARRYOVER_KEY, '1');
-          } catch {
-            // ignore
-          }
+          markGuestCarryoverPending();
           setActiveAccount(null);
           setData(null);
           setAuthInitialMode('login');
@@ -2281,11 +2252,7 @@ export function App() {
                 type="button"
                 onClick={() => {
                   guestCarryoverDataRef.current = data;
-                  try {
-                    sessionStorage.setItem(GUEST_CARRYOVER_KEY, '1');
-                  } catch {
-                    // ignore
-                  }
+                  markGuestCarryoverPending();
                   setActiveAccount(null);
                   setData(null);
                   setAuthInitialMode('register');
@@ -3215,6 +3182,48 @@ export function App() {
           );
         })()}
       </Suspense>
+
+      <GuestCarryoverModal
+        cloudData={data}
+        guestData={pendingGuestCarryover}
+        onMerge={() => {
+          if (!pendingGuestCarryover) return;
+          saveConflictBackup(activeAccount.id, {
+            replacedSource: 'local',
+            reason: 'before-guest-merge',
+            remoteUpdatedAt: null,
+            data,
+          });
+          const merged = mergeGuestIntoCloudWorkspace(data, pendingGuestCarryover);
+          guestCarryoverDataRef.current = null;
+          clearGuestCarryoverPending();
+          clearGuestSession();
+          setPendingGuestCarryover(null);
+          setData(merged);
+          setActiveTab('timeline');
+          showToast('Đã gộp lịch Khách vào tài khoản Cloud (giữ nguyên toàn bộ lịch cũ).');
+        }}
+        onSkip={() => {
+          if (!pendingGuestCarryover) return;
+          saveConflictBackup(activeAccount.id, {
+            replacedSource: 'local',
+            reason: 'guest-carryover-skipped',
+            remoteUpdatedAt: null,
+            data: pendingGuestCarryover,
+          });
+          guestCarryoverDataRef.current = null;
+          clearGuestCarryoverPending();
+          clearGuestSession();
+          setPendingGuestCarryover(null);
+          showToast(
+            'Đã giữ nguyên lịch Cloud. Bản sao lịch Khách đã được lưu trong Tôi → Sao lưu dữ liệu.'
+          );
+        }}
+        onLater={() => {
+          setPendingGuestCarryover(null);
+          showToast('Đã để sau — lịch Khách vẫn được giữ nguyên trên máy.');
+        }}
+      />
 
       <CloudConflictModal
         conflict={conflictState}

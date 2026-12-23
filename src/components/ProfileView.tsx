@@ -2160,6 +2160,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       <p className="font-medium text-zinc-800 dark:text-zinc-100 truncate">
                         {b.reason === 'before-json-restore'
                           ? 'Trước khi khôi phục từ file'
+                          : b.reason === 'guest-carryover-skipped'
+                          ? 'Lịch Khách đã bỏ qua (bản sao dự phòng)'
+                          : b.reason === 'before-guest-merge'
+                          ? 'Trước khi gộp lịch Khách'
                           : b.replacedSource === 'remote'
                           ? 'Bản Cloud cũ (khi xử lý xung đột)'
                           : 'Bản trên máy cũ (khi xử lý xung đột)'}
