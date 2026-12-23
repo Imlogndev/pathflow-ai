@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sparkles,
   ArrowRight,
@@ -264,7 +264,40 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     [filteredTemplates, showAllTemplates]
   );
 
+  const scrollToSection = (sectionId: string) => {
+    if (typeof window === 'undefined') return;
+    if (!sectionId) {
+      window.history.replaceState({}, '', '/');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const el = document.getElementById(sectionId);
+    if (el) {
+      if (window.location.hash !== `#${sectionId}`) {
+        window.history.replaceState({}, '', `/#${sectionId}`);
+      }
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash.replace(/^#/, '').trim();
+    if (!hash) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = document.getElementById(hash);
+      if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
   const handleCloneCta = (tpl: CommunityRoadmapTemplate) => {
+    if (typeof window !== 'undefined') {
+      if (window.location.hash) {
+        window.history.replaceState({}, '', '/');
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
     onOpenAuth('register', tpl.id);
   };
 
@@ -291,7 +324,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Minimal Glass Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-zinc-200/70 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
-          <a href="#" className="flex items-center gap-2.5 min-w-0">
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              scrollToSection('');
+            }}
+            className="flex items-center gap-2.5 min-w-0"
+          >
             <PathFlowLogo size={32} className="shadow-xs rounded-xl" />
             <span className="font-bold text-sm sm:text-base tracking-tight truncate">
               PathFlow AI
@@ -299,16 +339,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </a>
 
           <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-            <a href="#system" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+            <a
+              href="#system"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('system');
+              }}
+              className="hover:text-zinc-900 dark:hover:text-white transition-colors"
+            >
               Hệ thống
             </a>
-            <a href="#how" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+            <a
+              href="#how"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('how');
+              }}
+              className="hover:text-zinc-900 dark:hover:text-white transition-colors"
+            >
               Cách hoạt động
             </a>
-            <a href="#templates" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+            <a
+              href="#templates"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('templates');
+              }}
+              className="hover:text-zinc-900 dark:hover:text-white transition-colors"
+            >
               Lộ trình mẫu
             </a>
-            <a href="#pricing" className="hover:text-zinc-900 dark:hover:text-white transition-colors">
+            <a
+              href="#pricing"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('pricing');
+              }}
+              className="hover:text-zinc-900 dark:hover:text-white transition-colors"
+            >
               Bảng giá
             </a>
           </nav>
@@ -744,7 +812,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* =================================================================
           2. CLEAN 3-STEP SYSTEM FLOW ("CÁCH PATHFLOW VẬN HÀNH")
           ================================================================= */}
-      <section id="how" className="py-16 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900 bg-zinc-50/50 dark:bg-zinc-900/25">
+      <section id="how" className="scroll-mt-20 py-16 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900 bg-zinc-50/50 dark:bg-zinc-900/25">
         <div className="max-w-5xl mx-auto">
           <div className="text-center max-w-xl mx-auto mb-10">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -795,7 +863,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* =================================================================
           3. CURATED COMMUNITY ROADMAPS (Compact 3-card default, expandable)
           ================================================================= */}
-      <section id="templates" className="py-16 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900">
+      <section id="templates" className="scroll-mt-20 py-16 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900">
         <div className="max-w-5xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
             <div>
@@ -884,7 +952,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* =================================================================
           4. CRYSTAL-CLEAR 2-CARD PRICING WITH BILLING CYCLE TOGGLE
           ================================================================= */}
-      <section id="pricing" className="py-16 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900 bg-zinc-50/50 dark:bg-zinc-900/25">
+      <section id="pricing" className="scroll-mt-20 py-16 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900 bg-zinc-50/50 dark:bg-zinc-900/25">
         <div className="max-w-4xl mx-auto">
           <div className="text-center space-y-3 mb-8">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">

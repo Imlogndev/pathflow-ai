@@ -33,6 +33,23 @@ export function isGuestAccount(account: UserAccount | null | undefined): boolean
   return account?.id === GUEST_ACCOUNT_ID;
 }
 
+export function applyTemplateToGuestWorkspace(
+  existingData: AppData,
+  templateId: string
+): AppData {
+  const tpl = COMMUNITY_ROADMAP_TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl) return existingData;
+  const alreadyExists = existingData.roadmaps.some(
+    (r) => r.title.trim().toLowerCase() === tpl.title.trim().toLowerCase()
+  );
+  if (alreadyExists) return existingData;
+  const cloned = instantiateCommunityTemplate(tpl);
+  return {
+    ...existingData,
+    roadmaps: [cloned, ...existingData.roadmaps],
+  };
+}
+
 export function createGuestAccount(
   displayName: string,
   userMode: UserMode

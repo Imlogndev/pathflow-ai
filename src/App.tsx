@@ -101,6 +101,7 @@ import {
   instantiateCommunityTemplate,
 } from './data/communityTemplates';
 import {
+  applyTemplateToGuestWorkspace,
   buildGuestWorkspaceFromWizard,
   clearGuestSession,
   isGuestAccount,
@@ -603,8 +604,20 @@ export function App() {
 
     fetchActiveCloudSession()
       .then((res) => {
-        if (!mounted || !res) return;
-        applyCloudSessionWithCarryover(res);
+        if (!mounted) return;
+        if (res) {
+          applyCloudSessionWithCarryover(res);
+          return;
+        }
+        // Auto-restore active Guest session on reload (unless user explicitly opened a Landing section hash like /#templates)
+        const hasLandingHash =
+          typeof window !== 'undefined' && Boolean(window.location.hash?.trim());
+        const existingGuest = hasLandingHash ? null : loadGuestSession();
+        if (existingGuest) {
+          setActiveAccount(existingGuest.account);
+          setData(existingGuest.data);
+          setSelectedRoadmapId(existingGuest.data.roadmaps[0]?.id ?? null);
+        }
       })
       .finally(() => {
         if (mounted) setBootingCloud(false);
@@ -959,6 +972,10 @@ export function App() {
             }}
             onOpenAuth={(mode, preselectTplId) => {
               if (preselectTplId) setPendingTemplateId(preselectTplId);
+              if (typeof window !== 'undefined') {
+                if (window.location.hash) window.history.replaceState({}, '', '/');
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }
               setAuthInitialMode(mode);
               setAuthGateView('auth');
             }}
@@ -982,11 +999,50 @@ export function App() {
         </Suspense>
       );
     }
+    const pendingTemplateObj = pendingTemplateId
+      ? COMMUNITY_ROADMAP_TEMPLATES.find((t) => t.id === pendingTemplateId) ?? null
+      : null;
+
     return (
       <AuthScreen
         accounts={accounts}
         initialMode={authInitialMode}
         incomingReferralCode={incomingReferralCode}
+        pendingTemplateTitle={pendingTemplateObj?.title ?? null}
+        onTryTemplateAsGuest={
+          pendingTemplateObj
+            ? () => {
+                const existingGuest = loadGuestSession();
+                if (existingGuest) {
+                  const nextData = applyTemplateToGuestWorkspace(
+                    existingGuest.data,
+                    pendingTemplateObj.id
+                  );
+                  saveGuestSession(existingGuest.account, nextData);
+                  setActiveAccount(existingGuest.account);
+                  setData(nextData);
+                  setSelectedRoadmapId(nextData.roadmaps[0]?.id ?? null);
+                } else {
+                  const built = buildGuestWorkspaceFromWizard({
+                    displayName: 'Bạn mới',
+                    userMode: 'student',
+                    chronotype: 'day-balanced',
+                    busyPreset: 'morning-classes',
+                    templateId: pendingTemplateObj.id,
+                  });
+                  saveGuestSession(built.account, built.data);
+                  setActiveAccount(built.account);
+                  setData(built.data);
+                  setSelectedRoadmapId(built.data.roadmaps[0]?.id ?? null);
+                }
+                setPendingTemplateId(null);
+                setActiveTab('roadmaps');
+                showToast(
+                  `Đã thêm mẫu "${pendingTemplateObj.title}" vào Chế độ Khách (giữ nguyên lịch hiện có).`
+                );
+              }
+            : undefined
+        }
         onBackToLanding={() => {
           guestCarryoverDataRef.current = null;
           clearGuestCarryoverPending();
@@ -2535,6 +2591,7 @@ export function App() {
                 showToast('Đã hoàn tác lịch ôn thi về nguyên trạng.');
               }}
               onSavePackToRoadmap={handleSaveStudyPackToRoadmap}
+              onAiUsed={handleAiUsed}
               onAwardQuizXp={(pts, reason) => {
                 setData((prev) => {
                   if (!prev) return prev;

@@ -12,6 +12,25 @@ import {
 import { createCustomUserWorkspaceData } from '../data/seedData';
 import { getPublicAppOrigin } from '../config/appConfig';
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
+import { saveConflictBackup } from '../utils/cloudConflictBackup';
+import { loadAccountWorkspace } from '../utils/accounts';
+
+export function isConfirmedDeletedAuthUserError(
+  err: { status?: number; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  const msg = (err.message || '').toLowerCase();
+  if (msg.includes('failed to fetch') || msg.includes('network')) return false;
+  if (typeof err.status === 'number' && err.status >= 500) return false;
+  if (
+    msg.includes('user from sub claim in jwt does not exist') ||
+    msg.includes('user not found') ||
+    msg.includes('invalid jwt')
+  ) {
+    return true;
+  }
+  return err.status === 401 || err.status === 403 || err.status === 404;
+}
 
 const SYNTHETIC_DOMAIN = 'users.pathflower.app';
 
@@ -226,7 +245,7 @@ export type CloudSaveResult =
       remoteData: AppData;
       remoteAccount: UserAccount;
     }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; code?: string };
 
 let inflightCloudSessionPromise: Promise<{
   account: UserAccount;
@@ -318,6 +337,29 @@ async function fetchActiveCloudSessionInternal(): Promise<{
       data: initRes.remoteData,
       updatedAt: initRes.remoteUpdatedAt,
     };
+  }
+  if (
+    initRes.status === 'error' &&
+    (initRes.code === '23503' || initRes.message.includes('user_workspaces_user_id_fkey'))
+  ) {
+    // Only sign out if server confirms Auth user no longer exists (never on network errors or 409 conflict)
+    const { error: verifyErr } = await supabase.auth.getUser();
+    if (isConfirmedDeletedAuthUserError(verifyErr)) {
+      try {
+        const localCached = loadAccountWorkspace(account);
+        saveConflictBackup(account.id, {
+          replacedSource: 'local',
+          reason: 'stale-auth-session-backup',
+          remoteUpdatedAt: null,
+          data: localCached,
+        });
+      } catch {
+        // ignore backup error
+      }
+      await supabase.auth.signOut({ scope: 'local' });
+      return null;
+    }
+    return null;
   }
   return {
     account,
@@ -863,7 +905,11 @@ export async function saveCloudWorkspace(
   }
 
   console.error('Lỗi khởi tạo Cloud workspace:', insertErr?.message || 'Unknown error');
-  return { status: 'error', message: insertErr?.message || 'Không thể lưu dữ liệu Cloud.' };
+  return {
+    status: 'error',
+    message: insertErr?.message || 'Không thể lưu dữ liệu Cloud.',
+    code: insertErr?.code,
+  };
 }
 
 export async function uploadStudyFileToCloud(

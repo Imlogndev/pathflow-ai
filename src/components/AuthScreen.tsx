@@ -123,6 +123,8 @@ interface AuthScreenProps {
   initialMode?: 'login' | 'register';
   onBackToLanding?: () => void;
   incomingReferralCode?: string | null;
+  pendingTemplateTitle?: string | null;
+  onTryTemplateAsGuest?: () => void;
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
@@ -131,6 +133,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   initialMode = 'login',
   onBackToLanding,
   incomingReferralCode,
+  pendingTemplateTitle,
+  onTryTemplateAsGuest,
 }) => {
   const isCloud = isSupabaseConfigured;
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
@@ -556,6 +560,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       : 'Đăng nhập bằng tài khoản hoặc Email của bạn.'
                     : 'Miễn phí khởi tạo lộ trình và đồng bộ dữ liệu trên mọi thiết bị.'}
                 </p>
+              </div>
+            )}
+
+            {/* Selected Template Notice + Try in Guest Mode option */}
+            {pendingTemplateTitle && mode !== 'forgot' && (
+              <div
+                data-testid="auth-pending-template-banner"
+                className="mb-4 rounded-xl border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/70 dark:bg-indigo-950/30 p-3.5 space-y-2.5"
+              >
+                <div className="text-xs text-indigo-950 dark:text-indigo-100 leading-relaxed">
+                  Đang chọn mẫu: <strong>{pendingTemplateTitle}</strong>. Đăng ký hoặc đăng nhập để thêm ngay vào tài khoản của bạn.
+                </div>
+                {onTryTemplateAsGuest && (
+                  <button
+                    type="button"
+                    data-testid="auth-try-template-guest-btn"
+                    onClick={onTryTemplateAsGuest}
+                    className="w-full px-3 py-2 rounded-lg text-xs font-semibold border border-indigo-300 dark:border-indigo-500/50 bg-white dark:bg-zinc-900 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition-colors"
+                  >
+                    Dùng thử ngay ở Chế độ Khách (không ghi đè lịch hiện có)
+                  </button>
+                )}
               </div>
             )}
 

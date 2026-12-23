@@ -1057,7 +1057,131 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               Tuần {formatShortDateVi(weekDates[0])} → {formatShortDateVi(weekDates[6])} · Kéo thả thẻ sang cột ngày khác để đổi ngày nhanh
             </span>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile 7-Day Readable Vertical List by Day (< md) */}
+          <div className="md:hidden divide-y divide-zinc-100 dark:divide-zinc-800 pb-16" data-testid="mobile-week-list">
+            {weekDates.map((dk) => {
+              const isToday = dk === today;
+              const colBlocks = blocks
+                .filter((b) => b.date === dk)
+                .filter((b) => matchesPillarFilter(b.category, pillarFilter))
+                .sort((a, b) => a.startMinute - b.startMinute);
+
+              return (
+                <div key={dk} className="p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeDate(dk);
+                        setViewMode('day');
+                      }}
+                      className="flex items-center gap-2 text-left"
+                    >
+                      <span
+                        className={`text-xs font-bold ${
+                          isToday
+                            ? 'text-indigo-600 dark:text-indigo-400'
+                            : 'text-zinc-900 dark:text-zinc-100'
+                        }`}
+                      >
+                        {formatWeekdayShort(dk)} · {parseDateKey(dk).getDate()}/{parseDateKey(dk).getMonth() + 1}
+                      </span>
+                      {isToday && (
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                          Hôm nay
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCreateBlockAt(dk, 9 * 60)}
+                      className="px-2 py-1 rounded-lg text-[11px] font-medium text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                    >
+                      + Thêm
+                    </button>
+                  </div>
+
+                  {colBlocks.length === 0 ? (
+                    <p className="text-[11px] text-zinc-400 dark:text-zinc-500 pl-0.5">
+                      Trống lịch
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {colBlocks.map((b) => {
+                        const cat = CATEGORY_STYLES[b.category] || CATEGORY_STYLES.work;
+                        return (
+                          <div
+                            key={b.id}
+                            onClick={() => onEditBlock(b)}
+                            className={`relative rounded-xl border p-3 transition-all ${cat.cardBg} ${cat.cardBorder} ${
+                              b.completed ? 'opacity-55' : ''
+                            }`}
+                          >
+                            <div
+                              className={`absolute left-0 top-2 bottom-2 w-1 rounded-full ${cat.accentBar}`}
+                            />
+                            <div className="pl-2.5 flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <p
+                                  className={`text-xs font-semibold leading-snug ${
+                                    b.completed
+                                      ? 'line-through text-zinc-500'
+                                      : 'text-zinc-900 dark:text-zinc-100'
+                                  }`}
+                                >
+                                  {b.title}
+                                </p>
+                                <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                  {formatMinutesToTime(b.startMinute)}–
+                                  {formatMinutesToTime(b.startMinute + b.durationMinutes)}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (onQuickShiftBlockTomorrow) {
+                                      onQuickShiftBlockTomorrow(b);
+                                    } else {
+                                      onUpdateBlock({ ...b, date: addDays(b.date, 1) });
+                                    }
+                                  }}
+                                  className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-xs font-bold text-indigo-600 dark:text-indigo-300 bg-white/80 dark:bg-zinc-900/70 border border-indigo-200/70 dark:border-indigo-500/30"
+                                  title="Dời sang ngày mai"
+                                  aria-label="Dời sang ngày mai"
+                                >
+                                  →
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onToggleBlockComplete(b.id);
+                                  }}
+                                  aria-label={b.completed ? 'Đánh dấu chưa xong' : 'Đánh dấu hoàn thành'}
+                                  className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-emerald-500"
+                                >
+                                  {b.completed ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                  ) : (
+                                    <Circle className="w-4 h-4" />
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop 7-Column Drag-and-Drop Board (md+) */}
+          <div className="hidden md:block overflow-x-auto">
             <div className="grid grid-cols-7 min-w-[840px] divide-x divide-zinc-100 dark:divide-zinc-800">
               {weekDates.map((dk) => {
                 const isToday = dk === today;

@@ -1,7 +1,9 @@
 import { AppData, PlanTier, ProPlanCode, UserAccount, UserRewardsState } from '../types';
 import { getTodayKey } from './date';
+import { isGuestAccount } from './guestMode';
 
 export const FREE_DAILY_AI_LIMIT = 5;
+export const GUEST_DAILY_AI_LIMIT = 2;
 export const FREE_MAX_ROADMAPS = 3;
 
 export interface PricingTierInfo {
@@ -197,11 +199,12 @@ export function getAiQuotaStatus(account: UserAccount, data: AppData): {
 
   // If user brought their own personal Gemini API key, don't block them!
   const hasOwnKey = Boolean(data.aiSettings.geminiApiKey.trim());
-  const remaining = Math.max(0, FREE_DAILY_AI_LIMIT - usedToday);
+  const dailyLimit = isGuestAccount(account) ? GUEST_DAILY_AI_LIMIT : FREE_DAILY_AI_LIMIT;
+  const remaining = Math.max(0, dailyLimit - usedToday);
   return {
     isPro: false,
     usedToday,
-    limit: FREE_DAILY_AI_LIMIT,
+    limit: dailyLimit,
     remaining,
     canUseServerAi: hasOwnKey || remaining > 0,
   };

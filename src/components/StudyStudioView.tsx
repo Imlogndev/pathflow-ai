@@ -76,6 +76,7 @@ interface StudyStudioViewProps {
   onUndoExamSchedule?: () => void;
   onSavePackToRoadmap: (pack: StudyPack) => void;
   onAwardQuizXp: (points: number, reason: string) => void;
+  onAiUsed?: () => void;
   onOpenSmartImport: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
   initialOpenCreator?: boolean;
@@ -94,6 +95,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   onUndoExamSchedule,
   onSavePackToRoadmap,
   onAwardQuizXp,
+  onAiUsed,
   onOpenSmartImport,
   onNotify,
   initialOpenCreator = false,
@@ -319,6 +321,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
       const res = await generateStudyPackFromSource(payload);
       const next = [res.pack, ...packs];
       persistPacks(next);
+      onAiUsed?.();
       void upsertStudyPackToCloud(account.id, res.pack, account.displayName);
       trackFunnelEvent('study_pack_created');
       setSelectedId(res.pack.id);
@@ -1544,7 +1547,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                                 {cardFlipped ? card.answer : card.question}
                               </p>
                               <div className="space-y-1">
-                                {card.sourceQuote && (
+                                {cardFlipped && card.sourceQuote && (
                                   <p className="text-[11px] italic text-zinc-500 dark:text-zinc-400 line-clamp-2">
                                     Trích dẫn: “{card.sourceQuote}”
                                   </p>
