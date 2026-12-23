@@ -54,6 +54,11 @@ export function getCandidateModelsForAction(
     : [primaryModel, 'gemini-3.5-flash-lite'];
 }
 
+export function getThinkingLevelForModel(model: string): 'minimal' | 'low' {
+  // gemini-3.8-flash rejects THINKING_LEVEL_MINIMAL (HTTP 400); only gemini-3.5-flash-lite supports minimal
+  return model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low';
+}
+
 export function computeModelAttemptBudgetMs(
   remainingMs: number,
   attemptIndex: number,
@@ -483,8 +488,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             input: inputPayload,
             store: false,
             generation_config: {
-              thinking_level:
-                defaultFastActions || model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+              thinking_level: getThinkingLevelForModel(model),
               max_output_tokens: defaultFastActions ? 2200 : undefined,
             },
           },

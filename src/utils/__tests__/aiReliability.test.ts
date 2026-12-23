@@ -3,6 +3,7 @@ import {
   TOTAL_SERVER_BUDGET_MS,
   computeModelAttemptBudgetMs,
   getCandidateModelsForAction,
+  getThinkingLevelForModel,
   sanitizeAiLogMessage,
 } from '../../../api/ai';
 import { CLIENT_AI_TIMEOUT_MS } from '../../services/serverAiClient';
@@ -40,6 +41,8 @@ describe('AI Reliability: timeout budget, fallback, log safety & quota accountin
       'gemini-3.5-flash-lite',
       'gemini-3.8-flash',
     ]);
+    expect(getThinkingLevelForModel('gemini-3.5-flash-lite')).toBe('minimal');
+    expect(getThinkingLevelForModel('gemini-3.8-flash')).toBe('low');
   });
 
   it('strips API keys and bearer tokens from error logs', () => {
