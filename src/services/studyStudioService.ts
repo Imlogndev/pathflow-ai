@@ -388,6 +388,7 @@ export async function generateStudyPackFromSource(params: {
 }): Promise<{
   pack: StudyPack;
   usedGemini: boolean;
+  cached?: boolean;
   guestRemaining?: number;
   errorType?: 'offline_network' | 'invalid_ai_json' | 'quota_exceeded';
   notice?: string;
@@ -527,6 +528,7 @@ export async function generateStudyPackFromSource(params: {
           return {
             pack,
             usedGemini: true,
+            cached: Boolean(res.cached),
             guestRemaining: res.guestRemaining,
             notice: res.cached
               ? '⚡ Đã tải tức thì từ bộ nhớ đệm AI (tiết kiệm 100% lượt gọi) — hãy duyệt nháp Flashcard trước khi lưu!'
@@ -555,13 +557,14 @@ export async function generateStudyPackFromSource(params: {
   return {
     pack: localPack,
     usedGemini: false,
+    cached: false,
     errorType,
     notice:
       errorType === 'invalid_ai_json'
-        ? '⚠️ AI trả JSON sai định dạng — đã dựng sẵn bản nháp cục bộ kèm trích dẫn để bạn sửa/duyệt hoặc thử gọi lại AI.'
+        ? '⚠️ Bản nháp cục bộ (không phải kết quả AI) — AI trả định dạng chưa hợp lệ. Lượt AI không bị trừ; bạn có thể bấm "Thử lại bằng AI".'
         : errorType === 'quota_exceeded'
-        ? `${quotaErrMsg} Hệ thống đã tự dựng bản nháp cục bộ kèm trích dẫn để bạn duyệt ngay!`
-        : '📡 Không kết nối được máy chủ AI (mất mạng hoặc server bận) — đã tạo bản nháp cục bộ trên máy để bạn duyệt ngay.',
+        ? `${quotaErrMsg} Đã dựng bản nháp cục bộ (không phải kết quả AI) để bạn xem trước.`
+        : '📡 Bản nháp cục bộ (không phải kết quả AI) — máy chủ AI đang bận hoặc mất mạng. Lượt AI của bạn không bị trừ; bạn có thể bấm "Thử lại bằng AI".',
   };
 }
 

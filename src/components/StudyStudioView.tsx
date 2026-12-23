@@ -330,7 +330,10 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
       const res = await generateStudyPackFromSource(payload);
       const next = [res.pack, ...packs];
       persistPacks(next);
-      onAiUsed?.();
+      // Only deduct client-side display quota when Gemini actually succeeded (not on error/local fallback or cache hit)
+      if (res.usedGemini && !res.cached) {
+        onAiUsed?.();
+      }
       void upsertStudyPackToCloud(account.id, res.pack, account.displayName);
       trackFunnelEvent('study_pack_created');
       setSelectedId(res.pack.id);
@@ -353,6 +356,43 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
           ? 'error'
           : 'success'
       );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleRetryPackWithAi = async (targetPack: StudyPack) => {
+    if (generating) return;
+    setGenerating(true);
+    setStudioErrorBanner(null);
+    try {
+      const res = await generateStudyPackFromSource({
+        title: targetPack.title,
+        subjectTag: targetPack.subjectTag,
+        sourceName: targetPack.sourceName,
+        sourceText: targetPack.sourceText,
+        examDate: targetPack.examDate,
+      });
+      if (res.usedGemini) {
+        const upgraded: StudyPack = {
+          ...res.pack,
+          id: targetPack.id,
+          createdAt: targetPack.createdAt,
+        };
+        persistPacks(packs.map((p) => (p.id === targetPack.id ? upgraded : p)));
+        if (!res.cached) {
+          onAiUsed?.();
+        }
+        void upsertStudyPackToCloud(account.id, upgraded, account.displayName);
+        setDraftReviewMode(true);
+        onNotify(res.notice || 'Gemini AI đã tạo lại bộ ôn thi thành công!', 'success');
+      } else {
+        onNotify(
+          res.notice ||
+            'Máy chủ AI vẫn đang bận — đang giữ nguyên bản nháp cục bộ (không trừ lượt AI).',
+          'error'
+        );
+      }
     } finally {
       setGenerating(false);
     }
@@ -769,6 +809,18 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
               </div>
 
               {/* 1-Tap Instant Demo Samples (Zero-friction magic moment) */}
+              {generating && (
+                <div
+                  data-testid="study-generating-banner"
+                  className="rounded-xl border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/90 dark:bg-indigo-950/35 px-3.5 py-2.5 text-xs text-indigo-800 dark:text-indigo-200 flex items-center gap-2.5"
+                >
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0 text-indigo-600 dark:text-indigo-400" />
+                  <span>
+                    Gemini AI đang phân tích tài liệu và tạo bộ ôn thi (<strong>có thể mất tới 30 giây</strong>)...
+                  </span>
+                </div>
+              )}
+
               <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/20 p-3.5 space-y-2">
                 <p className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -967,7 +1019,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                   {generating ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Gemini AI đang phân tích tài liệu...</span>
+                      <span>Gemini AI đang phân tích (có thể mất tới 30 giây)...</span>
                     </>
                   ) : (
                     <>
@@ -982,6 +1034,40 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
             <div className="flex flex-col">
               {/* Active Study Pack Header */}
               <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 space-y-3">
+                {activePack.generatedBy !== 'gemini' && (
+                  <div
+                    data-testid="study-local-fallback-banner"
+                    className="rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold">
+                        Bản nháp cục bộ (không phải kết quả AI)
+                      </p>
+                      <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                        Hệ thống tạm tách ý cơ bản trên máy khi máy chủ AI bận hoặc chưa khả dụng — lượt AI của bạn không bị trừ.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="study-retry-ai-btn"
+                      disabled={generating}
+                      onClick={() => void handleRetryPackWithAi(activePack)}
+                      className="shrink-0 px-3.5 py-2 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition-colors"
+                    >
+                      {generating ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Đang gọi AI (tối đa 30s)...</span>
+                        </>
+                      ) : (
+                        <>
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Thử lại bằng AI</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">

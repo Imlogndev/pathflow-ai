@@ -46,6 +46,9 @@ export async function checkServerAiStatus(): Promise<{
   }
 }
 
+// Strictly higher than Vercel maxDuration (30s) so the client never aborts before the server finishes
+export const CLIENT_AI_TIMEOUT_MS = 35_000;
+
 export async function callServerAi(
   payload: ServerAiRequest
 ): Promise<
@@ -67,11 +70,19 @@ export async function callServerAi(
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await fetch('/api/ai', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), CLIENT_AI_TIMEOUT_MS);
+    let res: Response;
+    try {
+      res = await fetch('/api/ai', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const contentType = res.headers.get('content-type') ?? '';
     if (!contentType.includes('application/json')) {

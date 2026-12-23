@@ -23,6 +23,49 @@ const FREE_DAILY_AI_LIMIT = 5;
 const GUEST_DAILY_AI_LIMIT = 2;
 const MAX_PROMPT_CHARS = 28000;
 const MAX_IMAGE_BASE64_CHARS = 8_000_000; // ~6MB binary
+export const TOTAL_SERVER_BUDGET_MS = 28_000;
+const RESPONSE_RESERVE_MS = 600;
+
+export function sanitizeAiLogMessage(raw: string): string {
+  return String(raw || 'Unknown Gemini error')
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+}
+
+export function getCandidateModelsForAction(
+  action: string | undefined,
+  requestedModel?: string,
+  defaultEnvModel?: string
+): string[] {
+  const defaultFastActions = action === 'study-pack' || action === 'study-chat';
+  if (defaultFastActions) {
+    if (requestedModel && ALLOWED_MODELS.has(requestedModel) && requestedModel !== 'gemini-3.5-flash-lite') {
+      return [requestedModel, 'gemini-3.5-flash-lite'];
+    }
+    return ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+  }
+  const chosen = requestedModel || defaultEnvModel || 'gemini-3.8-flash';
+  const primaryModel = ALLOWED_MODELS.has(chosen) ? chosen : 'gemini-3.5-flash-lite';
+  return primaryModel === 'gemini-3.5-flash-lite'
+    ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
+    : [primaryModel, 'gemini-3.5-flash-lite'];
+}
+
+export function computeModelAttemptBudgetMs(
+  remainingMs: number,
+  attemptIndex: number,
+  totalAttempts: number
+): number {
+  const usable = remainingMs - RESPONSE_RESERVE_MS;
+  if (usable < 1500) return 0;
+  if (totalAttempts <= 1 || attemptIndex >= totalAttempts - 1) {
+    return Math.max(1500, usable);
+  }
+  return Math.max(1500, Math.min(14_500, Math.floor(usable * 0.55)));
+}
 
 const ALLOWED_ACTIONS = new Set([
   'coach',
@@ -305,6 +348,7 @@ async function verifyAndCheckQuota(req: VercelRequest): Promise<{
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const handlerStartMs = Date.now();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   if (req.method === 'GET') {
@@ -380,18 +424,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const defaultFastActions = body.action === 'study-pack' || body.action === 'study-chat';
-  const requestedModel =
-    body.model ||
-    (defaultFastActions ? 'gemini-3.5-flash-lite' : process.env.GEMINI_MODEL || 'gemini-3.8-flash');
-  const primaryModel = ALLOWED_MODELS.has(requestedModel)
-    ? requestedModel
-    : 'gemini-3.5-flash-lite';
-
-  const candidateModels = defaultFastActions
-    ? ['gemini-3.5-flash-lite']
-    : primaryModel === 'gemini-3.5-flash-lite'
-    ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
-    : [primaryModel, 'gemini-3.5-flash-lite'];
+  const candidateModels = getCandidateModelsForAction(
+    body.action,
+    body.model,
+    process.env.GEMINI_MODEL
+  );
 
   const inputPayload =
     body.imageBase64 && body.imageMimeType
@@ -422,9 +459,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
     });
 
-  for (const model of candidateModels) {
+  for (let i = 0; i < candidateModels.length; i++) {
+    const model = candidateModels[i];
+    const remainingMs = TOTAL_SERVER_BUDGET_MS - (Date.now() - handlerStartMs);
+    const attemptBudgetMs = computeModelAttemptBudgetMs(
+      remainingMs,
+      i,
+      candidateModels.length
+    );
+    if (attemptBudgetMs <= 0) {
+      lastError = 'Hết ngân sách thời gian xử lý (30s).';
+      break;
+    }
+
+    const attemptStartMs = Date.now();
     try {
-      const isLast = model === candidateModels[candidateModels.length - 1];
+      const sdkTimeoutMs = Math.max(1000, attemptBudgetMs - 400);
       const interaction = await withTimeout(
         client.interactions.create(
           {
@@ -433,15 +483,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             input: inputPayload,
             store: false,
             generation_config: {
-              thinking_level: model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+              thinking_level:
+                defaultFastActions || model === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
               max_output_tokens: defaultFastActions ? 2200 : undefined,
             },
           },
           {
-            timeout_ms: isLast ? 24000 : 12000,
+            timeout_ms: sdkTimeoutMs,
           }
         ),
-        isLast ? 25500 : 13000
+        attemptBudgetMs
       );
 
       const text = (interaction.output_text ?? '').trim();
@@ -455,16 +506,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({
           text,
           model,
+          fallbackUsed: i > 0,
+          durationMs: Date.now() - handlerStartMs,
           cached: false,
           isGuest: Boolean(authState.isGuest),
           guestRemaining: authState.guestRemainingAfter,
         });
       }
       lastError = 'Gemini trả về nội dung trống.';
+      console.error('[api/ai] empty response', {
+        action: body.action || 'unknown',
+        model,
+        attempt: i + 1,
+        durationMs: Date.now() - attemptStartMs,
+        totalElapsedMs: Date.now() - handlerStartMs,
+      });
     } catch (err) {
-      lastError = err instanceof Error ? err.message : 'Lỗi máy chủ Gemini API';
+      const safeErr = sanitizeAiLogMessage(
+        err instanceof Error ? err.message : 'Lỗi máy chủ Gemini API'
+      );
+      lastError = safeErr;
+      console.error('[api/ai] attempt failed', {
+        action: body.action || 'unknown',
+        model,
+        attempt: i + 1,
+        durationMs: Date.now() - attemptStartMs,
+        totalElapsedMs: Date.now() - handlerStartMs,
+        error: safeErr,
+      });
     }
   }
 
-  return res.status(502).json({ error: lastError });
+  return res.status(502).json({
+    error: lastError,
+    durationMs: Date.now() - handlerStartMs,
+  });
 }
