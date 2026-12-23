@@ -86,6 +86,7 @@ interface OverviewViewProps {
   onOpenFriends?: () => void;
   onOpenDuoIsland?: () => void;
   onlineFriendsCount?: number;
+  totalFriendsCount?: number;
   fullUnlockGarden?: boolean;
   activeMascot?: ThemeMascotId;
 }
@@ -111,6 +112,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenFriends,
   onOpenDuoIsland,
   onlineFriendsCount = 0,
+  totalFriendsCount = 0,
   fullUnlockGarden = false,
 }) => {
   const today = getTodayKey();
@@ -286,15 +288,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {formatDurationVi(todayStats.activeMinutes)}
           </p>
         </div>
-        {dueFlashcardsCount > 0 && (
-          <button
-            type="button"
-            onClick={onOpenSrsReview}
-            className="shrink-0 pf-btn-outline px-2.5 py-1 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
-          >
-            Ôn {dueFlashcardsCount} thẻ SM-2
-          </button>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenFriends && (
+            <button
+              type="button"
+              data-testid="mobile-friends-btn"
+              onClick={onOpenFriends}
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Bạn bè ({totalFriendsCount})
+            </button>
+          )}
+          {dueFlashcardsCount > 0 && (
+            <button
+              type="button"
+              onClick={onOpenSrsReview}
+              className="shrink-0 pf-btn-outline px-2.5 py-1 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
+            >
+              Ôn {dueFlashcardsCount} thẻ SM-2
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 1. FOCUS NOW — Top Priority Card (Single Solid Primary Button on Overview) */}

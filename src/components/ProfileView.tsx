@@ -68,6 +68,11 @@ import { requestNativeNotificationPermission } from '../utils/nativeBridge';
 import { isAnalyticsOptedOut, setAnalyticsOptOut } from '../utils/analytics';
 
 import { parseBackupFileText } from '../utils/storage';
+import {
+  ConflictBackupEntry,
+  downloadBackupSnapshot,
+  loadConflictBackups,
+} from '../utils/cloudConflictBackup';
 
 interface ProfileViewProps {
   account: UserAccount;
@@ -130,6 +135,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [digestPreview, setDigestPreview] = useState<string | null>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [savedBackups, setSavedBackups] = useState<ConflictBackupEntry[]>(() =>
+    loadConflictBackups(account.id)
+  );
   const [pendingRestore, setPendingRestore] = useState<{
     fileName: string;
     data: AppData;
@@ -2042,7 +2050,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Tải bản sao lưu
                 </button>
                 <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Lưu lịch, lộ trình, tiến độ, hồ sơ và cài đặt thành một file JSON trên máy (không chứa khóa API).
+                  Lưu lịch, lộ trình, tiến độ bài học, hồ sơ, chuỗi streak và cài đặt thành file JSON trên máy (không chứa khóa API; chưa gồm bộ ôn thi/flashcard SM-2 và đảo cây).
                 </p>
               </div>
             )}
@@ -2059,7 +2067,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Khôi phục từ file
                 </button>
                 <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Mở file JSON đã sao lưu để <strong>thay thế</strong> lịch, lộ trình, hồ sơ và tiến độ hiện tại (điểm thưởng và cài đặt API giữ nguyên). Trước khi thay, app tự lưu bản sao dự phòng trên máy.
+                  Mở file JSON đã sao lưu để <strong>thay thế</strong> lịch, lộ trình, tiến độ, hồ sơ và streak hiện tại (điểm thưởng, cài đặt API, bộ ôn thi/SM-2 và đảo cây giữ nguyên). Trước khi thay, app tự lưu bản sao dự phòng bên dưới.
                 </p>
                 <input
                   ref={backupFileInputRef}
@@ -2112,6 +2120,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     onRestoreData?.(pendingRestore.data);
                     setPendingRestore(null);
                     setBackupError(null);
+                    setSavedBackups(loadConflictBackups(account.id));
                   }}
                   className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-colors"
                 >
@@ -2125,6 +2134,69 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 >
                   Hủy
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* Bản sao dự phòng đã tự lưu trên máy (trước khi khôi phục hoặc khi có xung đột Cloud) */}
+          {savedBackups.length > 0 && (
+            <div
+              className="pt-3 border-t border-zinc-200/70 dark:border-zinc-800 space-y-2"
+              data-testid="saved-local-backups-list"
+            >
+              <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                Bản dự phòng đã lưu trên máy ({savedBackups.length})
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Dùng để lấy lại dữ liệu cũ nếu bạn đổi ý sau khi khôi phục hoặc xử lý xung đột Cloud.
+              </p>
+              <div className="space-y-1.5">
+                {savedBackups.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-zinc-800 dark:text-zinc-100 truncate">
+                        {b.reason === 'before-json-restore'
+                          ? 'Trước khi khôi phục từ file'
+                          : b.replacedSource === 'remote'
+                          ? 'Bản Cloud cũ (khi xử lý xung đột)'
+                          : 'Bản trên máy cũ (khi xử lý xung đột)'}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {new Date(b.createdAt).toLocaleString('vi-VN')} · {b.data.roadmaps.length} lộ trình · {b.data.timelineBlocks.length} khung giờ
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {onRestoreData && (
+                        <button
+                          type="button"
+                          data-testid="recover-backup-btn"
+                          onClick={() => {
+                            onRestoreData(b.data);
+                            setSavedBackups(loadConflictBackups(account.id));
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-indigo-200 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-zinc-900 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                        >
+                          Khôi phục bản này
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadBackupSnapshot({
+                            label: b.reason,
+                            data: b.data,
+                          })
+                        }
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        Tải JSON
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

@@ -150,7 +150,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     checked: false,
     callbackUrl: getSupabaseOAuthCallbackUrl(),
   });
-  const [showGoogleSetupPanel, setShowGoogleSetupPanel] = useState(false);
 
   // Login fields
   const [loginIdentifier, setLoginIdentifier] = useState(isCloud ? '' : 'demo');
@@ -207,7 +206,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     e.preventDefault();
     setError('');
     setInfoMessage('');
-    setShowGoogleSetupPanel(false);
 
     if (isCloud) {
       setSubmitting(true);
@@ -236,7 +234,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     e.preventDefault();
     setError('');
     setInfoMessage('');
-    setShowGoogleSetupPanel(false);
 
     if (isCloud) {
       setSubmitting(true);
@@ -324,7 +321,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             checked: true,
             callbackUrl: res.callbackUrl || prev.callbackUrl,
           }));
-          setShowGoogleSetupPanel(true);
           return;
         }
         setError(res.error);
@@ -555,14 +551,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </h2>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                   {mode === 'login'
-                    ? 'Tiếp tục nhanh bằng Google hoặc đăng nhập bằng tài khoản của bạn.'
+                    ? googleStatus.checked && googleStatus.enabled
+                      ? 'Tiếp tục nhanh bằng Google hoặc đăng nhập bằng tài khoản của bạn.'
+                      : 'Đăng nhập bằng tài khoản hoặc Email của bạn.'
                     : 'Miễn phí khởi tạo lộ trình và đồng bộ dữ liệu trên mọi thiết bị.'}
                 </p>
               </div>
             )}
 
-            {/* Flagship Official-Style Google Sign-In Block */}
-            {isCloud && mode !== 'forgot' && (
+            {/* Google Sign-In Block — ONLY rendered when Supabase Google OAuth provider is enabled */}
+            {isCloud && mode !== 'forgot' && googleStatus.checked && googleStatus.enabled && (
               <div className="mb-5">
                 <button
                   type="button"
@@ -587,39 +585,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     </span>
                   </div>
 
-                  {googleStatus.checked ? (
-                    googleStatus.enabled ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/25 shrink-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        1 chạm
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/25 shrink-0">
-                        Chờ kích hoạt
-                      </span>
-                    )
-                  ) : (
-                    <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200 transition-transform group-hover:translate-x-0.5 shrink-0" />
-                  )}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/25 shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    1 chạm
+                  </span>
                 </button>
-
-                {/* Graceful inline notice when Supabase Google Provider is not yet enabled */}
-                {showGoogleSetupPanel && (
-                  <div className="mt-3 rounded-2xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/25 p-3.5 text-xs">
-                    <div className="flex items-start gap-2.5">
-                      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                      <div className="space-y-1 min-w-0">
-                        <p className="font-semibold text-amber-950 dark:text-amber-100">
-                          Đăng nhập nhanh với Google hiện đang bảo trì
-                        </p>
-                        <p className="text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-200/80">
-                          Vui lòng đăng nhập hoặc tạo tài khoản bằng{' '}
-                          <strong>Email / Tên đăng nhập</strong> bên dưới — dữ liệu vẫn đồng bộ Cloud đầy đủ trên mọi thiết bị.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
 
                 <div className="relative my-5 text-center">
                   <div className="absolute inset-0 flex items-center">

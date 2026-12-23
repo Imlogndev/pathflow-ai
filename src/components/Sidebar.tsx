@@ -7,6 +7,7 @@ import {
   UserCog,
   Sun,
   Moon,
+  LogIn,
   LogOut,
   X,
   FileUp,
@@ -30,6 +31,7 @@ import { AppThemeDefinition, getSidebarQuickThemes } from '../utils/themeEngine'
 import { ACCENT_STYLES } from '../utils/styles';
 import { getRoadmapStats } from '../utils/storage';
 import { getAiQuotaStatus } from '../utils/planLimits';
+import { isGuestAccount } from '../utils/guestMode';
 
 interface SidebarProps {
   account: UserAccount;
@@ -49,6 +51,7 @@ interface SidebarProps {
   totalFriendsCount?: number;
   onToggleTheme: () => void;
   onLogout: () => void;
+  onGuestSignIn?: () => void;
   onOpenUpgrade: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
@@ -102,6 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   totalFriendsCount = 0,
   onToggleTheme,
   onLogout,
+  onGuestSignIn,
   canInstallPwa,
   onInstallPwa,
   mobileOpen,
@@ -128,6 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [mobileOpen, onCloseMobile]);
   const avatarStyle = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
   const quota = getAiQuotaStatus(account, appData);
+  const isGuest = isGuestAccount(account);
 
   const sidebarContent = (
     <div className="pf-main-sidebar flex flex-col h-full bg-zinc-50/90 dark:bg-zinc-900/95 border-r border-zinc-200/80 dark:border-zinc-800/90 w-64 select-none">
@@ -313,6 +318,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </div>
 
+        {/* Bạn bè — luôn hiển thị ngay dưới 4 mục điều hướng chính */}
+        {onOpenFriends && (
+          <button
+            type="button"
+            data-testid="sidebar-friends-btn"
+            onClick={() => {
+              onOpenFriends();
+              onCloseMobile();
+            }}
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <UserPlus className="w-4 h-4 text-emerald-600 dark:text-emerald-300 shrink-0" />
+              <span className="truncate">Bạn bè ({totalFriendsCount})</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              {onlineFriendsCount} online
+            </span>
+          </button>
+        )}
+
         <div className="space-y-1.5">
           <button
             type="button"
@@ -329,61 +356,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           {utilitiesExpanded && (
-            <>
-              <div className="grid grid-cols-2 gap-1">
-                {COMPACT_UTILITY_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        onChangeTab(item.id);
-                        onCloseMobile();
-                      }}
-                      className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
-                        active
-                          ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
-                          : 'text-zinc-600 dark:text-zinc-400 bg-white/60 dark:bg-zinc-950/40 border border-zinc-200/70 dark:border-zinc-800 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
+            <div className="grid grid-cols-2 gap-1">
+              {COMPACT_UTILITY_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onChangeTab(item.id);
+                      onCloseMobile();
+                    }}
+                    className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
+                      active
+                        ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
+                        : 'text-zinc-600 dark:text-zinc-400 bg-white/60 dark:bg-zinc-950/40 border border-zinc-200/70 dark:border-zinc-800 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        active ? 'text-indigo-300 dark:text-indigo-600' : ''
                       }`}
-                    >
-                      <Icon
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          active ? 'text-indigo-300 dark:text-indigo-600' : ''
-                        }`}
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {onOpenFriends && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenFriends();
-                    onCloseMobile();
-                  }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 transition-colors"
-                >
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-300 shrink-0" />
-                    <span className="truncate">Bạn bè ({totalFriendsCount})</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    {onlineFriendsCount} online
-                  </span>
-                </button>
-              )}
-            </>
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           )}
+        </div>
 
-          {account.role === 'admin' && (
+        {/* Quản trị Admin — tách riêng ở cuối thanh điều hướng */}
+        {account.role === 'admin' && (
+          <div className="pt-2.5 mt-auto border-t border-zinc-200/70 dark:border-zinc-800/80">
             <button
               type="button"
+              data-testid="sidebar-admin-btn"
               onClick={() => {
                 onChangeTab('admin');
                 onCloseMobile();
@@ -408,8 +417,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 Admin
               </span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Footer actions */}
@@ -508,15 +517,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200/80 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-500/30 hover:bg-rose-50/70 dark:hover:bg-rose-500/10 transition-colors"
-          title="Chuyển tài khoản / Đăng xuất"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Đăng xuất</span>
-        </button>
+        {isGuest && onGuestSignIn ? (
+          <button
+            type="button"
+            data-testid="sidebar-guest-signin-btn"
+            onClick={() => {
+              onGuestSignIn();
+              onCloseMobile();
+            }}
+            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors"
+            title="Đăng nhập để lưu lịch khách lên tài khoản"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span>Đăng nhập</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-testid="sidebar-logout-btn"
+            onClick={onLogout}
+            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200/80 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-500/30 hover:bg-rose-50/70 dark:hover:bg-rose-500/10 transition-colors"
+            title="Chuyển tài khoản / Đăng xuất"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Đăng xuất</span>
+          </button>
+        )}
       </div>
     </div>
   );

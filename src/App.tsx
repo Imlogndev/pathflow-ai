@@ -252,6 +252,21 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+function mergeGuestTimelineBlocks(
+  existingBlocks: TimelineBlock[],
+  guestBlocks: TimelineBlock[]
+): TimelineBlock[] {
+  if (guestBlocks.length === 0) return existingBlocks;
+  if (existingBlocks.length <= 5) return guestBlocks;
+  const seen = new Set(
+    existingBlocks.map((b) => `${b.date}|${b.startMinute}|${b.title.trim().toLowerCase()}`)
+  );
+  const extras = guestBlocks.filter(
+    (b) => !seen.has(`${b.date}|${b.startMinute}|${b.title.trim().toLowerCase()}`)
+  );
+  return sortTimelineBlocks([...existingBlocks, ...extras]);
+}
+
 const GUEST_CARRYOVER_KEY = 'pathflow_guest_carryover_pending';
 
 function buildManualIntervalsByDate(
@@ -423,6 +438,10 @@ export function App() {
     typeof window !== 'undefined' ? extractPublicProfileUsername(window.location.pathname) : null
   );
   const guestCarryoverDataRef = useRef<AppData | null>(null);
+  const activeAccountIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeAccountIdRef.current = activeAccount?.id ?? null;
+  }, [activeAccount]);
   const [passwordRecoveryOpen, setPasswordRecoveryOpen] = useState(false);
   const [newRecoveryPassword, setNewRecoveryPassword] = useState('');
   const [savingRecoveryPass, setSavingRecoveryPass] = useState(false);
@@ -553,6 +572,8 @@ export function App() {
       data: AppData;
       updatedAt?: string | null;
     }) => {
+      // Never overwrite an already-authenticated session (e.g. from late SIGNED_IN listener)
+      if (activeAccountIdRef.current === res.account.id) return;
       let ws = res.data;
       let carried = false;
       try {
@@ -567,10 +588,7 @@ export function App() {
               ...g.roadmaps,
               ...ws.roadmaps.filter((r) => !g.roadmaps.some((gr) => gr.title === r.title)),
             ],
-            timelineBlocks:
-              ws.timelineBlocks.length <= 5 && g.timelineBlocks.length > 0
-                ? g.timelineBlocks
-                : ws.timelineBlocks,
+            timelineBlocks: mergeGuestTimelineBlocks(ws.timelineBlocks, g.timelineBlocks),
           };
           clearGuestSession();
           carried = true;
@@ -578,6 +596,7 @@ export function App() {
       } catch {
         // ignore storage errors
       }
+      activeAccountIdRef.current = res.account.id;
       setCloudUpdatedAt(res.updatedAt ?? null);
       skipNextCloudSaveRef.current = !carried;
       setActiveAccount(res.account);
@@ -658,10 +677,7 @@ export function App() {
           ...g.roadmaps,
           ...nextWs.roadmaps.filter((r) => !g.roadmaps.some((gr) => gr.title === r.title)),
         ],
-        timelineBlocks:
-          isFreshTarget && g.timelineBlocks.length > 0
-            ? g.timelineBlocks
-            : nextWs.timelineBlocks,
+        timelineBlocks: mergeGuestTimelineBlocks(nextWs.timelineBlocks, g.timelineBlocks),
       };
       guestCarryoverDataRef.current = null;
       try {
@@ -713,6 +729,7 @@ export function App() {
     trackFunnelEvent('auth_signup');
 
     if (isCloud) {
+      activeAccountIdRef.current = nextAccount.id;
       setCloudUpdatedAt(cloudUpdatedAt ?? null);
       skipNextCloudSaveRef.current = !refBonusMsg && !pendingTemplateId && !carriedGuest;
       setActiveAccount(nextAccount);
@@ -2151,6 +2168,18 @@ export function App() {
         totalFriendsCount={friends.length}
         onToggleTheme={handleToggleTheme}
         onLogout={handleLogout}
+        onGuestSignIn={() => {
+          guestCarryoverDataRef.current = data;
+          try {
+            sessionStorage.setItem(GUEST_CARRYOVER_KEY, '1');
+          } catch {
+            // ignore
+          }
+          setActiveAccount(null);
+          setData(null);
+          setAuthInitialMode('login');
+          setAuthGateView('auth');
+        }}
         onOpenUpgrade={() => setUpgradeModalOpen(true)}
         canInstallPwa={Boolean(pwaPromptEvent)}
         onInstallPwa={handleInstallPwa}
@@ -2429,6 +2458,7 @@ export function App() {
                 setScrollToGardenToken((t) => t + 1);
               }}
               onlineFriendsCount={onlineFriendsCount}
+              totalFriendsCount={friends.length}
               fullUnlockGarden={isFullUnlocked}
               activeMascot={activeTheme.mascot}
             />

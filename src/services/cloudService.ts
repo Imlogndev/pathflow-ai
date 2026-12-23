@@ -228,7 +228,28 @@ export type CloudSaveResult =
     }
   | { status: 'error'; message: string };
 
+let inflightCloudSessionPromise: Promise<{
+  account: UserAccount;
+  data: AppData;
+  updatedAt: string | null;
+  banned?: boolean;
+} | null> | null = null;
+
 export async function fetchActiveCloudSession(): Promise<{
+  account: UserAccount;
+  data: AppData;
+  updatedAt: string | null;
+  banned?: boolean;
+} | null> {
+  if (!supabase) return null;
+  if (inflightCloudSessionPromise) return inflightCloudSessionPromise;
+  inflightCloudSessionPromise = fetchActiveCloudSessionInternal().finally(() => {
+    inflightCloudSessionPromise = null;
+  });
+  return inflightCloudSessionPromise;
+}
+
+async function fetchActiveCloudSessionInternal(): Promise<{
   account: UserAccount;
   data: AppData;
   updatedAt: string | null;

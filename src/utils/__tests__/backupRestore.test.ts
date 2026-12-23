@@ -107,5 +107,28 @@ describe('Backup/Restore UI placement', () => {
     expect(profileSrc).toContain('Sao lưu dữ liệu');
     expect(profileSrc).toContain('Tải bản sao lưu');
     expect(profileSrc).toContain('Khôi phục từ file');
+    expect(profileSrc).toContain('saved-local-backups-list');
+    expect(profileSrc).toContain('Khôi phục bản này');
+
+    // Friends always visible in Sidebar + Guest button is Đăng nhập + Admin separated at bottom
+    expect(sidebarSrc).toContain('sidebar-friends-btn');
+    expect(sidebarSrc).toContain('sidebar-guest-signin-btn');
+    expect(sidebarSrc).toContain('sidebar-admin-btn');
+
+    // Mobile Friends button at top of OverviewView
+    const overviewSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/OverviewView.tsx'),
+      'utf8'
+    );
+    expect(overviewSrc).toContain('mobile-friends-btn');
+
+    // AuthScreen hides Google button & yellow panel when Google provider is disabled
+    const authSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/AuthScreen.tsx'),
+      'utf8'
+    );
+    expect(authSrc).not.toContain('Chờ kích hoạt');
+    expect(authSrc).not.toContain('showGoogleSetupPanel');
+    expect(authSrc).toContain('googleStatus.checked && googleStatus.enabled');
   });
 });
