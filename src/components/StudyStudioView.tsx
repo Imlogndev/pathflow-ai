@@ -19,7 +19,6 @@ import {
   Flame,
   Camera,
   Copy,
-  Check,
   Layers,
   Clock,
   Globe,
@@ -49,7 +48,6 @@ import {
   upsertStudyPackToCloud,
 } from '../services/studyStudioService';
 import { trackFunnelEvent } from '../utils/analytics';
-import { buildStudyPackShareUrl } from '../utils/studyPackShare';
 import {
   extractTextFromPdfFile,
   inspectPdfFile,
@@ -61,6 +59,8 @@ import {
 } from '../utils/examReviewScheduler';
 import { ExamSchedulePreviewModal } from './ExamSchedulePreviewModal';
 import { addDays, createId, daysBetween, getTodayKey } from '../utils/date';
+import { isGuestAccount } from '../utils/guestMode';
+import { ShareStudyPackModal } from './ShareStudyPackModal';
 
 interface StudyStudioViewProps {
   account: UserAccount;
@@ -78,6 +78,7 @@ interface StudyStudioViewProps {
   onAwardQuizXp: (points: number, reason: string) => void;
   onAiUsed?: () => void;
   onOpenSmartImport: () => void;
+  onRequestSignIn?: () => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
   initialOpenCreator?: boolean;
   incomingImportedPackId?: string | null;
@@ -97,6 +98,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   onAwardQuizXp,
   onAiUsed,
   onOpenSmartImport,
+  onRequestSignIn,
   onNotify,
   initialOpenCreator = false,
   incomingImportedPackId = null,
@@ -125,6 +127,8 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   const [studioErrorBanner, setStudioErrorBanner] = useState<string | null>(null);
   const [editedPackIds, setEditedPackIds] = useState<Set<string>>(() => new Set());
   const [confirmRetryPackId, setConfirmRetryPackId] = useState<string | null>(null);
+  const [shareModalPack, setShareModalPack] = useState<StudyPack | null>(null);
+  const [justCreatedPackId, setJustCreatedPackId] = useState<string | null>(null);
   const [extractingPdf, setExtractingPdf] = useState(false);
   const [generating, setGenerating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -149,7 +153,6 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   const [cardFlipped, setCardFlipped] = useState(false);
 
   // Share button feedback
-  const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
 
   // V8 Community UGC Marketplace state
@@ -339,6 +342,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
       void upsertStudyPackToCloud(account.id, res.pack, account.displayName);
       trackFunnelEvent('study_pack_created');
       setSelectedId(res.pack.id);
+      setJustCreatedPackId(res.pack.id);
       setCreatingNew(false);
       setViewMode('mine');
       setStudioTab('flashcards');
@@ -527,19 +531,6 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     const updated = nextPacks.find((p) => p.id === packId);
     if (updated) {
       void upsertStudyPackToCloud(account.id, updated, account.displayName);
-    }
-  };
-
-  const handleCopyShareLink = async (pack: StudyPack) => {
-    const url = buildStudyPackShareUrl(pack, account.displayName);
-    trackFunnelEvent('study_pack_shared');
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedShareId(pack.id);
-      setTimeout(() => setCopiedShareId(null), 2500);
-      onNotify('Đã sao chép link Bộ Ôn Thi! Gửi vào nhóm lớp để bạn bè mở là ôn & làm đề thử ngay.');
-    } catch {
-      onNotify(`Link chia sẻ: ${url}`);
     }
   };
 
@@ -1052,6 +1043,26 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
             <div className="flex flex-col">
               {/* Active Study Pack Header */}
               <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 space-y-3">
+                {justCreatedPackId === activePack.id && (
+                  <div
+                    data-testid="study-just-created-share-banner"
+                    className="rounded-xl border border-indigo-200/90 dark:border-indigo-500/40 bg-indigo-50/80 dark:bg-indigo-950/30 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="font-semibold text-indigo-900 dark:text-indigo-200">
+                      ✨ Bộ ôn thi đã sẵn sàng! Chia sẻ link để bạn cùng lớp ôn ngay không cần đăng nhập.
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="study-banner-share-btn"
+                      onClick={() => setShareModalPack(activePack)}
+                      className="shrink-0 px-3.5 py-2 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Chia sẻ bộ ôn qua link</span>
+                    </button>
+                  </div>
+                )}
+
                 {activePack.generatedBy !== 'gemini' && (
                   <div
                     data-testid="study-local-fallback-banner"
@@ -1150,21 +1161,13 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleCopyShareLink(activePack)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 inline-flex items-center gap-1.5"
-                      title="Tạo 1 link chia sẻ tóm tắt + đề thi thử + flashcard cho bạn cùng lớp"
+                      data-testid="study-share-pack-btn"
+                      onClick={() => setShareModalPack(activePack)}
+                      className="px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-bold border border-indigo-300 dark:border-indigo-500/50 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 inline-flex items-center gap-1.5"
+                      title="Xem trước & tạo link chia sẻ có thể thu hồi cho bạn cùng lớp"
                     >
-                      {copiedShareId === activePack.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Đã copy link lớp!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="w-3.5 h-3.5" />
-                          <span>Chia sẻ cả lớp</span>
-                        </>
-                      )}
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Chia sẻ bộ ôn</span>
                     </button>
                     <button
                       type="button"
@@ -1775,6 +1778,16 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
           onUndo={onUndoExamSchedule}
         />
       )}
+      <ShareStudyPackModal
+        open={Boolean(shareModalPack)}
+        onClose={() => setShareModalPack(null)}
+        pack={shareModalPack}
+        userId={account.id}
+        authorName={account.displayName}
+        isGuest={isGuestAccount(account)}
+        onRequestSignIn={onRequestSignIn}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

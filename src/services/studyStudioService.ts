@@ -860,6 +860,12 @@ export async function syncStudyPacksFromCloud(userId: string): Promise<StudyPack
   }
 }
 
+export function sanitizePublicAuthorName(raw?: string): string {
+  const cleaned = String(raw ?? '').trim();
+  if (!cleaned || cleaned.includes('@')) return 'Sinh viên PathFlow';
+  return cleaned.slice(0, 40);
+}
+
 export async function upsertStudyPackToCloud(
   userId: string,
   pack: StudyPack,
@@ -883,7 +889,7 @@ export async function upsertStudyPackToCloud(
         mcqs: pack.mcqs,
         chat_history: pack.chatHistory.slice(-20),
         generated_by: pack.generatedBy,
-        author_name: authorName || 'Sinh viên PathFlow',
+        author_name: sanitizePublicAuthorName(authorName),
       },
       { onConflict: 'id' }
     );

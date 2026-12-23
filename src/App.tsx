@@ -119,6 +119,8 @@ import {
 import {
   clearSharedStudyPackFromUrl,
   extractSharedStudyPackFromWindow,
+  extractSharedStudyPackTokenFromWindow,
+  fetchSharedStudyPackByToken,
 } from './utils/studyPackShare';
 import {
   loadStudyPacks,
@@ -178,6 +180,9 @@ const LegalPagesView = lazy(() =>
 );
 const PublicProfileView = lazy(() =>
   import('./components/PublicProfileView').then((m) => ({ default: m.PublicProfileView }))
+);
+const SharedStudyPackView = lazy(() =>
+  import('./components/SharedStudyPackView').then((m) => ({ default: m.SharedStudyPackView }))
 );
 const GuestWizardModal = lazy(() =>
   import('./components/GuestWizardModal').then((m) => ({ default: m.GuestWizardModal }))
@@ -471,6 +476,71 @@ export function App() {
     pack: StudyPack;
     sharedBy: string;
   } | null>(() => extractSharedStudyPackFromWindow());
+  const [sharedPackToken, setSharedPackToken] = useState<string | null>(() =>
+    extractSharedStudyPackTokenFromWindow()
+  );
+  const [directSharedPackState, setDirectSharedPackState] = useState<{
+    loading: boolean;
+    notFound: boolean;
+    pack: StudyPack | null;
+    sharedBy: string;
+    shareKey: string;
+    isLegacyBase64: boolean;
+  } | null>(() => {
+    const token = extractSharedStudyPackTokenFromWindow();
+    if (token) {
+      return {
+        loading: true,
+        notFound: false,
+        pack: null,
+        sharedBy: 'Bạn cùng lớp',
+        shareKey: token,
+        isLegacyBase64: false,
+      };
+    }
+    const legacy = extractSharedStudyPackFromWindow();
+    if (legacy) {
+      return {
+        loading: false,
+        notFound: false,
+        pack: legacy.pack,
+        sharedBy: legacy.sharedBy,
+        shareKey: `legacy_${legacy.pack.title.slice(0, 24)}`,
+        isLegacyBase64: true,
+      };
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    if (!sharedPackToken) return;
+    let cancelled = false;
+    void fetchSharedStudyPackByToken(sharedPackToken).then((res) => {
+      if (cancelled) return;
+      if (!res) {
+        setDirectSharedPackState({
+          loading: false,
+          notFound: true,
+          pack: null,
+          sharedBy: 'Bạn cùng lớp',
+          shareKey: sharedPackToken,
+          isLegacyBase64: false,
+        });
+      } else {
+        setDirectSharedPackState({
+          loading: false,
+          notFound: false,
+          pack: res.pack,
+          sharedBy: res.sharedBy,
+          shareKey: sharedPackToken,
+          isLegacyBase64: false,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sharedPackToken]);
   const [importedStudyPackId, setImportedStudyPackId] = useState<string | null>(null);
   const [pwaPromptEvent, setPwaPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -878,6 +948,64 @@ export function App() {
               setActiveAccount(null);
               setData(null);
             }
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  if (directSharedPackState) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+            <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
+          </div>
+        }
+      >
+        <SharedStudyPackView
+          pack={directSharedPackState.pack}
+          sharedBy={directSharedPackState.sharedBy}
+          shareKey={directSharedPackState.shareKey}
+          isLegacyBase64={directSharedPackState.isLegacyBase64}
+          loading={directSharedPackState.loading}
+          notFound={directSharedPackState.notFound}
+          onSaveToWorkspace={(packToSave) => {
+            if (activeAccount && data) {
+              const curPacks = loadStudyPacks(activeAccount.id);
+              saveStudyPacks(activeAccount.id, [packToSave, ...curPacks]);
+              setImportedStudyPackId(packToSave.id);
+              setActiveTab('study-studio');
+              showToast(`Đã lưu Bộ Ôn Thi "${packToSave.title}" vào Phòng Ôn Thi!`);
+            } else {
+              const existingGuest = loadGuestSession();
+              const guestSession =
+                existingGuest ??
+                buildGuestWorkspaceFromWizard({
+                  userMode: 'student',
+                  chronotype: 'day-balanced',
+                  busyPreset: 'morning-classes',
+                  customGoalTitle: packToSave.title,
+                });
+              saveGuestSession(guestSession.account, guestSession.data);
+              const curPacks = loadStudyPacks(guestSession.account.id);
+              saveStudyPacks(guestSession.account.id, [packToSave, ...curPacks]);
+              setImportedStudyPackId(packToSave.id);
+              setActiveAccount(guestSession.account);
+              setData(guestSession.data);
+              setActiveTab('study-studio');
+              showToast(`Đã lưu "${packToSave.title}" vào Chế độ Khách — học & ôn ngay!`);
+            }
+            setDirectSharedPackState(null);
+            setSharedPackToken(null);
+            setPendingSharedStudyPack(null);
+            clearSharedStudyPackFromUrl();
+          }}
+          onExit={() => {
+            setDirectSharedPackState(null);
+            setSharedPackToken(null);
+            setPendingSharedStudyPack(null);
+            clearSharedStudyPackFromUrl();
           }}
         />
       </Suspense>
@@ -2705,6 +2833,14 @@ export function App() {
                 showToast(`+${pts} điểm thưởng! ${reason}`);
               }}
               onOpenSmartImport={() => setActiveTab('import')}
+              onRequestSignIn={() => {
+                guestCarryoverDataRef.current = data;
+                markGuestCarryoverPending();
+                setActiveAccount(null);
+                setData(null);
+                setAuthInitialMode('login');
+                setAuthGateView('auth');
+              }}
               onNotify={showToast}
               incomingImportedPackId={importedStudyPackId}
             />
