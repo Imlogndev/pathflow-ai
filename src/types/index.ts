@@ -383,6 +383,11 @@ export interface CompanionPetSettings {
   sourceMode: PetQuoteSourceMode;
   showBubble: boolean;
   customQuotes: PetCustomQuote[];
+  feedCount?: number;
+  fedDate?: string;
+  fedTodayCount?: number;
+  freeMealGrantedDate?: string;
+  freeMealUsedDate?: string;
 }
 
 export interface UserLifestyleProfile {

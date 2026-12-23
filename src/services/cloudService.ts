@@ -131,14 +131,43 @@ function mapCloudAccount(
   };
 }
 
-function hydrateSyncedExtrasToLocal(userId: string, extras?: AppData['syncedExtras']): void {
+export function mergeGardenTreesById(existing: unknown[], incoming: unknown[]): unknown[] {
+  const byId = new Map<string, unknown>();
+  const addAll = (arr: unknown[]) => {
+    for (const item of arr) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as { id?: unknown; plantedAt?: unknown };
+      const key =
+        typeof rec.id === 'string' && rec.id.trim()
+          ? rec.id.trim()
+          : JSON.stringify(item);
+      if (!byId.has(key)) {
+        byId.set(key, item);
+      }
+    }
+  };
+  addAll(incoming);
+  addAll(existing);
+  return Array.from(byId.values())
+    .sort((a, b) => {
+      const ta = String((a as { plantedAt?: string }).plantedAt ?? '');
+      const tb = String((b as { plantedAt?: string }).plantedAt ?? '');
+      return tb.localeCompare(ta);
+    })
+    .slice(0, 60);
+}
+
+export function hydrateSyncedExtrasToLocal(userId: string, extras?: AppData['syncedExtras']): void {
   if (!extras || typeof localStorage === 'undefined') return;
+  let changed = false;
   try {
     if (Array.isArray(extras.gardenTrees) && extras.gardenTrees.length > 0) {
-      const existing = localStorage.getItem(`pathflow_focus_garden_v1_${userId}`);
-      if (!existing || existing === '[]') {
-        localStorage.setItem(`pathflow_focus_garden_v1_${userId}`, JSON.stringify(extras.gardenTrees));
-      }
+      const key = `pathflow_focus_garden_v1_${userId}`;
+      const existingRaw = localStorage.getItem(key);
+      const existing = existingRaw ? (JSON.parse(existingRaw) as unknown[]) : [];
+      const merged = mergeGardenTreesById(Array.isArray(existing) ? existing : [], extras.gardenTrees);
+      localStorage.setItem(key, JSON.stringify(merged));
+      changed = true;
     }
     if (extras.gardenUnlocks) {
       const key = `pathflow_garden_unlocks_v1_${userId}`;
@@ -149,13 +178,16 @@ function hydrateSyncedExtrasToLocal(userId: string, extras?: AppData['syncedExtr
         unlockedPets: Array.from(new Set([...(existing.unlockedPets ?? []), ...(extras.gardenUnlocks.unlockedPets ?? [])])),
       };
       localStorage.setItem(key, JSON.stringify(merged));
+      changed = true;
     }
     if (extras.customTree && !localStorage.getItem(`pathflow_custom_tree_v1_${userId}`)) {
       localStorage.setItem(`pathflow_custom_tree_v1_${userId}`, JSON.stringify(extras.customTree));
+      changed = true;
     }
     if (Array.isArray(extras.savedCustomTrees) && extras.savedCustomTrees.length > 0) {
       if (!localStorage.getItem(`pathflow_saved_custom_trees_v1_${userId}`)) {
         localStorage.setItem(`pathflow_saved_custom_trees_v1_${userId}`, JSON.stringify(extras.savedCustomTrees));
+        changed = true;
       }
     }
     if (Array.isArray(extras.friends) && extras.friends.length > 0) {
@@ -163,12 +195,15 @@ function hydrateSyncedExtrasToLocal(userId: string, extras?: AppData['syncedExtr
         localStorage.setItem(`pathflow_friends_v1_${userId}`, JSON.stringify(extras.friends));
       }
     }
+    if (changed && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('pathflow:garden-updated'));
+    }
   } catch {
     // ignore storage quota errors
   }
 }
 
-function collectLocalExtrasForCloud(userId: string): AppData['syncedExtras'] | undefined {
+export function collectLocalExtrasForCloud(userId: string): AppData['syncedExtras'] | undefined {
   if (typeof localStorage === 'undefined') return undefined;
   try {
     const parse = <T,>(key: string): T | undefined => {

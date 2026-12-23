@@ -61,13 +61,15 @@ import {
   loadStreakFreezeState,
   saveStreakFreezeState,
 } from '../utils/streakFreeze';
-import { getEffectiveGardenUnlocks } from '../utils/focusGarden';
+import { getEffectiveGardenUnlocks, loadFocusGarden } from '../utils/focusGarden';
 import {
+  getPetGrowthStage,
   normalizeCompanionPetSettings,
   pickDailyPetQuote,
 } from '../data/petQuotes';
 import { IslandPetAvatar } from './IslandPetAvatar';
 import { PetCompanionModal } from './PetCompanionModal';
+import { MiniGardenCard } from './MiniGardenCard';
 
 interface OverviewViewProps {
   account: UserAccount;
@@ -97,7 +99,9 @@ interface OverviewViewProps {
   totalFriendsCount?: number;
   fullUnlockGarden?: boolean;
   activeMascot?: ThemeMascotId;
+  availablePoints?: number;
   onUpdateCompanionPet?: (next: CompanionPetSettings) => void;
+  onFeedCompanionPet?: () => { ok: boolean; message: string };
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -123,9 +127,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onlineFriendsCount = 0,
   totalFriendsCount = 0,
   fullUnlockGarden = false,
+  availablePoints = 0,
   onUpdateCompanionPet,
+  onFeedCompanionPet,
 }) => {
   const [petModalOpen, setPetModalOpen] = useState(false);
+  const [feedNotice, setFeedNotice] = useState<string | null>(null);
   const [gardenUnlockTick, setGardenUnlockTick] = useState(0);
   useEffect(() => {
     const onGardenUpd = () => setGardenUnlockTick((v) => v + 1);
@@ -229,6 +236,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     () => pickDailyPetQuote(petSettings, today, account.id),
     [petSettings, today, account.id]
   );
+  const petGrowth = useMemo(
+    () => getPetGrowthStage(petSettings.feedCount ?? 0),
+    [petSettings.feedCount]
+  );
+  const gardenTrees = useMemo(
+    () => loadFocusGarden(account.id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [account.id, gardenUnlockTick]
+  );
+  const handleFeedClick = () => {
+    if (!onFeedCompanionPet) return;
+    const res = onFeedCompanionPet();
+    setFeedNotice(res.message);
+  };
   const weekdayShortLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   const dueFlashcardsCount = useMemo(
     () => getDueFlashcards(roadmaps, today).length,
@@ -360,7 +381,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
               className="w-11 h-11 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95"
             >
-              <IslandPetAvatar petId={petSettings.petId} size={34} />
+              <IslandPetAvatar petId={petSettings.petId} stage={petGrowth.stage} size={34} />
             </button>
 
             {dueFlashcardsCount > 0 && (
@@ -393,8 +414,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         )}
       </div>
 
-      {/* 1. FOCUS NOW — Top Priority Card (Single Solid Primary Button on Overview) */}
-      <section className="rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      {/* 1. FOCUS NOW + MINI TREE ISLAND (Side-by-side on Desktop; Focus Now first on Mobile) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+      <section className="lg:col-span-7 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -473,6 +495,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </div>
       </section>
+
+      <div className="lg:col-span-5 flex flex-col">
+        <MiniGardenCard
+          petSettings={petSettings}
+          trees={gardenTrees}
+          availablePoints={availablePoints}
+          todayKey={today}
+          onFeedPet={handleFeedClick}
+          onOpenFullGarden={() => onNavigateTab('tree-studio')}
+          onOpenPetModal={() => setPetModalOpen(true)}
+          feedNotice={feedNotice}
+        />
+      </div>
+      </div>
 
       {/* 2. Single-Line Compact Attendance & Streak Strip */}
       <section className="px-3.5 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 flex items-center justify-between gap-2 overflow-x-auto">

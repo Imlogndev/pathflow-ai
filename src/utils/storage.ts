@@ -1,16 +1,41 @@
-import { AppData, Roadmap } from '../types';
+import { AppData, Roadmap, SyncedWorkspaceExtras } from '../types';
 import { getTodayKey } from './date';
 import { normalizeCompanionPetSettings } from '../data/petQuotes';
 
-export function exportAppDataToJson(data: AppData, username = 'user'): void {
+export function buildExportableAppData(
+  data: AppData,
+  localExtras?: SyncedWorkspaceExtras
+): AppData {
   // Never export raw API key in backup file for safety
-  const safeCopy: AppData = {
+  const mergedExtras: SyncedWorkspaceExtras | undefined =
+    localExtras || data.syncedExtras
+      ? {
+          ...data.syncedExtras,
+          ...localExtras,
+          gardenTrees:
+            localExtras?.gardenTrees && localExtras.gardenTrees.length > 0
+              ? localExtras.gardenTrees
+              : data.syncedExtras?.gardenTrees,
+          gardenUnlocks: localExtras?.gardenUnlocks ?? data.syncedExtras?.gardenUnlocks,
+        }
+      : undefined;
+
+  return {
     ...data,
+    syncedExtras: mergedExtras,
     aiSettings: {
       ...data.aiSettings,
       geminiApiKey: '',
     },
   };
+}
+
+export function exportAppDataToJson(
+  data: AppData,
+  username = 'user',
+  localExtras?: SyncedWorkspaceExtras
+): void {
+  const safeCopy = buildExportableAppData(data, localExtras);
   const payload = JSON.stringify(safeCopy, null, 2);
   const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -107,6 +132,41 @@ export function validateImportedData(raw: unknown, currentData: AppData): AppDat
       }
     : currentData.rewards;
 
+  // Preserve syncedExtras (trees, unlocks, custom trees) when present;
+  // NEVER wipe existing trees if importing an older backup without syncedExtras/gardenTrees!
+  const rawExtras =
+    obj.syncedExtras && typeof obj.syncedExtras === 'object'
+      ? (obj.syncedExtras as Partial<SyncedWorkspaceExtras>)
+      : null;
+  const importedTrees =
+    rawExtras && Array.isArray(rawExtras.gardenTrees)
+      ? rawExtras.gardenTrees.filter(
+          (t) => t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'string'
+        )
+      : [];
+  const safeSyncedExtras: SyncedWorkspaceExtras | undefined = rawExtras
+    ? {
+        ...currentData.syncedExtras,
+        gardenTrees:
+          importedTrees.length > 0 ? importedTrees.slice(0, 60) : currentData.syncedExtras?.gardenTrees,
+        gardenUnlocks:
+          rawExtras.gardenUnlocks && typeof rawExtras.gardenUnlocks === 'object'
+            ? {
+                unlockedSpecies: Array.isArray(rawExtras.gardenUnlocks.unlockedSpecies)
+                  ? rawExtras.gardenUnlocks.unlockedSpecies.map(String)
+                  : currentData.syncedExtras?.gardenUnlocks?.unlockedSpecies ?? [],
+                unlockedPets: Array.isArray(rawExtras.gardenUnlocks.unlockedPets)
+                  ? rawExtras.gardenUnlocks.unlockedPets.map(String)
+                  : currentData.syncedExtras?.gardenUnlocks?.unlockedPets ?? [],
+              }
+            : currentData.syncedExtras?.gardenUnlocks,
+        customTree: rawExtras.customTree ?? currentData.syncedExtras?.customTree,
+        savedCustomTrees: Array.isArray(rawExtras.savedCustomTrees)
+          ? rawExtras.savedCustomTrees.slice(0, 12)
+          : currentData.syncedExtras?.savedCustomTrees,
+      }
+    : currentData.syncedExtras;
+
   return {
     version: 2,
     profile: safeProfile,
@@ -118,6 +178,7 @@ export function validateImportedData(raw: unknown, currentData: AppData): AppDat
       : currentData.aiMessages,
     aiUsage: currentData.aiUsage,
     rewards: safeRewards,
+    syncedExtras: safeSyncedExtras,
     theme: obj.theme === 'dark' ? 'dark' : 'light',
   };
 }

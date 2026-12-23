@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_PET_QUOTES,
   MAX_CUSTOM_QUOTE_LENGTH,
+  PET_FEED_POINT_COST,
+  feedCompanionPet,
+  getPetGrowthStage,
+  grantDailyFreeMeal,
+  hasAvailableFreeMeal,
   normalizeCompanionPetSettings,
   normalizeCustomQuoteText,
   pickDailyPetQuote,
 } from '../../data/petQuotes';
 import { DEFAULT_FREE_PETS, ISLAND_PETS_CATALOG } from '../focusGarden';
-import { validateImportedData } from '../storage';
-import type { AppData } from '../../types';
+import { buildExportableAppData, validateImportedData } from '../storage';
+import { mergeGardenTreesById } from '../../services/cloudService';
+import type { AppData, UserRewardsState } from '../../types';
 
 describe('Companion Pet & Daily Motivational Quotes', () => {
   it('provides at least 60 built-in quotes (22 per tone), all <= 100 chars, with zero blaming language', () => {
@@ -165,5 +171,145 @@ describe('Companion Pet & Daily Motivational Quotes', () => {
     expect(imported?.profile.companionPet?.customName).toBe('Mimi');
     expect(imported?.profile.companionPet?.tone).toBe('funny');
     expect(imported?.profile.companionPet?.customQuotes[0]?.text.length).toBe(100);
+  });
+
+  it('grants free daily meal only once per day (idempotent across untick/retick/reload) and keeps it until used', () => {
+    const basePet = normalizeCompanionPetSettings({
+      petId: 'lofi-cat',
+      customName: 'Mèo Cam',
+      tone: 'gentle',
+      sourceMode: 'mixed',
+      showBubble: true,
+      customQuotes: [],
+    });
+
+    expect(hasAvailableFreeMeal(basePet, '2026-12-24')).toBe(false);
+
+    // 1st task completion grants free meal
+    const g1 = grantDailyFreeMeal(basePet, '2026-12-24');
+    expect(g1.newlyGranted).toBe(true);
+    expect(hasAvailableFreeMeal(g1.nextSettings, '2026-12-24')).toBe(true);
+
+    // Untick + retick on same day does NOT grant again
+    const g2 = grantDailyFreeMeal(g1.nextSettings, '2026-12-24');
+    expect(g2.newlyGranted).toBe(false);
+
+    // Unused free meal persists across normalize/reload on same day, expires next day
+    const reloaded = normalizeCompanionPetSettings(g1.nextSettings);
+    expect(hasAvailableFreeMeal(reloaded, '2026-12-24')).toBe(true);
+    expect(hasAvailableFreeMeal(reloaded, '2026-12-25')).toBe(false);
+
+    // Consuming free meal spends 0 points and marks freeMealUsedDate
+    const fedFree = feedCompanionPet(reloaded, { points: 0, totalEarned: 0, streakDays: 1, catalog: [], history: [] }, '2026-12-24');
+    expect(fedFree.ok).toBe(true);
+    if (fedFree.ok) {
+      expect(fedFree.usedFreeMeal).toBe(true);
+      expect(fedFree.pointsSpent).toBe(0);
+      expect(fedFree.nextSettings.feedCount).toBe(1);
+      expect(hasAvailableFreeMeal(fedFree.nextSettings, '2026-12-24')).toBe(false);
+
+      // Completing another task same day does NOT re-grant a 2nd free meal
+      const g3 = grantDailyFreeMeal(fedFree.nextSettings, '2026-12-24');
+      expect(g3.newlyGranted).toBe(false);
+      expect(hasAvailableFreeMeal(g3.nextSettings, '2026-12-24')).toBe(false);
+    }
+  });
+
+  it('handles paid feeding (10pts), insufficient points, 3/day cap, and 3 growth stages', () => {
+    expect(getPetGrowthStage(0).stage).toBe(1);
+    expect(getPetGrowthStage(4).stage).toBe(1);
+    expect(getPetGrowthStage(5).stage).toBe(2);
+    expect(getPetGrowthStage(14).stage).toBe(2);
+    expect(getPetGrowthStage(15).stage).toBe(3);
+
+    let pet = normalizeCompanionPetSettings({
+      petId: 'lofi-cat',
+      customName: 'Bông',
+      tone: 'gentle',
+      sourceMode: 'mixed',
+      showBubble: true,
+      customQuotes: [],
+      feedCount: 4,
+    });
+
+    // Insufficient points (<10)
+    const poor = feedCompanionPet(pet, { points: 5, totalEarned: 5, streakDays: 1, catalog: [], history: [] }, '2026-12-24');
+    expect(poor.ok).toBe(false);
+    if (!poor.ok) {
+      expect(poor.reason).toBe('insufficient_points');
+      expect(poor.neededPoints).toBe(PET_FEED_POINT_COST);
+    }
+
+    // Paid feed levels up from stage 1 (4) -> stage 2 (5)
+    let rewards: UserRewardsState = { points: 35, totalEarned: 35, streakDays: 1, catalog: [], history: [] };
+    const f1 = feedCompanionPet(pet, rewards, '2026-12-24');
+    expect(f1.ok).toBe(true);
+    if (f1.ok) {
+      expect(f1.leveledUp).toBe(true);
+      expect(f1.newStage.stage).toBe(2);
+      expect(f1.nextRewards.points).toBe(25);
+      pet = f1.nextSettings;
+      rewards = f1.nextRewards;
+    }
+
+    // Feed 2 & 3 succeed; 4th feed hits daily limit (3/day)
+    const f2 = feedCompanionPet(pet, rewards, '2026-12-24');
+    expect(f2.ok).toBe(true);
+    if (f2.ok) { pet = f2.nextSettings; rewards = f2.nextRewards; }
+    const f3 = feedCompanionPet(pet, rewards, '2026-12-24');
+    expect(f3.ok).toBe(true);
+    if (f3.ok) { pet = f3.nextSettings; rewards = f3.nextRewards; }
+    const f4 = feedCompanionPet(pet, rewards, '2026-12-24');
+    expect(f4.ok).toBe(false);
+    if (!f4.ok) expect(f4.reason).toBe('daily_limit');
+  });
+
+  it('merges trees across devices without loss and keeps existing trees when restoring old backup without trees', () => {
+    const merged = mergeGardenTreesById(
+      [{ id: 't_local', species: 'sprout', plantedAt: '2026-12-23T10:00:00Z' }],
+      [
+        { id: 't_local', species: 'sprout', plantedAt: '2026-12-23T10:00:00Z' },
+        { id: 't_cloud', species: 'sunflower', plantedAt: '2026-12-24T01:00:00Z' },
+      ]
+    );
+    expect(merged.length).toBe(2);
+
+    const currentWithTrees: AppData = {
+      version: 2,
+      profile: {
+        userMode: 'student',
+        focusStyle: 'balanced',
+        wakeTimeMinute: 420,
+        sleepTimeMinute: 1380,
+        targetShiftsPerWeek: 2,
+        commuteMinutes: 15,
+        studyHoursPerDayGoal: 3,
+        lifeNote: '',
+        workShifts: [],
+        fixedWeeklyEvents: [],
+        monthlyEvents: [],
+        companionPet: normalizeCompanionPetSettings({ petId: 'lofi-cat', customName: 'Bông', feedCount: 6 }),
+      },
+      roadmaps: [],
+      timelineBlocks: [],
+      aiSettings: { geminiApiKey: 'secret_key', model: 'gemini-3.8-flash' },
+      aiMessages: [],
+      syncedExtras: {
+        gardenTrees: [{ id: 't_existing', species: 'sakura', plantedAt: '2026-12-24T00:00:00Z' }],
+      },
+      theme: 'light',
+    };
+
+    // Export strips API key and preserves trees + pet
+    const exported = buildExportableAppData(currentWithTrees);
+    expect(exported.aiSettings.geminiApiKey).toBe('');
+    expect(exported.syncedExtras?.gardenTrees?.length).toBe(1);
+    expect(exported.profile.companionPet?.feedCount).toBe(6);
+
+    // Restoring an OLD backup that has NO syncedExtras keeps currentWithTrees's existing trees!
+    const oldBackupNoTrees = { ...exported, syncedExtras: undefined };
+    const restoredOld = validateImportedData(oldBackupNoTrees, currentWithTrees);
+    expect(restoredOld?.syncedExtras?.gardenTrees?.length).toBe(1);
+    expect((restoredOld?.syncedExtras?.gardenTrees?.[0] as { id: string }).id).toBe('t_existing');
   });
 });

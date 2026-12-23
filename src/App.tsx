@@ -39,13 +39,21 @@ import {
 } from './utils/accounts';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import {
+  collectLocalExtrasForCloud,
   deleteCurrentCloudAccount,
   fetchActiveCloudSession,
+  hydrateSyncedExtrasToLocal,
   signOutCloudAccount,
   syncCloudPublicProfile,
   updateAccountPassword,
 } from './services/cloudService';
 import { exportAppDataToJson } from './utils/storage';
+import {
+  feedCompanionPet,
+  grantDailyFreeMeal,
+  normalizeCompanionPetSettings,
+} from './data/petQuotes';
+import { getEffectiveGardenUnlocks } from './utils/focusGarden';
 import { saveConflictBackup } from './utils/cloudConflictBackup';
 import { shouldUseCloudSync } from './utils/accounts';
 import {
@@ -432,6 +440,7 @@ export function App() {
     typeof window !== 'undefined' ? extractPublicProfileUsername(window.location.pathname) : null
   );
   const guestCarryoverDataRef = useRef<AppData | null>(null);
+  const petFeedLockRef = useRef(false);
   const [pendingGuestCarryover, setPendingGuestCarryover] = useState<AppData | null>(null);
   const activeAccountIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1116,8 +1125,9 @@ export function App() {
   };
 
   const handleExportJson = () => {
-    exportAppDataToJson(data, activeAccount.username);
-    showToast('Đã tải file sao lưu JSON xuống máy.');
+    const localExtras = collectLocalExtrasForCloud(activeAccount.id);
+    exportAppDataToJson(data, activeAccount.username, localExtras);
+    showToast('Đã tải file sao lưu JSON xuống máy (gồm lịch, lộ trình, Đảo Cây & Thú đồng hành).');
   };
 
   const handleRestoreBackupData = (nextData: AppData) => {
@@ -1127,11 +1137,64 @@ export function App() {
       remoteUpdatedAt: null,
       data,
     });
+    if (nextData.syncedExtras) {
+      hydrateSyncedExtrasToLocal(activeAccount.id, nextData.syncedExtras);
+    }
     setData(nextData);
     setSelectedRoadmapId(nextData.roadmaps[0]?.id ?? null);
     showToast(
       'Đã khôi phục dữ liệu từ file sao lưu (bản sao dữ liệu cũ đã được lưu dự phòng trên máy).'
     );
+  };
+
+  const handleFeedCompanionPet = (): { ok: boolean; message: string } => {
+    if (petFeedLockRef.current) {
+      return { ok: false, message: 'Đang cho thú ăn, vui lòng chờ chút nhé.' };
+    }
+    petFeedLockRef.current = true;
+    try {
+      const todayKey = getTodayKey();
+      const unlockedPets = getEffectiveGardenUnlocks(activeAccount.id, isFullUnlocked).unlockedPets;
+      const curPet = normalizeCompanionPetSettings(data.profile.companionPet, unlockedPets);
+      const outcome = feedCompanionPet(curPet, data.rewards, todayKey);
+      if (!outcome.ok) {
+        const msg =
+          outcome.reason === 'daily_limit'
+            ? `${curPet.customName} đã ăn đủ 3 bữa hôm nay rồi, hẹn mai nhé!`
+            : `Cần ${outcome.neededPoints} điểm Focus để mua thêm phần ăn (bạn đang có ${outcome.currentPoints}đ). Hoàn thành 1 việc hoặc phiên Focus để nhận 1 phần ăn miễn phí hôm nay nhé!`;
+        return { ok: false, message: msg };
+      }
+
+      // Atomic state update prevents double-spend even under rapid clicks
+      setData((prev) => {
+        if (!prev) return prev;
+        const latestPet = normalizeCompanionPetSettings(prev.profile.companionPet, unlockedPets);
+        const atomicOutcome = feedCompanionPet(latestPet, prev.rewards, todayKey);
+        if (!atomicOutcome.ok) return prev;
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            companionPet: atomicOutcome.nextSettings,
+          },
+          rewards: atomicOutcome.nextRewards,
+        };
+      });
+
+      const msg = outcome.leveledUp
+        ? `🎉 ${curPet.customName} vừa lớn lên Cấp ${outcome.newStage.stage} (${outcome.newStage.label})!`
+        : outcome.usedFreeMeal
+        ? `🍖 Đã cho ${curPet.customName} ăn phần miễn phí hôm nay!`
+        : `🍖 Đã cho ${curPet.customName} ăn (-${outcome.pointsSpent}đ)!`;
+      if (outcome.leveledUp) {
+        launchCelebrationConfetti();
+      }
+      return { ok: true, message: msg };
+    } finally {
+      window.setTimeout(() => {
+        petFeedLockRef.current = false;
+      }, 350);
+    }
   };
 
   // --- Auto-generate Balanced Week (preserving manual blocks) ---
@@ -1466,13 +1529,20 @@ export function App() {
       }
 
       let rewards = prev.rewards;
+      let nextProfile = prev.profile;
       if (nextCompleted) {
         const pts = calculateBlockPoints(target);
         const aw = awardPoints(rewards, pts, `Hoàn thành: ${target.title}`);
         rewards = aw.nextState;
+        const unlockedPets = getEffectiveGardenUnlocks(activeAccount.id, isFullUnlocked).unlockedPets;
+        const curPet = normalizeCompanionPetSettings(prev.profile.companionPet, unlockedPets);
+        const mealRes = grantDailyFreeMeal(curPet, getTodayKey());
+        if (mealRes.newlyGranted) {
+          nextProfile = { ...prev.profile, companionPet: mealRes.nextSettings };
+        }
       }
 
-      return { ...prev, timelineBlocks, roadmaps, rewards };
+      return { ...prev, profile: nextProfile, timelineBlocks, roadmaps, rewards };
     });
     if (earnedMsg) showToast(earnedMsg);
   };
@@ -1981,7 +2051,14 @@ export function App() {
         earned,
         `Hoàn thành phiên Focus ${minutes} phút: ${lessonTitle}`
       );
-      return { ...prev, rewards: aw.nextState };
+      const unlockedPets = getEffectiveGardenUnlocks(activeAccount.id, isFullUnlocked).unlockedPets;
+      const curPet = normalizeCompanionPetSettings(prev.profile.companionPet, unlockedPets);
+      const mealRes = grantDailyFreeMeal(curPet, getTodayKey());
+      const nextProfile = mealRes.newlyGranted
+        ? { ...prev.profile, companionPet: mealRes.nextSettings }
+        : prev.profile;
+      const syncedExtras = collectLocalExtrasForCloud(activeAccount.id) ?? prev.syncedExtras;
+      return { ...prev, profile: nextProfile, rewards: aw.nextState, syncedExtras };
     });
     showToast(
       `Hoàn thành phiên Focus ${minutes} phút "${lessonTitle}" — nhận +${earned} điểm thưởng!`
@@ -2496,6 +2573,7 @@ export function App() {
               totalFriendsCount={friends.length}
               fullUnlockGarden={isFullUnlocked}
               activeMascot={activeTheme.mascot}
+              availablePoints={ensureRewardsState(data.rewards).points}
               onUpdateCompanionPet={(nextPet) =>
                 setData((prev) =>
                   prev
@@ -2509,6 +2587,7 @@ export function App() {
                     : prev
                 )
               }
+              onFeedCompanionPet={handleFeedCompanionPet}
             />
           )}
 

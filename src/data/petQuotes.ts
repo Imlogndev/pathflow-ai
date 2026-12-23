@@ -1,9 +1,181 @@
-import { CompanionPetSettings, PetCustomQuote, PetVoiceTone } from '../types';
+import {
+  CompanionPetSettings,
+  PetCustomQuote,
+  PetVoiceTone,
+  UserRewardsState,
+} from '../types';
 import { IslandPetId, ISLAND_PETS_CATALOG } from '../utils/focusGarden';
+import { ensureRewardsState } from '../utils/rewards';
 
 export const MAX_CUSTOM_QUOTE_LENGTH = 100;
 export const MAX_CUSTOM_NAME_LENGTH = 24;
 export const MAX_CUSTOM_QUOTES = 50;
+export const PET_FEED_POINT_COST = 10;
+export const MAX_DAILY_PET_FEEDS = 3;
+
+export type PetGrowthStage = 1 | 2 | 3;
+
+export interface PetGrowthInfo {
+  stage: PetGrowthStage;
+  label: string;
+  feedCount: number;
+  nextThreshold: number | null;
+  progressPct: number;
+}
+
+export function getPetGrowthStage(feedCountRaw = 0): PetGrowthInfo {
+  const feedCount = Math.max(0, Math.floor(Number(feedCountRaw) || 0));
+  if (feedCount < 5) {
+    return {
+      stage: 1,
+      label: 'Bé con',
+      feedCount,
+      nextThreshold: 5,
+      progressPct: Math.min(100, Math.round((feedCount / 5) * 100)),
+    };
+  }
+  if (feedCount < 15) {
+    return {
+      stage: 2,
+      label: 'Đang lớn',
+      feedCount,
+      nextThreshold: 15,
+      progressPct: Math.min(100, Math.round(((feedCount - 5) / 10) * 100)),
+    };
+  }
+  return {
+    stage: 3,
+    label: 'Trưởng thành',
+    feedCount,
+    nextThreshold: null,
+    progressPct: 100,
+  };
+}
+
+export function getFedTodayCount(settings: CompanionPetSettings, todayKey: string): number {
+  if (settings.fedDate !== todayKey) return 0;
+  return Math.max(0, Math.min(MAX_DAILY_PET_FEEDS, Math.floor(Number(settings.fedTodayCount) || 0)));
+}
+
+export function hasAvailableFreeMeal(settings: CompanionPetSettings, todayKey: string): boolean {
+  return settings.freeMealGrantedDate === todayKey && settings.freeMealUsedDate !== todayKey;
+}
+
+/**
+ * Grants today's 1x/day free meal idempotently.
+ * Unticking/reticking a task, reloading, or opening another device NEVER grants a 2nd free meal on the same day.
+ */
+export function grantDailyFreeMeal(
+  settings: CompanionPetSettings,
+  todayKey: string
+): { nextSettings: CompanionPetSettings; newlyGranted: boolean } {
+  if (settings.freeMealGrantedDate === todayKey) {
+    return { nextSettings: settings, newlyGranted: false };
+  }
+  return {
+    nextSettings: {
+      ...settings,
+      freeMealGrantedDate: todayKey,
+    },
+    newlyGranted: true,
+  };
+}
+
+export function feedCompanionPet(
+  settings: CompanionPetSettings,
+  rewardsState: UserRewardsState | undefined,
+  todayKey: string
+):
+  | {
+      ok: true;
+      usedFreeMeal: boolean;
+      pointsSpent: number;
+      leveledUp: boolean;
+      newStage: PetGrowthInfo;
+      nextSettings: CompanionPetSettings;
+      nextRewards: UserRewardsState;
+    }
+  | {
+      ok: false;
+      reason: 'daily_limit' | 'insufficient_points';
+      currentPoints: number;
+      neededPoints: number;
+    } {
+  const safeRewards = ensureRewardsState(rewardsState);
+  const fedToday = getFedTodayCount(settings, todayKey);
+  if (fedToday >= MAX_DAILY_PET_FEEDS) {
+    return {
+      ok: false,
+      reason: 'daily_limit',
+      currentPoints: safeRewards.points,
+      neededPoints: PET_FEED_POINT_COST,
+    };
+  }
+
+  const prevStage = getPetGrowthStage(settings.feedCount ?? 0).stage;
+  const freeAvailable = hasAvailableFreeMeal(settings, todayKey);
+
+  if (freeAvailable) {
+    const nextFeedCount = Math.max(0, Math.floor(Number(settings.feedCount) || 0)) + 1;
+    const newStage = getPetGrowthStage(nextFeedCount);
+    return {
+      ok: true,
+      usedFreeMeal: true,
+      pointsSpent: 0,
+      leveledUp: newStage.stage > prevStage,
+      newStage,
+      nextSettings: {
+        ...settings,
+        feedCount: nextFeedCount,
+        fedDate: todayKey,
+        fedTodayCount: fedToday + 1,
+        freeMealUsedDate: todayKey,
+      },
+      nextRewards: safeRewards,
+    };
+  }
+
+  if (safeRewards.points < PET_FEED_POINT_COST) {
+    return {
+      ok: false,
+      reason: 'insufficient_points',
+      currentPoints: safeRewards.points,
+      neededPoints: PET_FEED_POINT_COST,
+    };
+  }
+
+  const nextFeedCount = Math.max(0, Math.floor(Number(settings.feedCount) || 0)) + 1;
+  const newStage = getPetGrowthStage(nextFeedCount);
+  const nextRewards: UserRewardsState = {
+    ...safeRewards,
+    points: safeRewards.points - PET_FEED_POINT_COST,
+    history: [
+      {
+        id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'redeem' as const,
+        title: `Cho ${settings.customName} ăn`,
+        points: -PET_FEED_POINT_COST,
+        createdAt: new Date().toISOString(),
+      },
+      ...safeRewards.history,
+    ].slice(0, 40),
+  };
+
+  return {
+    ok: true,
+    usedFreeMeal: false,
+    pointsSpent: PET_FEED_POINT_COST,
+    leveledUp: newStage.stage > prevStage,
+    newStage,
+    nextSettings: {
+      ...settings,
+      feedCount: nextFeedCount,
+      fedDate: todayKey,
+      fedTodayCount: fedToday + 1,
+    },
+    nextRewards,
+  };
+}
 
 export const PET_TONE_LABELS: Record<PetVoiceTone, { label: string; desc: string }> = {
   gentle: { label: 'Nhẹ nhàng', desc: 'Ấm áp, giảm áp lực' },
@@ -170,6 +342,23 @@ export function normalizeCompanionPetSettings(
         .slice(0, MAX_CUSTOM_QUOTES)
     : [];
 
+  const feedCount = Math.max(0, Math.floor(Number(obj.feedCount) || 0));
+  const fedDate = typeof obj.fedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.fedDate)
+    ? obj.fedDate
+    : undefined;
+  const fedTodayCount = Math.max(
+    0,
+    Math.min(MAX_DAILY_PET_FEEDS, Math.floor(Number(obj.fedTodayCount) || 0))
+  );
+  const freeMealGrantedDate =
+    typeof obj.freeMealGrantedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.freeMealGrantedDate)
+      ? obj.freeMealGrantedDate
+      : undefined;
+  const freeMealUsedDate =
+    typeof obj.freeMealUsedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.freeMealUsedDate)
+      ? obj.freeMealUsedDate
+      : undefined;
+
   return {
     petId,
     customName,
@@ -177,6 +366,11 @@ export function normalizeCompanionPetSettings(
     sourceMode,
     showBubble,
     customQuotes,
+    feedCount,
+    fedDate,
+    fedTodayCount,
+    freeMealGrantedDate,
+    freeMealUsedDate,
   };
 }
 

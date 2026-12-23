@@ -2050,7 +2050,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Tải bản sao lưu
                 </button>
                 <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Lưu lịch, lộ trình, tiến độ bài học, hồ sơ, chuỗi streak và cài đặt thành file JSON trên máy (không chứa khóa API; chưa gồm bộ ôn thi/flashcard SM-2 và đảo cây).
+                  Lưu lịch, lộ trình, tiến độ bài học, hồ sơ, chuỗi streak, <strong>Đảo Cây &amp; Thú đồng hành (kèm câu tự viết)</strong> thành file JSON trên máy (không chứa khóa API; chưa gồm bộ ôn thi/flashcard SM-2).
                 </p>
               </div>
             )}
@@ -2067,7 +2067,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Khôi phục từ file
                 </button>
                 <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Mở file JSON đã sao lưu để <strong>thay thế</strong> lịch, lộ trình, tiến độ, hồ sơ và streak hiện tại (điểm thưởng, cài đặt API, bộ ôn thi/SM-2 và đảo cây giữ nguyên). Trước khi thay, app tự lưu bản sao dự phòng bên dưới.
+                  Mở file JSON đã sao lưu để <strong>khôi phục</strong> lịch, lộ trình, tiến độ, hồ sơ, streak, Đảo Cây và Thú đồng hành (file sao lưu cũ không có cây sẽ giữ nguyên cây đang có; điểm thưởng &amp; khóa API giữ nguyên). Trước khi thay, app tự lưu bản sao dự phòng bên dưới.
                 </p>
                 <input
                   ref={backupFileInputRef}
