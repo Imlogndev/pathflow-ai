@@ -8,6 +8,7 @@ import {
   Brain,
   Share2,
   CalendarClock,
+  CalendarPlus,
   Plus,
   Trash2,
   Send,
@@ -30,12 +31,12 @@ import {
   StudyPack,
   TimelineBlock,
   UserAccount,
+  UserLifestyleProfile,
 } from '../types';
 import {
   CommunityStudyPackItem,
   SAMPLE_STUDY_SOURCES,
   askStudyPackQuestion,
-  buildExamCountdownBlocks,
   deleteStudyPackFromCloud,
   fetchCommunityStudyPacks,
   generateStudyPackFromSource,
@@ -49,13 +50,30 @@ import {
 } from '../services/studyStudioService';
 import { trackFunnelEvent } from '../utils/analytics';
 import { buildStudyPackShareUrl } from '../utils/studyPackShare';
-import { extractTextFromPdfFile } from '../utils/pdfExtractor';
+import {
+  extractTextFromPdfFile,
+  inspectPdfFile,
+  PdfExtractError,
+} from '../utils/pdfExtractor';
+import {
+  buildExamReviewScheduleProposal,
+  ExamReviewScheduleProposal,
+} from '../utils/examReviewScheduler';
+import { ExamSchedulePreviewModal } from './ExamSchedulePreviewModal';
 import { addDays, createId, daysBetween, getTodayKey } from '../utils/date';
 
 interface StudyStudioViewProps {
   account: UserAccount;
+  profile?: UserLifestyleProfile;
   timelineBlocks: TimelineBlock[];
   onAddExamBlocks: (blocks: TimelineBlock[]) => void;
+  onApplyExamSchedule?: (
+    nextBlocks: TimelineBlock[],
+    addedCount: number,
+    packTitle: string
+  ) => void;
+  canUndoExamSchedule?: boolean;
+  onUndoExamSchedule?: () => void;
   onSavePackToRoadmap: (pack: StudyPack) => void;
   onAwardQuizXp: (points: number, reason: string) => void;
   onOpenSmartImport: () => void;
@@ -68,8 +86,12 @@ type StudioTab = 'summary' | 'chat' | 'quiz' | 'flashcards';
 
 export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   account,
+  profile,
   timelineBlocks,
   onAddExamBlocks,
+  onApplyExamSchedule,
+  canUndoExamSchedule = false,
+  onUndoExamSchedule,
   onSavePackToRoadmap,
   onAwardQuizXp,
   onOpenSmartImport,
@@ -91,11 +113,22 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   const [titleInput, setTitleInput] = useState('');
   const [subjectInput] = useState('Đại học / Chuyên ngành');
   const [examDateInput, setExamDateInput] = useState(() => addDays(getTodayKey(), 10));
+  const [maxMinutesPerDay, setMaxMinutesPerDay] = useState<number>(45);
   const [sourceName, setSourceName] = useState('');
   const [sourceText, setSourceText] = useState('');
+  const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
+  const [pdfTotalPages, setPdfTotalPages] = useState<number>(0);
+  const [pdfStartPage, setPdfStartPage] = useState<number>(1);
+  const [pdfEndPage, setPdfEndPage] = useState<number>(15);
+  const [studioErrorBanner, setStudioErrorBanner] = useState<string | null>(null);
   const [extractingPdf, setExtractingPdf] = useState(false);
   const [generating, setGenerating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Flashcards draft review & schedule preview state
+  const [draftReviewMode, setDraftReviewMode] = useState<boolean>(false);
+  const [schedulePreviewOpen, setSchedulePreviewOpen] = useState<boolean>(false);
+  const [scheduleProposal, setScheduleProposal] = useState<ExamReviewScheduleProposal | null>(null);
 
   // Grounded Q&A Chat state
   const [chatInput, setChatInput] = useState('');
@@ -193,8 +226,33 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     [packs]
   );
 
+  const extractPdfRange = async (file: File, startPage: number, endPage: number) => {
+    setExtractingPdf(true);
+    setStudioErrorBanner(null);
+    try {
+      const res = await extractTextFromPdfFile(file, { startPage, endPage, maxPages: 25 });
+      setSourceText(res.text);
+      trackFunnelEvent('pdf_uploaded', { source: 'study_studio' });
+      onNotify(
+        `Đã trích xuất trang ${res.startPage}–${res.endPage}/${res.pageCount} của "${file.name}" (${res.text.length.toLocaleString()} ký tự)!`
+      );
+    } catch (err) {
+      const msg =
+        err instanceof PdfExtractError
+          ? err.message
+          : err instanceof Error
+          ? `Không đọc được file PDF: ${err.message}`
+          : 'Không đọc được nội dung PDF (có thể là PDF dạng ảnh scan).';
+      setStudioErrorBanner(msg);
+      onNotify(msg, 'error');
+    } finally {
+      setExtractingPdf(false);
+    }
+  };
+
   const handleUploadFile = async (file: File) => {
     const lower = file.name.toLowerCase();
+    setStudioErrorBanner(null);
     setSourceName(file.name);
     if (!titleInput.trim()) {
       setTitleInput(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
@@ -203,24 +261,29 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     if (lower.endsWith('.pdf')) {
       setExtractingPdf(true);
       try {
-        const res = await extractTextFromPdfFile(file, 25);
-        setSourceText(res.text);
-        onNotify(
-          `Đã trích xuất ${res.pageCount} trang PDF "${file.name}" (${res.text.length.toLocaleString()} ký tự)!`
-        );
+        const info = await inspectPdfFile(file);
+        const defaultEnd = Math.min(info.pageCount, 15);
+        setPendingPdfFile(file);
+        setPdfTotalPages(info.pageCount);
+        setPdfStartPage(1);
+        setPdfEndPage(defaultEnd);
+        await extractPdfRange(file, 1, defaultEnd);
       } catch (err) {
-        onNotify(
-          err instanceof Error
-            ? `Không đọc được file PDF: ${err.message}`
-            : 'Không đọc được nội dung PDF (có thể là PDF dạng ảnh scan).',
-          'error'
-        );
-      } finally {
+        setPendingPdfFile(null);
+        setPdfTotalPages(0);
+        const msg =
+          err instanceof PdfExtractError
+            ? err.message
+            : 'Không mở được file PDF này.';
+        setStudioErrorBanner(msg);
+        onNotify(msg, 'error');
         setExtractingPdf(false);
       }
       return;
     }
 
+    setPendingPdfFile(null);
+    setPdfTotalPages(0);
     try {
       const txt = await file.text();
       setSourceText(txt.slice(0, 18000));
@@ -251,6 +314,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     }
 
     setGenerating(true);
+    setStudioErrorBanner(null);
     try {
       const res = await generateStudyPackFromSource(payload);
       const next = [res.pack, ...packs];
@@ -260,13 +324,22 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
       setSelectedId(res.pack.id);
       setCreatingNew(false);
       setViewMode('mine');
-      setStudioTab('summary');
+      setStudioTab('flashcards');
+      setDraftReviewMode(true);
+      if (res.errorType === 'offline_network' || res.errorType === 'invalid_ai_json') {
+        setStudioErrorBanner(res.notice || null);
+      }
       // Reset inputs
       setTitleInput('');
       setSourceName('');
       setSourceText('');
+      setPendingPdfFile(null);
+      setPdfTotalPages(0);
       onNotify(
-        res.notice || 'Đã dựng xong Bộ Ôn Thi AI (Tóm tắt + Sơ đồ + Đề thi + Flashcard SM-2)!'
+        res.notice || 'Đã dựng xong Bộ Ôn Thi AI — hãy duyệt nháp Flashcard trước khi lưu SM-2!',
+        res.errorType === 'offline_network' || res.errorType === 'invalid_ai_json'
+          ? 'error'
+          : 'success'
       );
     } finally {
       setGenerating(false);
@@ -358,15 +431,33 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
   };
 
   const handleScheduleExamBlocks = (pack: StudyPack) => {
-    const blocks = buildExamCountdownBlocks(pack, timelineBlocks);
-    if (blocks.length === 0) {
-      onNotify('Các khung giờ ôn gần đây đã kín — hãy mở Timeline để điều chỉnh thêm.', 'error');
-      return;
-    }
-    onAddExamBlocks(blocks);
-    onNotify(
-      `Đã tự rải ${blocks.length} buổi ôn thi cho "${pack.title}" lên Timeline (tự né ca làm & lịch cố định)!`
+    const targetExamDate = pack.examDate || examDateInput || addDays(getTodayKey(), 7);
+    const proposal = buildExamReviewScheduleProposal({
+      pack,
+      flashcards: pack.flashcards,
+      existingBlocks: timelineBlocks,
+      profile,
+      examDate: targetExamDate,
+      maxMinutesPerDay,
+    });
+    setScheduleProposal(proposal);
+    setSchedulePreviewOpen(true);
+  };
+
+  const handleUpdatePackFlashcards = (
+    packId: string,
+    updater: (cards: StudyPack['flashcards']) => StudyPack['flashcards']
+  ) => {
+    const nextPacks = packs.map((p) =>
+      p.id === packId
+        ? { ...p, flashcards: updater(p.flashcards), updatedAt: new Date().toISOString() }
+        : p
     );
+    persistPacks(nextPacks);
+    const updated = nextPacks.find((p) => p.id === packId);
+    if (updated) {
+      void upsertStudyPackToCloud(account.id, updated, account.displayName);
+    }
   };
 
   const handleCopyShareLink = async (pack: StudyPack) => {
@@ -731,8 +822,67 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                 />
               </div>
 
+              {/* PDF Page Range Selector (shown after PDF inspection) */}
+              {pendingPdfFile && pdfTotalPages > 0 && (
+                <div className="p-3.5 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/20 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-indigo-800 dark:text-indigo-200">
+                      Chọn khoảng trang PDF ({pdfTotalPages} trang):
+                    </span>
+                    <label className="inline-flex items-center gap-1">
+                      <span>Từ</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={pdfTotalPages}
+                        value={pdfStartPage}
+                        onChange={(e) => setPdfStartPage(Math.max(1, Number(e.target.value) || 1))}
+                        className="w-16 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-1">
+                      <span>đến</span>
+                      <input
+                        type="number"
+                        min={pdfStartPage}
+                        max={pdfTotalPages}
+                        value={pdfEndPage}
+                        onChange={(e) =>
+                          setPdfEndPage(
+                            Math.min(pdfTotalPages, Math.max(pdfStartPage, Number(e.target.value) || pdfStartPage))
+                          )
+                        }
+                        className="w-16 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={extractingPdf}
+                    onClick={() => void extractPdfRange(pendingPdfFile, pdfStartPage, pdfEndPage)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60"
+                  >
+                    Trích xuất trang {pdfStartPage}–{pdfEndPage}
+                  </button>
+                </div>
+              )}
+
+              {/* Explicit Edge-Case Error Banner (PDF scan / Offline / Invalid AI JSON) */}
+              {studioErrorBanner && (
+                <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-500/35 bg-rose-50/80 dark:bg-rose-500/15 text-xs text-rose-800 dark:text-rose-200 flex items-start justify-between gap-2">
+                  <span>{studioErrorBanner}</span>
+                  <button
+                    type="button"
+                    onClick={() => setStudioErrorBanner(null)}
+                    className="text-rose-500 hover:text-rose-700 font-bold shrink-0"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
               {/* Metadata + Paste Text */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                     Tên môn học / Chương ôn thi
@@ -755,6 +905,23 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                     onChange={(e) => setExamDateInput(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    Phút ôn tối đa/ngày
+                  </label>
+                  <select
+                    value={maxMinutesPerDay}
+                    onChange={(e) => setMaxMinutesPerDay(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  >
+                    <option value={15}>15 phút/ngày</option>
+                    <option value={30}>30 phút/ngày</option>
+                    <option value={45}>45 phút/ngày</option>
+                    <option value={60}>60 phút/ngày</option>
+                    <option value={90}>90 phút/ngày</option>
+                    <option value={120}>120 phút/ngày</option>
+                  </select>
                 </div>
               </div>
 
@@ -916,7 +1083,10 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                         </h3>
                         <button
                           type="button"
-                          onClick={() => onSavePackToRoadmap(activePack)}
+                          onClick={() => {
+                            trackFunnelEvent('flashcards_approved', { source: 'study_studio' });
+                            onSavePackToRoadmap(activePack);
+                          }}
                           className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
                         >
                           <Copy className="w-3 h-3" />
@@ -1201,61 +1371,204 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                   </div>
                 )}
 
-                {/* TAB 4: ACTIVE RECALL FLASHCARDS SM-2 */}
-                {studioTab === 'flashcards' && activePack.flashcards.length > 0 && (
+                {/* TAB 4: ACTIVE RECALL FLASHCARDS SM-2 (With Draft Review + Source Citation + Schedule Preview) */}
+                {studioTab === 'flashcards' && (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                        Thẻ {cardIdx + 1} / {activePack.flashcards.length} · Bấm vào thẻ để lật đáp án
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onSavePackToRoadmap(activePack)}
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5"
-                      >
-                        <Brain className="w-3.5 h-3.5" />
-                        <span>Lưu vào Kho ôn SM-2</span>
-                      </button>
-                    </div>
-
-                    {(() => {
-                      const card =
-                        activePack.flashcards[cardIdx] ?? activePack.flashcards[0];
-                      return (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setCardFlipped((f) => !f)}
-                          className={`w-full min-h-[210px] p-6 rounded-2xl border text-left flex flex-col justify-between transition-all ${
-                            cardFlipped
-                              ? 'border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-br from-emerald-50/80 to-white dark:from-emerald-950/30 dark:to-zinc-900'
-                              : 'border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/60 to-white dark:from-indigo-950/25 dark:to-zinc-900'
+                          onClick={() => setDraftReviewMode((v) => !v)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                            draftReviewMode
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
+                              : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200'
                           }`}
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                            {cardFlipped ? 'Đáp án Active Recall' : 'Câu hỏi gợi nhớ'}
-                          </span>
-                          <p className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100 leading-relaxed my-4">
-                            {cardFlipped ? card.answer : card.question}
-                          </p>
-                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                            {cardFlipped
-                              ? 'Bấm lại để xem câu hỏi'
-                              : card.hint
-                              ? `💡 ${card.hint}`
-                              : 'Tự trả lời trong đầu rồi bấm để kiểm tra'}
-                          </span>
+                          {draftReviewMode
+                            ? `Đang duyệt nháp (${activePack.flashcards.length} thẻ)`
+                            : `✏️ Sửa / Duyệt nháp (${activePack.flashcards.length} thẻ)`}
                         </button>
-                      );
-                    })()}
+                        <select
+                          value={maxMinutesPerDay}
+                          onChange={(e) => setMaxMinutesPerDay(Number(e.target.value))}
+                          className="px-2.5 py-1.5 rounded-xl text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                          title="Giới hạn phút ôn tối đa mỗi ngày"
+                        >
+                          <option value={15}>≤ 15p/ngày</option>
+                          <option value={30}>≤ 30p/ngày</option>
+                          <option value={45}>≤ 45p/ngày</option>
+                          <option value={60}>≤ 60p/ngày</option>
+                          <option value={90}>≤ 90p/ngày</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleScheduleExamBlocks(activePack)}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 inline-flex items-center gap-1.5"
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                          <span>Xem trước lịch ôn</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activePack.flashcards.length === 0}
+                          onClick={() => {
+                            setDraftReviewMode(false);
+                            trackFunnelEvent('flashcards_approved', { source: 'study_studio' });
+                            onSavePackToRoadmap(activePack);
+                          }}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Brain className="w-3.5 h-3.5" />
+                          <span>Duyệt &amp; lưu kho SM-2</span>
+                        </button>
+                      </div>
+                    </div>
 
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        disabled={cardIdx === 0}
-                        onClick={() => {
-                          setCardIdx((i) => Math.max(0, i - 1));
-                          setCardFlipped(false);
-                        }}
+                    {draftReviewMode ? (
+                      <div className="space-y-3">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          Kiểm tra đối chiếu <strong>số trang &amp; trích dẫn nguồn</strong>, sửa nội dung hoặc xóa thẻ chưa chuẩn, đánh dấu <strong>Thẻ khó</strong> để ưu tiên xếp trước khi lưu vào kho SM-2.
+                        </p>
+                        {activePack.flashcards.map((fc, idx) => (
+                          <div
+                            key={fc.id}
+                            className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[11px] font-bold text-zinc-500">
+                                  Thẻ #{idx + 1}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                                  Trang {fc.sourcePage ?? 1}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdatePackFlashcards(activePack.id, (cards) =>
+                                      cards.map((c) =>
+                                        c.id === fc.id
+                                          ? {
+                                              ...c,
+                                              difficulty:
+                                                c.difficulty === 'hard' ? 'normal' : 'hard',
+                                            }
+                                          : c
+                                      )
+                                    )
+                                  }
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors ${
+                                    fc.difficulty === 'hard'
+                                      ? 'border-rose-400 bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-200'
+                                      : 'border-zinc-200 dark:border-zinc-700 text-zinc-500'
+                                  }`}
+                                >
+                                  {fc.difficulty === 'hard' ? '🔥 Thẻ khó' : 'Đánh dấu khó'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdatePackFlashcards(activePack.id, (cards) =>
+                                      cards.filter((c) => c.id !== fc.id)
+                                    )
+                                  }
+                                  className="px-2 py-0.5 rounded-lg text-[10px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15"
+                                >
+                                  Xóa
+                                </button>
+                              </div>
+                            </div>
+                            <input
+                              type="text"
+                              value={fc.question}
+                              onChange={(e) =>
+                                handleUpdatePackFlashcards(activePack.id, (cards) =>
+                                  cards.map((c) =>
+                                    c.id === fc.id ? { ...c, question: e.target.value } : c
+                                  )
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                              placeholder="Câu hỏi..."
+                            />
+                            <textarea
+                              rows={2}
+                              value={fc.answer}
+                              onChange={(e) =>
+                                handleUpdatePackFlashcards(activePack.id, (cards) =>
+                                  cards.map((c) =>
+                                    c.id === fc.id ? { ...c, answer: e.target.value } : c
+                                  )
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
+                              placeholder="Đáp án..."
+                            />
+                            {fc.sourceQuote && (
+                              <p className="text-[11px] italic text-zinc-500 dark:text-zinc-400 bg-white/80 dark:bg-zinc-900/70 px-2.5 py-1.5 rounded-lg border border-zinc-200/70 dark:border-zinc-800">
+                                “{fc.sourceQuote}” — Trang {fc.sourcePage ?? 1}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : activePack.flashcards.length > 0 ? (
+                      <>
+                        {(() => {
+                          const card =
+                            activePack.flashcards[cardIdx] ?? activePack.flashcards[0];
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => setCardFlipped((f) => !f)}
+                              className={`w-full min-h-[210px] p-6 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+                                cardFlipped
+                                  ? 'border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-br from-emerald-50/80 to-white dark:from-emerald-950/30 dark:to-zinc-900'
+                                  : 'border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/60 to-white dark:from-indigo-950/25 dark:to-zinc-900'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                  {cardFlipped ? 'Đáp án Active Recall' : 'Câu hỏi gợi nhớ'}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-zinc-800 text-indigo-700 dark:text-indigo-300">
+                                  Nguồn: Trang {card.sourcePage ?? 1}
+                                </span>
+                              </div>
+                              <p className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100 leading-relaxed my-4">
+                                {cardFlipped ? card.answer : card.question}
+                              </p>
+                              <div className="space-y-1">
+                                {card.sourceQuote && (
+                                  <p className="text-[11px] italic text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                                    Trích dẫn: “{card.sourceQuote}”
+                                  </p>
+                                )}
+                                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                  {cardFlipped
+                                    ? 'Bấm lại để xem câu hỏi'
+                                    : card.hint
+                                    ? `💡 ${card.hint}`
+                                    : 'Tự trả lời trong đầu rồi bấm để kiểm tra'}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })()}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            disabled={cardIdx === 0}
+                            onClick={() => {
+                              setCardIdx((i) => Math.max(0, i - 1));
+                              setCardFlipped(false);
+                            }}
                         className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-800 disabled:opacity-40"
                       >
                         ← Thẻ trước
@@ -1274,6 +1587,12 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                         Thẻ tiếp →
                       </button>
                     </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center py-6">
+                        Bộ này chưa còn thẻ Flashcard nào.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -1281,6 +1600,29 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
           )}
         </section>
       </div>
+      )}
+
+      {activePack && (
+        <ExamSchedulePreviewModal
+          open={schedulePreviewOpen}
+          onClose={() => setSchedulePreviewOpen(false)}
+          packTitle={activePack.title}
+          proposal={scheduleProposal}
+          onApply={() => {
+            if (!scheduleProposal || scheduleProposal.createdBlocks.length === 0) return;
+            if (onApplyExamSchedule) {
+              onApplyExamSchedule(
+                scheduleProposal.nextBlocks,
+                scheduleProposal.createdBlocks.length,
+                activePack.title
+              );
+            } else {
+              onAddExamBlocks(scheduleProposal.createdBlocks);
+            }
+          }}
+          canUndo={canUndoExamSchedule}
+          onUndo={onUndoExamSchedule}
+        />
       )}
     </div>
   );

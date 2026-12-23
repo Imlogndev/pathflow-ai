@@ -12,8 +12,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1798002150.1348922,
-    "seen": 1798002153.4044554,
+    "mtime": 1798007469.7524853,
+    "seen": 1798007473.3839672,
     "ast_hash": "bd1618147b64ee74000aabc7269f53ec",
     "semantic_hash": ""
   },
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1798002150.1348922,
-    "seen": 1798002153.4044554,
+    "mtime": 1798007469.7524853,
+    "seen": 1798007473.3839672,
     "ast_hash": "157ec7b9731d78318ea2fda8bab2f0c2",
     "semantic_hash": ""
   },
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "api/telemetry.ts": {
-    "mtime": 1797432223.693246,
-    "seen": 1797918844.3813715,
-    "ast_hash": "392aae2e7d4b7562952943253cfbddd4",
+    "mtime": 1798004444.9708264,
+    "seen": 1798007473.3839672,
+    "ast_hash": "112f84a035c4a5a6aa33cca7736c1235",
     "semantic_hash": ""
   },
   "capacitor.config.ts": {
@@ -150,15 +150,15 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1798002075.7053125,
-    "seen": 1798002153.4044554,
-    "ast_hash": "c9c965f32fef456c984d07084fdae158",
+    "mtime": 1798006903.0015876,
+    "seen": 1798007473.3839672,
+    "ast_hash": "9459c8c6957a83b51490fc4c377aad02",
     "semantic_hash": ""
   },
   "src/components/AdminView.tsx": {
-    "mtime": 1797560835.7702303,
-    "seen": 1797918844.3813715,
-    "ast_hash": "3e503a2a14a69d66050b411e50fc398b",
+    "mtime": 1798004515.3769422,
+    "seen": 1798007473.3839672,
+    "ast_hash": "fe27bb68496493fe351d5669766f8618",
     "semantic_hash": ""
   },
   "src/components/AiAdvisorView.tsx": {
@@ -270,15 +270,15 @@
     "semantic_hash": ""
   },
   "src/components/Modal.tsx": {
-    "mtime": 1797925436.2167344,
-    "seen": 1797925765.5366666,
-    "ast_hash": "82eb45e62489496732023d35b46c2b13",
+    "mtime": 1798003893.4296439,
+    "seen": 1798007473.3839672,
+    "ast_hash": "bd4ea945f987f6003d021b813c83446d",
     "semantic_hash": ""
   },
   "src/components/OverviewView.tsx": {
-    "mtime": 1798000899.222836,
-    "seen": 1798000942.710989,
-    "ast_hash": "267371c6154feb7f51df714e80cc0aef",
+    "mtime": 1798002844.2150066,
+    "seen": 1798007473.3839672,
+    "ast_hash": "99a8b5bda551a67985a1c0f0f17c00f0",
     "semantic_hash": ""
   },
   "src/components/PillarRingsCard.tsx": {
@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "src/components/ProfileView.tsx": {
-    "mtime": 1797998330.998793,
-    "seen": 1797998489.1486983,
-    "ast_hash": "ab3de27c830356367bf7334d81d54209",
+    "mtime": 1798004515.3155634,
+    "seen": 1798007473.3839672,
+    "ast_hash": "faa2ebd10c95ea2c0f780e8e6067b085",
     "semantic_hash": ""
   },
   "src/components/RewardsView.tsx": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "src/components/StudyStudioView.tsx": {
-    "mtime": 1797432334.7151358,
-    "seen": 1797918844.3813715,
-    "ast_hash": "b7c8c271b2e5001d63acc098396ec012",
+    "mtime": 1798006988.363552,
+    "seen": 1798007473.3839672,
+    "ast_hash": "0b9a33fce3e17337ce2cff67a4f9344e",
     "semantic_hash": ""
   },
   "src/components/TermPlannerModal.tsx": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "src/components/TimelineView.tsx": {
-    "mtime": 1798002075.6421943,
-    "seen": 1798002153.4044554,
-    "ast_hash": "6de72919696f04922a54f869f9fafdc9",
+    "mtime": 1798002805.9208012,
+    "seen": 1798007473.3839672,
+    "ast_hash": "5d6f49340b3d1e0dc87053981921e4d5",
     "semantic_hash": ""
   },
   "src/components/TreeCustomizerStudio.tsx": {
@@ -408,9 +408,9 @@
     "semantic_hash": ""
   },
   "src/index.css": {
-    "mtime": 1797925436.1560397,
-    "seen": 1797925765.5428379,
-    "ast_hash": "8fb60db7738d213b38a19b4f474c58ad",
+    "mtime": 1798003893.4377425,
+    "seen": 1798007473.3839672,
+    "ast_hash": "7e448513965e3c61fff21f8e33dabff3",
     "semantic_hash": ""
   },
   "src/main.tsx": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "src/services/studyStudioService.ts": {
-    "mtime": 1797432404.2745185,
-    "seen": 1797918844.3813715,
-    "ast_hash": "fd92211d6cbcc47f5eaee25b8e8239ab",
+    "mtime": 1798006971.2421198,
+    "seen": 1798007473.3839672,
+    "ast_hash": "fb70c0092d9f423dd6a0a7325ed70cf3",
     "semantic_hash": ""
   },
   "src/services/supabaseClient.ts": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "src/types/index.ts": {
-    "mtime": 1797998092.7813003,
-    "seen": 1797998489.1516895,
-    "ast_hash": "7a39b17c8617f9c9580fbb2e6477afc3",
+    "mtime": 1798006801.4476311,
+    "seen": 1798007473.3839672,
+    "ast_hash": "db181a1b8f4df9ac9fb4903199c92ef3",
     "semantic_hash": ""
   },
   "src/utils/__tests__/core.test.ts": {
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "src/utils/analytics.ts": {
-    "mtime": 1797432404.3508868,
-    "seen": 1797918844.3813715,
-    "ast_hash": "5f0af31e8327644e3ce4aee6acc7dd10",
+    "mtime": 1798004548.341793,
+    "seen": 1798007473.3839672,
+    "ast_hash": "2c038a4c6fb664d14b22564171fe552e",
     "semantic_hash": ""
   },
   "src/utils/batchCourseBuilder.ts": {
@@ -612,15 +612,15 @@
     "semantic_hash": ""
   },
   "src/utils/nativeBridge.ts": {
-    "mtime": 1797999649.0028517,
-    "seen": 1797999857.030032,
-    "ast_hash": "5726c727e726186121658bb355456db2",
+    "mtime": 1798003074.6234887,
+    "seen": 1798007473.3839672,
+    "ast_hash": "ccae13d5f4fa2cb33b8b69b9c1433e06",
     "semantic_hash": ""
   },
   "src/utils/pdfExtractor.ts": {
-    "mtime": 1797338483.5724208,
-    "seen": 1797918844.3813715,
-    "ast_hash": "85524e9af2d2127f7b9e2ccee50d09a6",
+    "mtime": 1798006801.5669763,
+    "seen": 1798007473.3839672,
+    "ast_hash": "9b947e43021e0d546e6040b0ed6d37b9",
     "semantic_hash": ""
   },
   "src/utils/planLimits.ts": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "src/hooks/usePresenceAndTheme.ts": {
-    "mtime": 1797928018.5539417,
-    "seen": 1797928131.5225954,
-    "ast_hash": "87a2ddf410c804e495fa6b9aadc2288d",
+    "mtime": 1798003048.4093125,
+    "seen": 1798007473.3839672,
+    "ast_hash": "84fb74e82777087d0411bc2b858ea7ea",
     "semantic_hash": ""
   },
   "src/hooks/useToast.ts": {
@@ -1146,9 +1146,9 @@
     "semantic_hash": ""
   },
   "src/utils/smartReplan.ts": {
-    "mtime": 1797998399.4860535,
-    "seen": 1797998489.154708,
-    "ast_hash": "0eca8f95f596b3213dd096167a5169f2",
+    "mtime": 1798002732.308056,
+    "seen": 1798007473.3839672,
+    "ast_hash": "f8529a0d31acdd89ae878c319e738b48",
     "semantic_hash": ""
   },
   "public/favicon.svg": {
@@ -1209,6 +1209,48 @@
     "mtime": 1798002010.8376074,
     "seen": 1798002153.4044554,
     "ast_hash": "c5325e38f057ab6dfdf4a643117ee69b",
+    "semantic_hash": ""
+  },
+  "src/components/ExamSchedulePreviewModal.tsx": {
+    "mtime": 1798006902.7830393,
+    "seen": 1798007473.3839672,
+    "ast_hash": "a8f664d188e4910baed07f551b30a2ae",
+    "semantic_hash": ""
+  },
+  "src/components/SmartReplanPreviewModal.tsx": {
+    "mtime": 1798002805.887056,
+    "seen": 1798007473.3839672,
+    "ast_hash": "da75b7033341b549c97758a7915d4fa2",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/examReviewScheduler.test.ts": {
+    "mtime": 1798006728.3025825,
+    "seen": 1798007473.3839672,
+    "ast_hash": "50b363a9786d3d41aea9afd4d9a01461",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/nativeReminders.test.ts": {
+    "mtime": 1798002961.5614076,
+    "seen": 1798007473.3839672,
+    "ast_hash": "159378779f1ed7c097465985c00adf5a",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/productFunnel.test.ts": {
+    "mtime": 1798004444.9161346,
+    "seen": 1798007473.3839672,
+    "ast_hash": "ce32fbb95e63bcb7ba8a5f6b6461ddb5",
+    "semantic_hash": ""
+  },
+  "src/utils/__tests__/smartReplanStrict.test.ts": {
+    "mtime": 1798002682.1827,
+    "seen": 1798007473.3839672,
+    "ast_hash": "1e0012c8fd24a67c87f35facdf44bfbf",
+    "semantic_hash": ""
+  },
+  "src/utils/examReviewScheduler.ts": {
+    "mtime": 1798006801.6587021,
+    "seen": 1798007473.3839672,
+    "ast_hash": "fd5c8f1232b216f94cb63641546eaa1e",
     "semantic_hash": ""
   },
   "package-lock.json": {

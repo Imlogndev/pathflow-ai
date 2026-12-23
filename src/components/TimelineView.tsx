@@ -30,6 +30,8 @@ import {
   MoreHorizontal,
   PanelRightClose,
   PanelRightOpen,
+  Zap,
+  RotateCcw,
 } from 'lucide-react';
 import {
   BlockCategory,
@@ -53,6 +55,8 @@ import { getTermPhaseForDate } from '../utils/scheduler';
 import { getDueFlashcards } from '../utils/srs';
 import { getStudyProtocolMeta } from '../data/scienceMethods';
 import { ACCENT_STYLES, CATEGORY_STYLES } from '../utils/styles';
+import { buildSmartReplanProposal } from '../utils/smartReplan';
+import { SmartReplanPreviewModal } from './SmartReplanPreviewModal';
 
 const START_HOUR = 6; // Clean 06:00 start (eliminates dead 05:00 blank gap)
 const END_HOUR = 23; // Renders through 24:00
@@ -181,6 +185,9 @@ interface TimelineViewProps {
   onOpenFreeSlotMatcher: () => void;
   onOpenFocusPod?: () => void;
   onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
+  onApplySmartReplan?: (nextBlocks: TimelineBlock[], movedCount: number) => void;
+  canUndoSmartReplan?: boolean;
+  onUndoSmartReplan?: () => void;
   onOpenVoiceReplanner?: () => void;
   onOpenSrsReview: () => void;
   onOpenStudyLesson: (roadmapId: string, milestoneId: string, lessonId: string) => void;
@@ -209,6 +216,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onOpenFreeSlotMatcher,
   onOpenFocusPod,
   onOpenSanctuary,
+  onApplySmartReplan,
+  canUndoSmartReplan = false,
+  onUndoSmartReplan,
   onOpenVoiceReplanner,
   onOpenSrsReview,
   onOpenStudyLesson,
@@ -221,6 +231,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const [pillarFilter, setPillarFilter] = useState<PillarFilterId>('all');
   const [showBacklog, setShowBacklog] = useState(true);
   const [openMenu, setOpenMenu] = useState<'ai' | 'tools' | null>(null);
+  const [replanPreviewOpen, setReplanPreviewOpen] = useState(false);
   const [draggingWeekBlockId, setDraggingWeekBlockId] = useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
 
@@ -244,6 +255,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     const now = new Date();
     return now.getHours() * 60 + now.getMinutes();
   });
+
+  const replanProposal = useMemo(
+    () => buildSmartReplanProposal(blocks, profile, today, nowMinutes),
+    [blocks, profile, today, nowMinutes]
+  );
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -600,6 +616,30 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               <span>7 ngày</span>
             </button>
           </div>
+
+          {/* Smart Replan Today Button — shown ONLY when today has missed incomplete movable blocks */}
+          {replanProposal.changes.length > 0 && onApplySmartReplan && (
+            <button
+              type="button"
+              onClick={() => setReplanPreviewOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-zinc-950 shadow-xs whitespace-nowrap transition-colors"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Xếp lại hôm nay ({replanProposal.changes.length})</span>
+            </button>
+          )}
+
+          {canUndoSmartReplan && onUndoSmartReplan && replanProposal.changes.length === 0 && (
+            <button
+              type="button"
+              onClick={onUndoSmartReplan}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 whitespace-nowrap transition-colors"
+              title="Hoàn tác lần xếp lại hôm nay vừa rồi"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Hoàn tác</span>
+            </button>
+          )}
 
           {/* 2. Smart AI Schedule Dropdown (consolidates 5 AI actions into 1 crisp menu) */}
           <div className="relative">
@@ -1499,6 +1539,17 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           )}
         </div>
       )}
+
+      <SmartReplanPreviewModal
+        open={replanPreviewOpen}
+        onClose={() => setReplanPreviewOpen(false)}
+        proposal={replanProposal}
+        onApply={() => {
+          onApplySmartReplan?.(replanProposal.nextBlocks, replanProposal.changes.length);
+        }}
+        canUndo={canUndoSmartReplan}
+        onUndo={onUndoSmartReplan}
+      />
     </div>
   );
 };

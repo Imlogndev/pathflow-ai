@@ -21,6 +21,8 @@ import {
   Monitor,
   CalendarSync,
   Loader2,
+  Smartphone,
+  Moon,
 } from 'lucide-react';
 import {
   AccentColor,
@@ -57,6 +59,9 @@ import {
   buildPublicProfileUrl,
   getDefaultPublicProfileSettings,
 } from '../utils/publicProfile';
+import { isNativeStoreApp } from '../utils/platform';
+import { requestNativeNotificationPermission } from '../utils/nativeBridge';
+import { isAnalyticsOptedOut, setAnalyticsOptOut } from '../utils/analytics';
 
 interface ProfileViewProps {
   account: UserAccount;
@@ -107,6 +112,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onNotify,
 }) => {
   const [sendingDigest, setSendingDigest] = useState(false);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState<boolean>(
+    () => !isAnalyticsOptedOut()
+  );
   const [digestPreview, setDigestPreview] = useState<string | null>(null);
 
   const handleSendTestDigest = async () => {
@@ -1419,12 +1427,249 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div>
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
               <Bell className="w-4 h-4 text-indigo-500" />
-              Nhắc lịch Telegram, Đồng bộ Google Calendar &amp; Chrome Tab mới
+              Nhắc việc thông minh, Telegram, Google Calendar &amp; Chrome Tab mới
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Giữ nhịp học &amp; làm việc hằng ngày không bỏ lỡ phiên Môn khó hay thẻ Flashcard SM-2 đến hạn.
             </p>
           </div>
+        </div>
+
+        {/* Native Android Local Notifications (Default OFF, explicit permission on toggle, Quiet Hours) */}
+        {(() => {
+          const isNative = isNativeStoreApp();
+          const notif = profile.notifications ?? {};
+          const nativeOn = Boolean(notif.nativeRemindersEnabled);
+          const srsOn = notif.srsReminderEnabled ?? true;
+          const srsHour = notif.srsReminderHour ?? 20;
+          const quietOn = notif.quietHoursEnabled ?? true;
+          const quietStart = notif.quietHoursStartMinute ?? profile.sleepTimeMinute ?? 23 * 60;
+          const quietEnd = notif.quietHoursEndMinute ?? profile.wakeTimeMinute ?? 7 * 60;
+
+          const handleToggleNativeReminders = async () => {
+            if (nativeOn) {
+              onUpdateProfile({
+                ...profile,
+                notifications: { ...notif, nativeRemindersEnabled: false },
+              });
+              onNotify?.('Đã tắt nhắc việc nền và hủy các lịch nhắc đang chờ.');
+              return;
+            }
+            if (isNative) {
+              const perm = await requestNativeNotificationPermission();
+              if (perm !== 'granted') {
+                onNotify?.(
+                  'Quyền thông báo chưa được cấp. Hãy cho phép thông báo trong Cài đặt Android để bật nhắc việc.',
+                  'error'
+                );
+                return;
+              }
+            }
+            onUpdateProfile({
+              ...profile,
+              notifications: {
+                ...notif,
+                nativeRemindersEnabled: true,
+                remindBlocksBeforeMinutes: notif.remindBlocksBeforeMinutes ?? 5,
+                srsReminderEnabled: srsOn,
+                srsReminderHour: srsHour,
+                srsReminderMinute: notif.srsReminderMinute ?? 0,
+                quietHoursEnabled: quietOn,
+                quietHoursStartMinute: quietStart,
+                quietHoursEndMinute: quietEnd,
+              },
+            });
+            onNotify?.(
+              isNative
+                ? 'Đã bật nhắc việc thông minh (trước block 5 phút & gộp Flashcard SRS 1 lần/ngày)!'
+                : 'Đã lưu cấu hình nhắc việc (sẽ tự hoạt động khi bạn mở trên ứng dụng Android).'
+            );
+          };
+
+          return (
+            <div className="p-4 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-500/10 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-xs font-bold flex items-center gap-1.5 text-indigo-800 dark:text-indigo-200">
+                    <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                    Nhắc việc nền thông minh (Android App)
+                  </p>
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    Nhắc trước mỗi block học/làm việc <strong>5 phút</strong> (chạm mở thẳng đúng việc trong Timeline) và gộp nhắc <strong>Flashcard SRS đến hạn 1 lần/ngày</strong>.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={nativeOn}
+                  onClick={() => void handleToggleNativeReminders()}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                    nativeOn ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                      nativeOn ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {!isNative && (
+                <p className="text-[11px] px-3 py-2 rounded-lg bg-white/80 dark:bg-zinc-900/80 border border-indigo-200/60 dark:border-indigo-500/20 text-zinc-600 dark:text-zinc-300">
+                  ℹ️ Tính năng nhắc việc nền này hiện chỉ hoạt động trên <strong>ứng dụng Android</strong> (PathFlow App). Trên bản Web sẽ không gửi thông báo nền hay báo lỗi, nhưng bạn vẫn có thể cài sẵn để đồng bộ sang điện thoại.
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                {/* SRS Bundled Reminder */}
+                <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/60 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={srsOn}
+                        onChange={(e) =>
+                          onUpdateProfile({
+                            ...profile,
+                            notifications: {
+                              ...notif,
+                              srsReminderEnabled: e.target.checked,
+                            },
+                          })
+                        }
+                        className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>Nhắc Flashcard SRS (gộp 1 lần/ngày)</span>
+                    </label>
+                    <select
+                      value={srsHour}
+                      disabled={!srsOn}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          notifications: {
+                            ...notif,
+                            srsReminderHour: Number(e.target.value),
+                            srsReminderMinute: 0,
+                          },
+                        })
+                      }
+                      className="px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs disabled:opacity-50"
+                    >
+                      <option value={8}>08:00</option>
+                      <option value={12}>12:00</option>
+                      <option value={19}>19:00</option>
+                      <option value={20}>20:00</option>
+                      <option value={21}>21:00</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Chỉ gửi 1 thông báo tổng hợp khi có thẻ đến hạn ôn, chạm vào để mở thẳng phiên ôn SM-2.
+                  </p>
+                </div>
+
+                {/* Quiet Hours */}
+                <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/60 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={quietOn}
+                        onChange={(e) =>
+                          onUpdateProfile({
+                            ...profile,
+                            notifications: {
+                              ...notif,
+                              quietHoursEnabled: e.target.checked,
+                            },
+                          })
+                        }
+                        className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <Moon className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Giờ yên lặng (Quiet Hours)</span>
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-zinc-600 dark:text-zinc-300">
+                    <span>Từ</span>
+                    <input
+                      type="time"
+                      disabled={!quietOn}
+                      value={formatMinutesToTime(quietStart)}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          notifications: {
+                            ...notif,
+                            quietHoursStartMinute: parseTimeToMinutes(e.target.value),
+                          },
+                        })
+                      }
+                      className="px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs disabled:opacity-50"
+                    />
+                    <span>đến</span>
+                    <input
+                      type="time"
+                      disabled={!quietOn}
+                      value={formatMinutesToTime(quietEnd)}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          notifications: {
+                            ...notif,
+                            quietHoursEndMinute: parseTimeToMinutes(e.target.value),
+                          },
+                        })
+                      }
+                      className="px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs disabled:opacity-50"
+                    />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Không bắn thông báo trong giờ ngủ/nghỉ để bảo vệ giấc ngủ.
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Anonymous Product Funnel Privacy Opt-Out (Zero PII) */}
+        <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0 flex-1">
+            <p className="text-xs font-bold flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              Đo lường phễu sử dụng ẩn danh (Zero PII)
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              Chỉ ghi nhận sự kiện thao tác ẩn danh (VD: mở app, tạo lịch, tải PDF) kèm mã phiên ngẫu nhiên để cải thiện sản phẩm. <strong>Tuyệt đối không gửi</strong> tên công việc, nội dung PDF, ghi chú hay email. Tắt nút bên cạnh để dừng gửi ngay lập tức.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={analyticsEnabled}
+            onClick={() => {
+              const nextEnabled = !analyticsEnabled;
+              setAnalyticsOptOut(!nextEnabled);
+              setAnalyticsEnabled(nextEnabled);
+              onNotify?.(
+                nextEnabled
+                  ? 'Đã bật đo lường ẩn danh (Zero PII).'
+                  : 'Đã tắt đo lường ẩn danh — dừng gửi sự kiện ngay lập tức.'
+              );
+            }}
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+              analyticsEnabled ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                analyticsEnabled ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

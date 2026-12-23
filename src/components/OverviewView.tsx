@@ -60,6 +60,7 @@ import {
   detectDeadlineStress,
   pickFocusNowTarget,
 } from '../utils/smartReplan';
+import { SmartReplanPreviewModal } from './SmartReplanPreviewModal';
 import {
   evaluateIslandMistState,
   loadUserDuoIslandsLocal,
@@ -70,7 +71,6 @@ import {
   loadStreakFreezeState,
   saveStreakFreezeState,
 } from '../utils/streakFreeze';
-import { Modal } from './Modal';
 
 interface OverviewViewProps {
   account: UserAccount;
@@ -90,6 +90,8 @@ interface OverviewViewProps {
   onRebalanceWeek?: () => void;
   onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
   onApplySmartReplan?: (nextBlocks: TimelineBlock[], movedCount: number) => void;
+  canUndoSmartReplan?: boolean;
+  onUndoSmartReplan?: () => void;
   onOpenVoiceReplanner?: () => void;
   onOpenThemeStudio?: () => void;
   onOpenFriends?: () => void;
@@ -113,6 +115,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onRebalanceWeek,
   onOpenSanctuary,
   onApplySmartReplan,
+  canUndoSmartReplan = false,
+  onUndoSmartReplan,
   onOpenVoiceReplanner,
   onOpenThemeStudio,
   onOpenFriends,
@@ -145,8 +149,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
 
   const deadlineStress = useMemo(
-    () => detectDeadlineStress(timelineBlocks, roadmaps, today, nowMin),
-    [timelineBlocks, roadmaps, today, nowMin]
+    () => detectDeadlineStress(timelineBlocks, roadmaps, today, nowMin, profile),
+    [timelineBlocks, roadmaps, today, nowMin, profile]
   );
 
   const replanProposal = useMemo(
@@ -509,7 +513,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap transition-colors"
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>Cứu Deadline ({replanProposal.changes.length})</span>
+              <span>Xếp lại hôm nay ({replanProposal.changes.length})</span>
+            </button>
+          )}
+
+          {canUndoSmartReplan && onUndoSmartReplan && replanProposal.changes.length === 0 && (
+            <button
+              type="button"
+              onClick={onUndoSmartReplan}
+              className="px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              <span>↺ Hoàn tác xếp lịch</span>
             </button>
           )}
 
@@ -532,59 +546,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </section>
 
       {/* Smart Replan Before -> After Preview Modal */}
-      <Modal
+      <SmartReplanPreviewModal
         open={replanPreviewOpen}
         onClose={() => setReplanPreviewOpen(false)}
-        title="⚡ Cứu Deadline — Xem trước lịch sắp lại (1 chạm)"
-        maxWidthClass="max-w-lg"
-      >
-        <div className="space-y-4">
-          <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            AI đã tìm khung giờ rảnh (giữ khoảng nghỉ Ultradian 15p) để dời{' '}
-            <strong>{replanProposal.changes.length} việc quá giờ</strong> mà không bỏ sót bất kỳ mục tiêu nào. Bạn luôn có thể bấm <strong>Hoàn tác (Undo)</strong> ngay sau khi áp dụng.
-          </p>
-
-          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-            {replanProposal.changes.map((chg) => (
-              <div
-                key={chg.blockId}
-                className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 space-y-1"
-              >
-                <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{chg.title}</p>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 line-through">
-                    {chg.beforeLabel}
-                  </span>
-                  <span className="text-zinc-400">→</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
-                    {chg.afterLabel}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setReplanPreviewOpen(false)}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onApplySmartReplan?.(replanProposal.nextBlocks, replanProposal.changes.length);
-                setReplanPreviewOpen(false);
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
-            >
-              Áp dụng lịch mới
-            </button>
-          </div>
-        </div>
-      </Modal>
+        proposal={replanProposal}
+        onApply={() => {
+          onApplySmartReplan?.(replanProposal.nextBlocks, replanProposal.changes.length);
+        }}
+        canUndo={canUndoSmartReplan}
+        onUndo={onUndoSmartReplan}
+      />
 
       {/* GenZ Pastel Washi-Tape Bento Hub: "Hôm nay học gì?" */}
       <section className="space-y-3">

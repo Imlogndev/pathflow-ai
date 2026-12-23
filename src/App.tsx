@@ -114,7 +114,11 @@ import {
   loadStudyPacks,
   saveStudyPacks,
 } from './services/studyStudioService';
-import { trackFunnelEvent } from './utils/analytics';
+import {
+  trackAppOpenAndRetention,
+  trackFunnelEvent,
+  trackFunnelOnce,
+} from './utils/analytics';
 import { launchCelebrationConfetti } from './utils/confetti';
 import { getLegalSlugFromPath, LegalPageSlug } from './utils/legalRoutes';
 import {
@@ -280,7 +284,40 @@ export function App() {
     () => initialLocalSession.current?.data ?? null
   );
   const [bootingCloud, setBootingCloud] = useState<boolean>(isCloud);
+  const [smartReplanUndoSnapshot, setSmartReplanUndoSnapshot] = useState<TimelineBlock[] | null>(
+    null
+  );
+  const [examScheduleUndoSnapshot, setExamScheduleUndoSnapshot] = useState<TimelineBlock[] | null>(
+    null
+  );
   const { toast, showToast, dismissToast } = useToast();
+
+  const handleApplySmartReplan = (nextBlocks: TimelineBlock[], movedCount: number) => {
+    if (!data) return;
+    const snapshot = data.timelineBlocks;
+    setSmartReplanUndoSnapshot(snapshot);
+    setData((prev) => (prev ? { ...prev, timelineBlocks: nextBlocks } : prev));
+    showToast(
+      `⚡ Đã xếp lại hôm nay: dời gọn ${movedCount} việc vào khung giờ trống!`,
+      'success',
+      {
+        undoLabel: 'Hoàn tác',
+        durationMs: 6000,
+        undoAction: () => {
+          setData((prev) => (prev ? { ...prev, timelineBlocks: snapshot } : prev));
+          setSmartReplanUndoSnapshot(null);
+        },
+      }
+    );
+  };
+
+  const handleUndoSmartReplan = () => {
+    if (!smartReplanUndoSnapshot) return;
+    const snapshot = smartReplanUndoSnapshot;
+    setData((prev) => (prev ? { ...prev, timelineBlocks: snapshot } : prev));
+    setSmartReplanUndoSnapshot(null);
+    showToast('Đã hoàn tác lịch về nguyên trạng.');
+  };
   const {
     syncStatus,
     setSyncStatus,
@@ -420,7 +457,27 @@ export function App() {
     setData,
     isCloud,
     showToast,
+    onOpenBlockFromNotification: (blockId) => {
+      setActiveTab('timeline');
+      setData((current) => {
+        if (!current) return current;
+        const target = current.timelineBlocks.find((b) => b.id === blockId);
+        if (target) {
+          setSelectedDate(target.date);
+          setBlockDraft(target);
+        }
+        return current;
+      });
+    },
+    onOpenSrsFromNotification: () => {
+      setSrsReviewOpen(true);
+    },
   });
+
+  // Track app_opened + D1/D7 anonymous retention milestones once per session
+  useEffect(() => {
+    trackAppOpenAndRetention();
+  }, []);
 
   // Track landing page views & listen to browser back/forward for legal pages + Ctrl+K (only when signed in)
   useEffect(() => {
@@ -891,6 +948,7 @@ export function App() {
               onClose={() => setGuestWizardOpen(false)}
               onCompleteGuest={(guestAcc, guestData, summaryText) => {
                 trackFunnelEvent('wizard_complete');
+                trackFunnelOnce('schedule_created', { source: 'wizard' });
                 setActiveAccount(guestAcc);
                 setData(guestData);
                 setSelectedRoadmapId(guestData.roadmaps[0]?.id ?? null);
@@ -1009,6 +1067,7 @@ export function App() {
   // --- Auto-generate Balanced Week (preserving manual blocks) ---
   const handleAutoGenerateWeek = (forceMonthlyEvent: boolean) => {
     trackFunnelEvent('auto_schedule');
+    trackFunnelOnce('schedule_created', { source: 'auto' });
     const snapshotBlocks = data.timelineBlocks;
     const weekDates = getWeekDates(selectedDate);
     const weekSet = new Set(weekDates);
@@ -1295,6 +1354,7 @@ export function App() {
     const existingTarget = data.timelineBlocks.find((b) => b.id === blockId);
     let earnedMsg = '';
     if (existingTarget && !existingTarget.completed) {
+      trackFunnelOnce('first_task_completed', { source: 'timeline' });
       const pts = calculateBlockPoints(existingTarget);
       const previewAw = awardPoints(data.rewards, pts, `Hoàn thành: ${existingTarget.title}`);
       earnedMsg = `+${pts + previewAw.streakBonus} điểm thưởng khi hoàn thành "${existingTarget.title}"!`;
@@ -1348,6 +1408,9 @@ export function App() {
   };
 
   const handleSaveBlock = (block: TimelineBlock, isNew: boolean) => {
+    if (isNew) {
+      trackFunnelOnce('schedule_created', { source: 'manual' });
+    }
     setData((prev) =>
       prev
         ? {
@@ -2297,20 +2360,9 @@ export function App() {
               onOpenSanctuary={(taskTitle, minutes) =>
                 setSanctuaryTarget({ open: true, taskTitle, minutes })
               }
-              onApplySmartReplan={(nextBlocks, movedCount) => {
-                const snapshot = data.timelineBlocks;
-                setData((prev) => (prev ? { ...prev, timelineBlocks: nextBlocks } : prev));
-                showToast(
-                  `⚡ Đã cứu Deadline: dời gọn ${movedCount} việc vào khung giờ rảnh!`,
-                  'success',
-                  {
-                    undoLabel: 'Hoàn tác',
-                    undoAction: () => {
-                      setData((prev) => (prev ? { ...prev, timelineBlocks: snapshot } : prev));
-                    },
-                  }
-                );
-              }}
+              onApplySmartReplan={handleApplySmartReplan}
+              canUndoSmartReplan={Boolean(smartReplanUndoSnapshot)}
+              onUndoSmartReplan={handleUndoSmartReplan}
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
               onOpenFriends={() => setFriendsModalOpen(true)}
@@ -2394,6 +2446,7 @@ export function App() {
           {activeTab === 'study-studio' && (
             <StudyStudioView
               account={activeAccount}
+              profile={data.profile}
               timelineBlocks={data.timelineBlocks}
               onAddExamBlocks={(blocks) => {
                 setData((prev) =>
@@ -2401,6 +2454,31 @@ export function App() {
                     ? { ...prev, timelineBlocks: [...prev.timelineBlocks, ...blocks] }
                     : prev
                 );
+              }}
+              onApplyExamSchedule={(nextBlocks, addedCount, packTitle) => {
+                const snapshot = data.timelineBlocks;
+                setExamScheduleUndoSnapshot(snapshot);
+                setData((prev) => (prev ? { ...prev, timelineBlocks: nextBlocks } : prev));
+                showToast(
+                  `📅 Đã xếp ${addedCount} buổi ôn "${packTitle}" lên Timeline (chống trùng, đúng trần phút/ngày)!`,
+                  'success',
+                  {
+                    undoLabel: 'Hoàn tác',
+                    durationMs: 6000,
+                    undoAction: () => {
+                      setData((prev) => (prev ? { ...prev, timelineBlocks: snapshot } : prev));
+                      setExamScheduleUndoSnapshot(null);
+                    },
+                  }
+                );
+              }}
+              canUndoExamSchedule={Boolean(examScheduleUndoSnapshot)}
+              onUndoExamSchedule={() => {
+                if (!examScheduleUndoSnapshot) return;
+                const snapshot = examScheduleUndoSnapshot;
+                setData((prev) => (prev ? { ...prev, timelineBlocks: snapshot } : prev));
+                setExamScheduleUndoSnapshot(null);
+                showToast('Đã hoàn tác lịch ôn thi về nguyên trạng.');
               }}
               onSavePackToRoadmap={handleSaveStudyPackToRoadmap}
               onAwardQuizXp={(pts, reason) => {
@@ -2578,6 +2656,9 @@ export function App() {
               onOpenSanctuary={(taskTitle, minutes) =>
                 setSanctuaryTarget({ open: true, taskTitle, minutes })
               }
+              onApplySmartReplan={handleApplySmartReplan}
+              canUndoSmartReplan={Boolean(smartReplanUndoSnapshot)}
+              onUndoSmartReplan={handleUndoSmartReplan}
               onOpenVoiceReplanner={() => setVoiceReplannerOpen(true)}
               onOpenSrsReview={() => setSrsReviewOpen(true)}
               onOpenStudyLesson={(roadmapId, milestoneId, lessonId) =>

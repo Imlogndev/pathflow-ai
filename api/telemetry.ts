@@ -1,7 +1,18 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 
-const ALLOWED_EVENTS = new Set([
+const CORE_FUNNEL_EVENTS = [
+  'app_opened',
+  'schedule_created',
+  'first_task_completed',
+  'pdf_uploaded',
+  'flashcards_approved',
+  'retained_d1',
+  'retained_d7',
+] as const;
+
+const ALLOWED_EVENTS = new Set<string>([
+  ...CORE_FUNNEL_EVENTS,
   'landing_view',
   'wizard_start',
   'wizard_complete',
@@ -16,10 +27,36 @@ const ALLOWED_EVENTS = new Set([
   'study_pack_cloned',
 ]);
 
+const ALLOWED_META_KEYS = new Set([
+  'viewport',
+  'platform',
+  'source',
+  'days_since_first_seen',
+  'card_count_bucket',
+  'step_version',
+]);
+
+function sanitizeServerMetadata(
+  raw: unknown
+): Record<string, string | number | boolean> {
+  const safe: Record<string, string | number | boolean> = {};
+  if (!raw || typeof raw !== 'object') return safe;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ALLOWED_META_KEYS.has(k)) continue;
+    if (typeof v === 'boolean') safe[k] = v;
+    else if (typeof v === 'number' && Number.isFinite(v)) safe[k] = Math.round(v);
+    else if (typeof v === 'string') {
+      const s = v.trim();
+      if (s && s.length <= 32 && !/@|https?:\/\//i.test(s)) safe[k] = s;
+    }
+  }
+  return safe;
+}
+
 /**
  * PathFlow Product Telemetry & Investor Metrics Endpoint
- * - POST /api/telemetry : Persists anonymized funnel/retention events to public.analytics_events.
- * - GET  /api/telemetry : Admin-only (JWT verified) live Investor Metrics (DAU, WAU, Pro, MRR, Cache Hits).
+ * - POST /api/telemetry : Persists anonymized, zero-PII funnel/retention events to public.analytics_events.
+ * - GET  /api/telemetry : Admin-only (JWT verified) live Investor Metrics + 30-day Product Funnel counts.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -39,7 +76,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const body = (req.body ?? {}) as {
       event?: string;
       sessionId?: string;
-      userMode?: string;
       metadata?: Record<string, unknown>;
     };
 
@@ -54,19 +90,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       token ? { global: { headers: { Authorization: `Bearer ${token}` } } } : undefined
     );
 
-    let userId: string | null = null;
-    if (token) {
-      const { data } = await sb.auth.getUser(token).catch(() => ({ data: { user: null } }));
-      userId = data.user?.id ?? null;
-    }
-
     try {
       const { error } = await sb.from('analytics_events').insert({
         event_name: eventName,
-        user_id: userId,
+        user_id: null, // Strictly anonymous product funnel (zero PII linkage)
         session_id: String(body.sessionId || '').slice(0, 64),
-        user_mode: body.userMode ? String(body.userMode).slice(0, 24) : null,
-        metadata: body.metadata && typeof body.metadata === 'object' ? body.metadata : {},
+        user_mode: null,
+        metadata: sanitizeServerMetadata(body.metadata),
       });
 
       if (error) {
@@ -98,20 +128,55 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const { data: rpcData, error: rpcErr } = await sb.rpc('get_investor_metrics');
+
+    // Aggregate 30-day distinct anonymous sessions per core funnel event (RLS enforces Admin-only SELECT)
+    const sinceIso = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const funnelCounts: Record<string, number> = Object.fromEntries(
+      CORE_FUNNEL_EVENTS.map((ev) => [ev, 0])
+    );
+    let funnelSource: 'supabase-30d' | 'unavailable' = 'unavailable';
+
+    try {
+      const { data: rows, error: evErr } = await sb
+        .from('analytics_events')
+        .select('event_name, session_id')
+        .in('event_name', [...CORE_FUNNEL_EVENTS])
+        .gte('created_at', sinceIso)
+        .limit(5000);
+
+      if (!evErr && Array.isArray(rows)) {
+        const distinctByEvent = new Map<string, Set<string>>();
+        for (const ev of CORE_FUNNEL_EVENTS) distinctByEvent.set(ev, new Set());
+        for (const row of rows as { event_name: string; session_id?: string | null }[]) {
+          const set = distinctByEvent.get(row.event_name);
+          if (set) {
+            set.add(row.session_id || `anon_${set.size}`);
+          }
+        }
+        for (const ev of CORE_FUNNEL_EVENTS) {
+          funnelCounts[ev] = distinctByEvent.get(ev)?.size ?? 0;
+        }
+        funnelSource = 'supabase-30d';
+      }
+    } catch {
+      // Fallback gracefully if table/RLS unavailable
+    }
+
     if (!rpcErr && rpcData) {
       return res.status(200).json({
         ok: true,
         source: 'postgres-v8',
         metrics: rpcData,
+        funnelCounts: funnelSource === 'supabase-30d' ? funnelCounts : null,
       });
     }
 
-    // Graceful fallback before v8_investor_production.sql is applied
     return res.status(200).json({
       ok: true,
       source: 'migration-pending',
       message: 'Chạy file supabase/v8_investor_production.sql trong Supabase SQL Editor để bật thống kê Investor Metrics thời gian thực.',
       metrics: null,
+      funnelCounts: funnelSource === 'supabase-30d' ? funnelCounts : null,
     });
   }
 

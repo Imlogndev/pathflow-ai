@@ -33,7 +33,9 @@ import {
 import { addDays, getTodayKey } from '../utils/date';
 import { loadDemoOrders } from './UpgradeModal';
 import {
+  computeCoreProductFunnelRows,
   computeFunnelConversionRows,
+  CoreFunnelEventName,
   loadFunnelMetrics,
   resetFunnelMetrics,
 } from '../utils/analytics';
@@ -118,6 +120,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
     aiCacheHits: number;
     paidRevenueVnd: number;
   } | null>(null);
+  const [serverFunnelCounts, setServerFunnelCounts] = useState<
+    Partial<Record<CoreFunnelEventName, number>> | null
+  >(null);
 
   useEffect(() => {
     fetch('/api/health')
@@ -135,6 +140,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         .then((r) => (r.ok ? r.json() : null))
         .then((res) => {
           if (res?.metrics) setInvestorMetrics(res.metrics);
+          if (res?.funnelCounts) setServerFunnelCounts(res.funnelCounts);
         })
         .catch(() => {});
     });
@@ -668,15 +674,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
       </section>
 
       {/* Growth & Store Funnel Analytics (Privacy-Safe, Zero PII) */}
-      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
+      <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-indigo-500" />
-              Phễu chuyển đổi sản phẩm (Growth Funnel · Zero PII)
+              Phễu chuyển đổi sản phẩm (7 bước cốt lõi · Zero PII)
             </h2>
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Theo dõi hành trình từ Landing → Wizard 30s → Guest Timeline → Đăng ký → Giữ chân → Nâng cấp Pro.
+              {serverFunnelCounts
+                ? 'Nguồn: Supabase analytics_events (phiên ẩn danh 30 ngày gần nhất) — hiển thị rõ tỷ lệ chuyển đổi & điểm rơi bỏ cuộc từng bước.'
+                : 'Nguồn: Bộ đếm cục bộ (sẽ tự đồng bộ từ Supabase analytics_events khi có dữ liệu cloud).'}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -700,6 +708,99 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* 7-Step Conversion & Drop-Off Table */}
+        {(() => {
+          const coreRows = computeCoreProductFunnelRows(
+            serverFunnelCounts ?? funnelStore.counts
+          );
+          const biggestDropStep = coreRows
+            .slice(1)
+            .reduce(
+              (worst, row) => (row.dropOffPct > (worst?.dropOffPct ?? -1) ? row : worst),
+              null as (typeof coreRows)[number] | null
+            );
+
+          return (
+            <div className="overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-zinc-50 dark:bg-zinc-950/80 text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-zinc-800">
+                    <th className="py-2.5 px-3 font-semibold">Bước phễu</th>
+                    <th className="py-2.5 px-3 font-semibold text-right">Phiên ẩn danh</th>
+                    <th className="py-2.5 px-3 font-semibold">Tiến độ từ đầu phễu</th>
+                    <th className="py-2.5 px-3 font-semibold text-right">Chuyển đổi bước trước</th>
+                    <th className="py-2.5 px-3 font-semibold text-right">Rơi rụng</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/80">
+                  {coreRows.map((row, idx) => {
+                    const isBottleneck =
+                      biggestDropStep &&
+                      biggestDropStep.key === row.key &&
+                      row.dropOffPct > 0;
+                    return (
+                      <tr
+                        key={row.key}
+                        className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 transition-colors"
+                      >
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <span className="w-5 h-5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold inline-flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                                {row.label}
+                              </p>
+                              <p className="text-[10px] text-zinc-400 font-mono">
+                                {row.key} · {row.stage}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+                          {row.count}
+                        </td>
+                        <td className="py-2.5 px-3 min-w-[150px]">
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-indigo-500 transition-all"
+                                style={{ width: `${Math.max(row.count > 0 ? 4 : 0, row.conversionFromTopPct)}%` }}
+                              />
+                            </div>
+                            <span className="text-[11px] font-semibold tabular-nums text-zinc-600 dark:text-zinc-300 w-9 text-right">
+                              {row.conversionFromTopPct}%
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {idx === 0 ? '—' : `${row.stepConversionPct}%`}
+                        </td>
+                        <td className="py-2.5 px-3 text-right tabular-nums">
+                          {idx === 0 ? (
+                            <span className="text-zinc-400">—</span>
+                          ) : (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isBottleneck
+                                  ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                              }`}
+                            >
+                              -{row.dropOffPct}%
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {funnelRows.map((row) => (

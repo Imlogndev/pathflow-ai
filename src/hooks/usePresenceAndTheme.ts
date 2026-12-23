@@ -21,7 +21,11 @@ import {
 } from '../services/friendsService';
 import { fetchCloudAnnouncement } from '../services/cloudService';
 import { loadLocalAnnouncement, shouldSubscribePresence } from '../utils/accounts';
-import { syncNativeBlockReminders, syncNativeStatusBar } from '../utils/nativeBridge';
+import {
+  registerNativeNotificationActionListener,
+  syncNativeReminders,
+  syncNativeStatusBar,
+} from '../utils/nativeBridge';
 
 export function usePresenceAndTheme(params: {
   activeAccount: UserAccount | null;
@@ -29,8 +33,18 @@ export function usePresenceAndTheme(params: {
   setData: React.Dispatch<React.SetStateAction<AppData | null>>;
   isCloud: boolean;
   showToast: (text: string, type?: 'success' | 'error') => void;
+  onOpenBlockFromNotification?: (blockId: string) => void;
+  onOpenSrsFromNotification?: () => void;
 }) {
-  const { activeAccount, data, setData, isCloud, showToast } = params;
+  const {
+    activeAccount,
+    data,
+    setData,
+    isCloud,
+    showToast,
+    onOpenBlockFromNotification,
+    onOpenSrsFromNotification,
+  } = params;
 
   const [activeTheme, setActiveTheme] = useState<AppThemeDefinition>(() =>
     resolveThemeById(getSavedActiveThemeId())
@@ -96,11 +110,30 @@ export function usePresenceAndTheme(params: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeAccount?.id, activeAccount?.username, activeStudyRoom?.roomCode, activeStudyRoom?.roomName]);
 
-  // Schedule upcoming Native Android/iOS local block reminders
+  // Schedule or cancel PathFlow Native Android/iOS reminders (never auto-requests permission!)
   useEffect(() => {
-    if (!data?.timelineBlocks) return;
-    void syncNativeBlockReminders(data.timelineBlocks);
-  }, [data?.timelineBlocks]);
+    if (!data) return;
+    void syncNativeReminders({
+      blocks: data.timelineBlocks,
+      roadmaps: data.roadmaps,
+      profile: data.profile,
+    });
+  }, [
+    data?.timelineBlocks,
+    data?.roadmaps,
+    data?.profile?.notifications,
+    data?.profile?.sleepTimeMinute,
+    data?.profile?.wakeTimeMinute,
+  ]);
+
+  // Handle tap on PathFlow local notifications (open exact block in Timeline or Flashcard SRS)
+  useEffect(() => {
+    if (!activeAccount) return;
+    return registerNativeNotificationActionListener({
+      onOpenBlock: (blockId) => onOpenBlockFromNotification?.(blockId),
+      onOpenSrs: () => onOpenSrsFromNotification?.(),
+    });
+  }, [activeAccount?.id, onOpenBlockFromNotification, onOpenSrsFromNotification]);
 
   const handleSelectAppTheme = useCallback(
     (nextTheme: AppThemeDefinition) => {

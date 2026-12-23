@@ -1,5 +1,7 @@
-import { Roadmap, TimelineBlock, UserLifestyleProfile } from '../types';
+import { FixedWeeklyEvent, Roadmap, TimelineBlock, UserLifestyleProfile } from '../types';
 import { addDays, formatMinutesToTime, getDayOfWeek, sortTimelineBlocks } from './date';
+
+export const REST_GAP_MINUTES = 15;
 
 export interface FocusNowTarget {
   title: string;
@@ -26,12 +28,84 @@ export interface ReplanChangeItem {
   afterDate: string;
   beforeLabel: string;
   afterLabel: string;
+  movedToTomorrow: boolean;
 }
 
 export interface SmartReplanProposal {
   changes: ReplanChangeItem[];
   nextBlocks: TimelineBlock[];
   preservedCount: number;
+}
+
+function isFixedWeeklyEventActiveOnDate(
+  ev: FixedWeeklyEvent,
+  dateKey: string,
+  profile?: UserLifestyleProfile
+): boolean {
+  const from =
+    ev.effectiveFrom ||
+    (ev.category === 'school' ? profile?.termConfig?.termStartDate : undefined);
+  const until =
+    ev.effectiveUntil ||
+    (ev.category === 'school' ? profile?.termConfig?.termEndDate : undefined);
+  if (from && dateKey < from) return false;
+  if (until && dateKey > until) return false;
+  return true;
+}
+
+/**
+ * Fixed or locked blocks MUST NEVER be moved by Smart Replan:
+ * - Explicit `isLocked === true`
+ * - Fixed commitment categories: `school`, `work`, `event`
+ * - Any block matching an active `FixedWeeklyEvent` on that day
+ */
+export function isBlockFixedOrLocked(
+  block: TimelineBlock,
+  profile?: UserLifestyleProfile
+): boolean {
+  if (block.isLocked) return true;
+  if (
+    block.category === 'school' ||
+    block.category === 'work' ||
+    block.category === 'event'
+  ) {
+    return true;
+  }
+  const fixedEvents = profile?.fixedWeeklyEvents ?? [];
+  if (fixedEvents.length === 0) return false;
+
+  const dow = getDayOfWeek(block.date);
+  const blockEnd = block.startMinute + block.durationMinutes;
+  return fixedEvents.some((ev) => {
+    if (ev.dayOfWeek !== dow) return false;
+    if (!isFixedWeeklyEventActiveOnDate(ev, block.date, profile)) return false;
+    const evEnd = ev.startMinute + ev.durationMinutes;
+    const sameSlot =
+      ev.startMinute === block.startMinute && ev.durationMinutes === block.durationMinutes;
+    const sameTitleOverlapping =
+      ev.title.trim().toLowerCase() === block.title.trim().toLowerCase() &&
+      block.startMinute < evEnd &&
+      ev.startMinute < blockEnd;
+    return sameSlot || sameTitleOverlapping;
+  });
+}
+
+export function getOverdueMovableBlocks(
+  blocks: TimelineBlock[],
+  profile: UserLifestyleProfile | undefined,
+  todayKey: string,
+  nowMinute: number
+): TimelineBlock[] {
+  return sortTimelineBlocks(
+    blocks.filter(
+      (b) =>
+        b.date === todayKey &&
+        !b.completed &&
+        b.category !== 'break' &&
+        !isBlockFixedOrLocked(b, profile) &&
+        b.startMinute + b.durationMinutes <= nowMinute
+    )
+  );
 }
 
 function diffDays(fromKey: string, toKey: string): number {
@@ -165,11 +239,10 @@ export function detectDeadlineStress(
   blocks: TimelineBlock[],
   roadmaps: Roadmap[],
   todayKey: string,
-  nowMinute: number
+  nowMinute: number,
+  profile?: UserLifestyleProfile
 ): DeadlineStressSummary {
-  const overdueBlocks = blocks.filter(
-    (b) => b.date === todayKey && !b.completed && b.startMinute + b.durationMinutes <= nowMinute
-  );
+  const overdueBlocks = getOverdueMovableBlocks(blocks, profile, todayKey, nowMinute);
   const urgentExam = findNearestUrgentExam(roadmaps, todayKey);
   const hasUrgentExam = Boolean(urgentExam && urgentExam.daysLeft <= 10);
 
@@ -179,7 +252,7 @@ export function detectDeadlineStress(
       overdueCount: overdueBlocks.length,
       urgentExamTitle: hasUrgentExam ? urgentExam?.roadmap.title : undefined,
       urgentExamDays: hasUrgentExam ? urgentExam?.daysLeft : undefined,
-      summary: `Có ${overdueBlocks.length} việc hôm nay đã quá giờ — dời gọn sang khung rảnh còn lại không bỏ sót bài.`,
+      summary: `Có ${overdueBlocks.length} việc hôm nay đã lỡ giờ — xếp gọn vào khung trống còn lại hoặc chuyển sang ngày mai, không bỏ sót bài.`,
     };
   }
 
@@ -208,17 +281,23 @@ function findFreeSlotOnDate(
   durationMinutes: number,
   earliestStart: number,
   latestEnd: number,
-  occupiedIntervals: { start: number; end: number }[]
+  occupiedIntervals: { start: number; end: number }[],
+  buffer: number = REST_GAP_MINUTES
 ): number | null {
   const sorted = [...occupiedIntervals].sort((a, b) => a.start - b.start);
   let cursor = roundUp15(earliestStart);
-  const buffer = 15; // Ultradian breathing gap
 
   for (const iv of sorted) {
-    if (iv.end <= cursor) continue;
-    if (cursor + durationMinutes <= iv.start) {
-      return cursor;
+    // Already past this occupied interval with sufficient rest buffer after it
+    if (iv.end + buffer <= cursor) continue;
+    // Fits cleanly BEFORE this occupied interval with sufficient rest buffer before it
+    if (cursor + durationMinutes + buffer <= iv.start) {
+      if (cursor + durationMinutes <= latestEnd) {
+        return cursor;
+      }
+      return null;
     }
+    // Advance cursor past this occupied interval plus rest buffer
     cursor = Math.max(cursor, roundUp15(iv.end + buffer));
   }
 
@@ -242,11 +321,8 @@ export function buildSmartReplanProposal(
   todayKey: string,
   nowMinute: number
 ): SmartReplanProposal {
-  const overdueIds = new Set(
-    blocks
-      .filter((b) => b.date === todayKey && !b.completed && b.startMinute + b.durationMinutes <= nowMinute)
-      .map((b) => b.id)
-  );
+  const overdueBlocks = getOverdueMovableBlocks(blocks, profile, todayKey, nowMinute);
+  const overdueIds = new Set(overdueBlocks.map((b) => b.id));
 
   if (overdueIds.size === 0) {
     return {
@@ -256,17 +332,25 @@ export function buildSmartReplanProposal(
     };
   }
 
-  const wake = Math.max(6 * 60, profile.wakeTimeMinute || 7 * 60);
-  const sleep = Math.min(23 * 60 + 30, (profile.sleepTimeMinute || 23 * 60) - 30);
+  const wake = Math.max(0, Math.min(22 * 60, profile.wakeTimeMinute || 7 * 60));
+  const sleep = Math.max(
+    wake + 60,
+    Math.min(24 * 60, profile.sleepTimeMinute || 23 * 60)
+  );
+  const tomorrowKey = addDays(todayKey, 1);
 
-  // Build occupied intervals per day from fixed events + non-overdue blocks
+  // Build occupied intervals per day from active fixed events + all non-overdue blocks
   const occupiedByDay = new Map<string, { start: number; end: number }[]>();
   const getDayIntervals = (dateKey: string): { start: number; end: number }[] => {
     const existing = occupiedByDay.get(dateKey);
     if (existing) return existing;
     const dow = getDayOfWeek(dateKey);
     const fixed = (profile.fixedWeeklyEvents ?? [])
-      .filter((fe) => fe.dayOfWeek === dow)
+      .filter(
+        (fe) =>
+          fe.dayOfWeek === dow &&
+          isFixedWeeklyEventActiveOnDate(fe, dateKey, profile)
+      )
       .map((fe) => ({ start: fe.startMinute, end: fe.startMinute + fe.durationMinutes }));
     const dayBlocks = blocks
       .filter((b) => b.date === dateKey && !overdueIds.has(b.id))
@@ -276,36 +360,46 @@ export function buildSmartReplanProposal(
     return merged;
   };
 
+  // Precompute rescheduled slots in chronological order of overdue blocks
+  const rescheduledMap = new Map<string, TimelineBlock>();
   const changes: ReplanChangeItem[] = [];
-  const nextBlocks = blocks.map((blk) => {
-    if (!overdueIds.has(blk.id)) return blk;
-    const dur = Math.max(15, blk.durationMinutes || 45);
 
+  for (const blk of overdueBlocks) {
+    const dur = Math.max(15, blk.durationMinutes || 45);
     let chosenDate = todayKey;
     let chosenStart: number | null = null;
 
-    // Try today (starting nowMinute + 15) then next 3 days
-    for (let offset = 0; offset <= 3; offset++) {
-      const candidateDate = addDays(todayKey, offset);
-      const earliest = offset === 0 ? Math.max(wake, nowMinute + 15) : wake + 60;
-      const slot = findFreeSlotOnDate(
+    // 1. Try remaining free slots TODAY (starting after nowMinute + REST_GAP_MINUTES, strictly <= sleep)
+    const todayEarliest = Math.max(wake, nowMinute + REST_GAP_MINUTES);
+    const todaySlot = findFreeSlotOnDate(
+      dur,
+      todayEarliest,
+      sleep,
+      getDayIntervals(todayKey),
+      REST_GAP_MINUTES
+    );
+    if (todaySlot !== null) {
+      chosenDate = todayKey;
+      chosenStart = todaySlot;
+      getDayIntervals(todayKey).push({ start: todaySlot, end: todaySlot + dur });
+    } else {
+      // 2. Does not fit today -> propose moving to TOMORROW (respecting wake, sleep, fixed events & rest gap)
+      chosenDate = tomorrowKey;
+      const tomorrowSlot = findFreeSlotOnDate(
         dur,
-        earliest,
+        wake,
         sleep,
-        getDayIntervals(candidateDate)
+        getDayIntervals(tomorrowKey),
+        REST_GAP_MINUTES
       );
-      if (slot !== null) {
-        chosenDate = candidateDate;
-        chosenStart = slot;
-        getDayIntervals(candidateDate).push({ start: slot, end: slot + dur });
-        break;
+      if (tomorrowSlot !== null) {
+        chosenStart = tomorrowSlot;
+        getDayIntervals(tomorrowKey).push({ start: tomorrowSlot, end: tomorrowSlot + dur });
+      } else {
+        // 3. Tomorrow is completely packed: NEVER delete the task and NEVER overlap sleepTimeMinute
+        chosenStart = Math.max(wake, Math.min(wake, sleep - dur));
+        getDayIntervals(tomorrowKey).push({ start: chosenStart, end: chosenStart + dur });
       }
-    }
-
-    // Fallback: place at tomorrow morning if all 4 days are packed (never drop a task!)
-    if (chosenStart === null) {
-      chosenDate = addDays(todayKey, 1);
-      chosenStart = Math.max(wake, 8 * 60);
     }
 
     const updated: TimelineBlock = {
@@ -314,6 +408,7 @@ export function buildSmartReplanProposal(
       startMinute: chosenStart,
       durationMinutes: dur,
     };
+    rescheduledMap.set(blk.id, updated);
 
     const prevEnd = blk.startMinute + blk.durationMinutes;
     const nextEnd = updated.startMinute + updated.durationMinutes;
@@ -324,10 +419,12 @@ export function buildSmartReplanProposal(
       afterDate: updated.date,
       beforeLabel: `${formatDayLabel(blk.date, todayKey)} ${formatMinutesToTime(blk.startMinute)}–${formatMinutesToTime(prevEnd)}`,
       afterLabel: `${formatDayLabel(updated.date, todayKey)} ${formatMinutesToTime(updated.startMinute)}–${formatMinutesToTime(nextEnd)}`,
+      movedToTomorrow: updated.date === tomorrowKey,
     });
+  }
 
-    return updated;
-  });
+  // Build immutable nextBlocks preserving every original block (fixed/completed/future untouched)
+  const nextBlocks = blocks.map((blk) => rescheduledMap.get(blk.id) ?? blk);
 
   return {
     changes,
