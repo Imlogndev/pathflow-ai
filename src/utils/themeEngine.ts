@@ -385,31 +385,36 @@ export function loadCustomThemes(): AppThemeDefinition[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((t) => Boolean(t?.id && t?.colors?.bg))
-      .map((t) => ({
-        id: String(t.id),
-        name: t.name || 'Theme tùy chỉnh',
-        emoji: t.emoji || '🎨',
-        category: 'custom' as const,
-        description: t.description || 'Theme tự thiết kế cá nhân',
-        isDark: Boolean(t.isDark),
-        isCustom: true,
-        moodKey: 'custom' as const,
-        pattern: t.pattern || 'dots',
-        cardStyle: t.cardStyle || 'washi',
-        iconShape: t.iconShape || 'bubbly',
-        fontStyle: t.fontStyle || 'rounded',
-        mascot: t.mascot || 'mochi-cat',
-        colors: {
+      .map((t) => {
+        const isDark = Boolean(t.isDark);
+        const rawColors: AppThemeDefinition['colors'] = {
           bg: t.colors!.bg,
           sidebar: t.colors!.sidebar || t.colors!.bg,
-          card: t.colors!.card || (t.isDark ? '#18181B' : '#FFFFFF'),
-          border: t.colors!.border || (t.isDark ? '#27272A' : '#E4E4E7'),
+          card: t.colors!.card || (isDark ? '#18181B' : '#FFFFFF'),
+          border: t.colors!.border || (isDark ? '#27272A' : '#E4E4E7'),
           accent: t.colors!.accent || '#6366F1',
-          accentSoft: t.colors!.accentSoft || (t.isDark ? '#1E1B4B' : '#EEF2FF'),
-          text: t.colors!.text || (t.isDark ? '#F4F4F5' : '#18181B'),
-          muted: t.colors!.muted || (t.isDark ? '#94A3B8' : '#71717A'),
-        },
-      }));
+          accentSoft: t.colors!.accentSoft || (isDark ? '#1E1B4B' : '#EEF2FF'),
+          text: t.colors!.text || (isDark ? '#F4F4F5' : '#18181B'),
+          muted: t.colors!.muted || (isDark ? '#94A3B8' : '#71717A'),
+        };
+        const readable = ensureReadableThemeColors(rawColors, isDark);
+        return {
+          id: String(t.id),
+          name: t.name || 'Theme tùy chỉnh',
+          emoji: t.emoji || '🎨',
+          category: 'custom' as const,
+          description: t.description || 'Theme tự thiết kế cá nhân',
+          isDark,
+          isCustom: true,
+          moodKey: 'custom' as const,
+          pattern: t.pattern || 'dots',
+          cardStyle: t.cardStyle || 'washi',
+          iconShape: t.iconShape || 'bubbly',
+          fontStyle: t.fontStyle || 'rounded',
+          mascot: t.mascot || 'mochi-cat',
+          colors: readable.colors,
+        };
+      });
   } catch {
     return [];
   }
@@ -417,11 +422,13 @@ export function loadCustomThemes(): AppThemeDefinition[] {
 
 export function saveCustomTheme(theme: AppThemeDefinition): AppThemeDefinition[] {
   const existing = loadCustomThemes();
+  const readable = ensureReadableThemeColors(theme.colors, theme.isDark);
   const normalized: AppThemeDefinition = {
     ...theme,
     category: 'custom',
     isCustom: true,
     moodKey: 'custom',
+    colors: readable.colors,
   };
   const next = [normalized, ...existing.filter((t) => t.id !== normalized.id)].slice(0, 20);
   try {
@@ -478,10 +485,7 @@ export function persistActiveThemeId(themeId: string): void {
   }
 }
 
-/**
- * Computes WCAG-accessible foreground text color (#FFFFFF or #15100E) for any hex accent background.
- */
-export function getReadableAccentTextColor(hexColor: string): '#FFFFFF' | '#15100E' {
+function parseHexRgb(hexColor: string): [number, number, number] | null {
   const clean = (hexColor || '').replace('#', '').trim();
   const full =
     clean.length === 3
@@ -490,18 +494,171 @@ export function getReadableAccentTextColor(hexColor: string): '#FFFFFF' | '#1510
           .map((c) => c + c)
           .join('')
       : clean;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return '#FFFFFF';
-  const r = parseInt(full.slice(0, 2), 16) / 255;
-  const g = parseInt(full.slice(2, 4), 16) / 255;
-  const b = parseInt(full.slice(4, 6), 16) / 255;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance(hexColor: string): number {
+  const rgb = parseHexRgb(hexColor);
+  if (!rgb) return 0;
+  const [r, g, b] = rgb.map((v) => v / 255);
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  const contrastWhite = 1.05 / (lum + 0.05);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/**
+ * Exact WCAG 2.1 contrast ratio between two hex colors (1.0 to 21.0).
+ */
+export function getContrastRatio(fgHex: string, bgHex: string): number {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function hexToRgba(hexColor: string, alpha: number): string {
+  const rgb = parseHexRgb(hexColor);
+  if (!rgb) return `rgba(99, 102, 241, ${alpha})`;
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+}
+
+export interface ReadableThemeResult {
+  colors: AppThemeDefinition['colors'];
+  textAdjusted: boolean;
+  mutedAdjusted: boolean;
+  originalTextContrast: number;
+  resolvedTextContrast: number;
+}
+
+/**
+ * Ensures text and muted foreground colors achieve >= 4.5:1 WCAG AA contrast
+ * against BOTH bg and card surfaces. Auto-rescues low-contrast custom/legacy themes.
+ */
+export function ensureReadableThemeColors(
+  colors: AppThemeDefinition['colors'],
+  isDark: boolean
+): ReadableThemeResult {
+  const minTextContrast = (candidate: string) =>
+    Math.min(getContrastRatio(candidate, colors.bg), getContrastRatio(candidate, colors.card));
+
+  const originalTextContrast = minTextContrast(colors.text);
+  let resolvedText = colors.text;
+  let textAdjusted = false;
+
+  if (originalTextContrast < 4.5) {
+    const candidates = isDark
+      ? ['#F8FAFC', '#FFFFFF', '#18181B', '#09090B']
+      : ['#18181B', '#09090B', '#F8FAFC', '#FFFFFF'];
+    let best = candidates[0];
+    let bestScore = minTextContrast(best);
+    for (const c of candidates.slice(1)) {
+      const score = minTextContrast(c);
+      if (score > bestScore) {
+        best = c;
+        bestScore = score;
+      }
+    }
+    resolvedText = best;
+    textAdjusted = true;
+  }
+
+  let resolvedMuted = colors.muted;
+  let mutedAdjusted = false;
+  if (minTextContrast(colors.muted) < 4.5) {
+    const mutedCandidates = isDark
+      ? ['#CBD5E1', '#E2E8F0', '#F8FAFC', '#3F3F46', '#18181B']
+      : ['#52525B', '#3F3F46', '#18181B', '#E2E8F0', '#F8FAFC'];
+    let bestMuted = mutedCandidates[0];
+    let bestMutedScore = minTextContrast(bestMuted);
+    for (const c of mutedCandidates.slice(1)) {
+      const score = minTextContrast(c);
+      if (score >= 4.5 && bestMutedScore < 4.5) {
+        bestMuted = c;
+        bestMutedScore = score;
+      } else if (score > bestMutedScore && bestMutedScore < 4.5) {
+        bestMuted = c;
+        bestMutedScore = score;
+      }
+    }
+    resolvedMuted = bestMuted;
+    mutedAdjusted = true;
+  }
+
+  return {
+    colors: {
+      ...colors,
+      text: resolvedText,
+      muted: resolvedMuted,
+    },
+    textAdjusted,
+    mutedAdjusted,
+    originalTextContrast,
+    resolvedTextContrast: minTextContrast(resolvedText),
+  };
+}
+
+/**
+ * Shared pattern background generator for both Live Preview and Document styling
+ * so None (Trơn), Dots (Chấm), Grid (Lưới), and Aurora (Cực quang) are unmistakably distinct.
+ */
+export function getThemePatternStyle(
+  pattern: ThemePatternId,
+  isDark: boolean,
+  accent: string,
+  accentSoft: string
+): { backgroundImage: string; backgroundSize?: string } {
+  if (pattern === 'none') {
+    return { backgroundImage: 'none' };
+  }
+  if (pattern === 'dots') {
+    return {
+      backgroundImage: `radial-gradient(${
+        isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(120, 107, 93, 0.22)'
+      } 1.25px, transparent 1.25px)`,
+      backgroundSize: isDark ? '20px 20px' : '18px 18px',
+    };
+  }
+  if (pattern === 'grid') {
+    const lineA = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(120, 107, 93, 0.13)';
+    const lineB = isDark ? 'rgba(139, 92, 246, 0.14)' : 'rgba(120, 107, 93, 0.13)';
+    return {
+      backgroundImage: `linear-gradient(to right, ${lineA} 1px, transparent 1px), linear-gradient(to bottom, ${lineB} 1px, transparent 1px)`,
+      backgroundSize: isDark ? '26px 26px' : '24px 24px',
+    };
+  }
+  // Vivid multi-lobe Aurora gradient (distinct from Trơn in both Light and Dark!)
+  const primaryGlow = hexToRgba(accent, isDark ? 0.36 : 0.28);
+  const secondaryGlow = isDark ? 'rgba(45, 212, 191, 0.26)' : 'rgba(14, 165, 233, 0.22)';
+  const tertiaryGlow = isDark
+    ? 'rgba(168, 85, 247, 0.24)'
+    : hexToRgba(accentSoft || accent, 0.45);
+  return {
+    backgroundImage: [
+      `radial-gradient(ellipse 75% 55% at 12% 8%, ${primaryGlow}, transparent 62%)`,
+      `radial-gradient(ellipse 68% 52% at 88% 16%, ${secondaryGlow}, transparent 60%)`,
+      `radial-gradient(ellipse 65% 48% at 52% 94%, ${tertiaryGlow}, transparent 64%)`,
+    ].join(', '),
+    backgroundSize: '100% 100%',
+  };
+}
+
+/**
+ * Computes WCAG-accessible foreground text color (#FFFFFF or #15100E) for any hex accent background.
+ */
+export function getReadableAccentTextColor(hexColor: string): '#FFFFFF' | '#15100E' {
+  const contrastWhite = getContrastRatio('#FFFFFF', hexColor);
   return contrastWhite >= 4.5 ? '#FFFFFF' : '#15100E';
 }
 
 export function applyAppThemeToDocument(theme: AppThemeDefinition): void {
   if (typeof document === 'undefined') return;
+  const readable = ensureReadableThemeColors(theme.colors, theme.isDark);
+  const colors = readable.colors;
   const root = document.documentElement;
   root.classList.toggle('dark', theme.isDark);
   root.dataset.themeActive = '1';
@@ -512,15 +669,15 @@ export function applyAppThemeToDocument(theme: AppThemeDefinition): void {
   root.dataset.iconShape = theme.iconShape;
   root.dataset.fontStyle = theme.fontStyle;
 
-  root.style.setProperty('--pf-bg', theme.colors.bg);
-  root.style.setProperty('--pf-sidebar', theme.colors.sidebar);
-  root.style.setProperty('--pf-card', theme.colors.card);
-  root.style.setProperty('--pf-border', theme.colors.border);
-  root.style.setProperty('--pf-accent', theme.colors.accent);
-  root.style.setProperty('--pf-on-accent', getReadableAccentTextColor(theme.colors.accent));
-  root.style.setProperty('--pf-accent-soft', theme.colors.accentSoft);
-  root.style.setProperty('--pf-text', theme.colors.text);
-  root.style.setProperty('--pf-muted', theme.colors.muted);
+  root.style.setProperty('--pf-bg', colors.bg);
+  root.style.setProperty('--pf-sidebar', colors.sidebar);
+  root.style.setProperty('--pf-card', colors.card);
+  root.style.setProperty('--pf-border', colors.border);
+  root.style.setProperty('--pf-accent', colors.accent);
+  root.style.setProperty('--pf-on-accent', getReadableAccentTextColor(colors.accent));
+  root.style.setProperty('--pf-accent-soft', colors.accentSoft);
+  root.style.setProperty('--pf-text', colors.text);
+  root.style.setProperty('--pf-muted', colors.muted);
 }
 
 export function encodeThemeShareCode(theme: AppThemeDefinition): string {
@@ -562,13 +719,27 @@ export function decodeThemeShareCode(raw: string): AppThemeDefinition | null {
       k?: AppThemeDefinition['colors'];
     };
     if (!parsed?.k?.bg || !parsed?.k?.card || !parsed?.k?.accent) return null;
+    const isDark = Boolean(parsed.d);
+    const readable = ensureReadableThemeColors(
+      {
+        bg: parsed.k.bg,
+        sidebar: parsed.k.sidebar || parsed.k.bg,
+        card: parsed.k.card,
+        border: parsed.k.border || (isDark ? '#27272A' : '#E4E4E7'),
+        accent: parsed.k.accent,
+        accentSoft: parsed.k.accentSoft || (isDark ? '#1E1B4B' : '#EEF2FF'),
+        text: parsed.k.text || (isDark ? '#F4F4F5' : '#18181B'),
+        muted: parsed.k.muted || (isDark ? '#A1A1AA' : '#71717A'),
+      },
+      isDark
+    );
     return {
       id: `custom_${Date.now()}`,
       name: (parsed.n || 'Theme cộng đồng').slice(0, 32),
       emoji: parsed.e || '🎨',
       category: 'custom',
       description: 'Theme tùy chỉnh nhập từ mã chia sẻ',
-      isDark: Boolean(parsed.d),
+      isDark,
       isCustom: true,
       moodKey: 'custom',
       pattern: parsed.p || 'dots',
@@ -576,16 +747,7 @@ export function decodeThemeShareCode(raw: string): AppThemeDefinition | null {
       iconShape: parsed.i || 'bubbly',
       fontStyle: parsed.f || 'rounded',
       mascot: parsed.m || 'mochi-cat',
-      colors: {
-        bg: parsed.k.bg,
-        sidebar: parsed.k.sidebar || parsed.k.bg,
-        card: parsed.k.card,
-        border: parsed.k.border || '#E4E4E7',
-        accent: parsed.k.accent,
-        accentSoft: parsed.k.accentSoft || '#EEF2FF',
-        text: parsed.k.text || (parsed.d ? '#F4F4F5' : '#18181B'),
-        muted: parsed.k.muted || (parsed.d ? '#A1A1AA' : '#71717A'),
-      },
+      colors: readable.colors,
     };
   } catch {
     return null;

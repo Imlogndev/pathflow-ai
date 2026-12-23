@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Palette,
   Plus,
   Check,
@@ -20,7 +21,9 @@ import {
   decodeThemeShareCode,
   deleteCustomTheme,
   encodeThemeShareCode,
+  ensureReadableThemeColors,
   getReadableAccentTextColor,
+  getThemePatternStyle,
   loadCustomThemes,
   loadPinnedThemeIds,
   loadThemeUsageCounts,
@@ -157,7 +160,39 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const [importCode, setImportCode] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Builder state
+  // Builder state with mode-preserving Light/Dark surface drafts
+  interface SurfaceDraft {
+    bg: string;
+    sidebar: string;
+    card: string;
+    border: string;
+    accentSoft: string;
+    text: string;
+    muted: string;
+    cardStyle: ThemeCardStyleId;
+  }
+
+  const lightDraftRef = useRef<SurfaceDraft>({
+    bg: '#F8F1E7',
+    sidebar: '#F2E7D8',
+    card: '#FFFDF9',
+    border: '#E4D4BE',
+    accentSoft: '#F6E8D7',
+    text: '#241E18',
+    muted: '#65594C',
+    cardStyle: 'washi',
+  });
+  const darkDraftRef = useRef<SurfaceDraft>({
+    bg: '#0E121B',
+    sidebar: '#141926',
+    card: '#1A2133',
+    border: '#2A3550',
+    accentSoft: '#1E293B',
+    text: '#F8FAFC',
+    muted: '#CBD5E1',
+    cardStyle: 'glass',
+  });
+
   const [name, setName] = useState('Trà Sữa Học Bài');
   const [emoji, setEmoji] = useState('🧋');
   const [isDark, setIsDark] = useState(false);
@@ -172,8 +207,78 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const [borderColor, setBorderColor] = useState('#E4D4BE');
   const [accentColor, setAccentColor] = useState('#B57B50');
   const [accentSoftColor, setAccentSoftColor] = useState('#F6E8D7');
+  const [textColor, setTextColor] = useState('#241E18');
+  const [mutedColor, setMutedColor] = useState('#65594C');
+
+  const handleSwitchBuilderMode = (nextDark: boolean) => {
+    if (nextDark === isDark) return;
+    // Save current mode's customized colors before switching so user edits are NEVER lost
+    const currentSnapshot: SurfaceDraft = {
+      bg: bgColor,
+      sidebar: sidebarColor,
+      card: cardColor,
+      border: borderColor,
+      accentSoft: accentSoftColor,
+      text: textColor,
+      muted: mutedColor,
+      cardStyle,
+    };
+    if (isDark) {
+      darkDraftRef.current = currentSnapshot;
+    } else {
+      lightDraftRef.current = currentSnapshot;
+    }
+    const target = nextDark ? darkDraftRef.current : lightDraftRef.current;
+    setIsDark(nextDark);
+    setBgColor(target.bg);
+    setSidebarColor(target.sidebar);
+    setCardColor(target.card);
+    setBorderColor(target.border);
+    setAccentSoftColor(target.accentSoft);
+    setTextColor(target.text);
+    setMutedColor(target.muted);
+    setCardStyle(target.cardStyle);
+  };
+
+  const readabilityCheck = useMemo(
+    () =>
+      ensureReadableThemeColors(
+        {
+          bg: bgColor,
+          sidebar: sidebarColor,
+          card: cardColor,
+          border: borderColor,
+          accent: accentColor,
+          accentSoft: accentSoftColor,
+          text: textColor,
+          muted: mutedColor,
+        },
+        isDark
+      ),
+    [bgColor, sidebarColor, cardColor, borderColor, accentColor, accentSoftColor, textColor, mutedColor, isDark]
+  );
+
+  const previewPatternStyle = useMemo(
+    () => getThemePatternStyle(pattern, isDark, accentColor, accentSoftColor),
+    [pattern, isDark, accentColor, accentSoftColor]
+  );
 
   const applyRecipe = (r: (typeof QUICK_CUSTOM_RECIPES)[number]) => {
+    const nextText = r.isDark ? '#F8FAFC' : '#241E18';
+    const nextMuted = r.isDark ? '#CBD5E1' : '#65594C';
+    const draft: SurfaceDraft = {
+      bg: r.bg,
+      sidebar: r.sidebar,
+      card: r.card,
+      border: r.border,
+      accentSoft: r.accentSoft,
+      text: nextText,
+      muted: nextMuted,
+      cardStyle: r.cardStyle,
+    };
+    if (r.isDark) darkDraftRef.current = draft;
+    else lightDraftRef.current = draft;
+
     setName(r.label);
     setEmoji(r.emoji);
     setIsDark(r.isDark);
@@ -188,6 +293,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
     setBorderColor(r.border);
     setAccentColor(r.accent);
     setAccentSoftColor(r.accentSoft);
+    setTextColor(nextText);
+    setMutedColor(nextMuted);
   };
 
   const handleSaveCustom = () => {
@@ -206,16 +313,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
       iconShape,
       fontStyle,
       mascot,
-      colors: {
-        bg: bgColor,
-        sidebar: sidebarColor,
-        card: cardColor,
-        border: borderColor,
-        accent: accentColor,
-        accentSoft: accentSoftColor,
-        text: isDark ? '#F4F4F5' : '#241E18',
-        muted: isDark ? '#94A3B8' : '#716558',
-      },
+      colors: readabilityCheck.colors,
     };
     const nextList = saveCustomTheme(created);
     setCustomThemes(nextList);
@@ -625,7 +723,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
                     <button
                       type="button"
-                      onClick={() => setIsDark(false)}
+                      data-testid="theme-mode-light-btn"
+                      onClick={() => handleSwitchBuilderMode(false)}
                       className={`py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 ${
                         !isDark ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500'
                       }`}
@@ -634,7 +733,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setIsDark(true)}
+                      data-testid="theme-mode-dark-btn"
+                      onClick={() => handleSwitchBuilderMode(true)}
                       className={`py-1 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 ${
                         isDark ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-500'
                       }`}
@@ -664,15 +764,16 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {[
-                  { label: 'Nền trang', val: bgColor, set: setBgColor },
-                  { label: 'Thanh menu', val: sidebarColor, set: setSidebarColor },
-                  { label: 'Màu thẻ', val: cardColor, set: setCardColor },
-                  { label: 'Màu viền', val: borderColor, set: setBorderColor },
-                  { label: 'Màu nhấn', val: accentColor, set: setAccentColor },
-                  { label: 'Nhấn nhẹ', val: accentSoftColor, set: setAccentSoftColor },
+                  { id: 'bg', label: 'Nền trang', val: bgColor, set: setBgColor },
+                  { id: 'sidebar', label: 'Thanh menu', val: sidebarColor, set: setSidebarColor },
+                  { id: 'card', label: 'Màu thẻ', val: cardColor, set: setCardColor },
+                  { id: 'border', label: 'Màu viền', val: borderColor, set: setBorderColor },
+                  { id: 'accent', label: 'Màu nhấn', val: accentColor, set: setAccentColor },
+                  { id: 'accentSoft', label: 'Nhấn nhẹ', val: accentSoftColor, set: setAccentSoftColor },
+                  { id: 'text', label: 'Màu chữ', val: textColor, set: setTextColor },
                 ].map((c) => (
                   <label
-                    key={c.label}
+                    key={c.id}
                     className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 cursor-pointer"
                   >
                     <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">
@@ -680,6 +781,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     </span>
                     <input
                       type="color"
+                      data-testid={`theme-color-${c.id}`}
                       value={c.val}
                       onChange={(e) => c.set(e.target.value)}
                       className="w-5 h-5 rounded border-0 bg-transparent cursor-pointer shrink-0"
@@ -687,6 +789,20 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   </label>
                 ))}
               </div>
+
+              {readabilityCheck.textAdjusted && (
+                <div
+                  role="alert"
+                  data-testid="theme-contrast-warning"
+                  className="flex items-start gap-2 rounded-xl border border-amber-300/80 dark:border-amber-600/60 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-200"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    Độ tương phản chữ quá thấp ({readabilityCheck.originalTextContrast.toFixed(1)}:1 &lt; 4.5:1) — đã tự đổi màu chữ sang{' '}
+                    <strong>{readabilityCheck.colors.text}</strong> ({readabilityCheck.resolvedTextContrast.toFixed(1)}:1) để luôn dễ đọc.
+                  </span>
+                </div>
+              )}
 
               {/* UX/UI Modifiers: Pattern, Card, Icon, Font, Mascot */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -790,20 +906,16 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             {/* Live Interactive Preview */}
             <div className="md:col-span-5 flex flex-col justify-between gap-4">
               <div
+                data-testid="theme-live-preview"
                 className="rounded-2xl border p-4 space-y-3 flex-1 flex flex-col justify-between"
                 style={{
                   backgroundColor: bgColor,
                   borderColor,
-                  color: isDark ? '#F4F4F5' : '#241E18',
+                  color: readabilityCheck.colors.text,
                   fontFamily:
                     fontStyle === 'serif' ? 'Georgia, Cambria, "Times New Roman", serif' : undefined,
-                  backgroundImage:
-                    pattern === 'dots'
-                      ? `radial-gradient(${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(120,107,93,0.18)'} 1px, transparent 1px)`
-                      : pattern === 'grid'
-                      ? `linear-gradient(to right, ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(120,107,93,0.08)'} 1px, transparent 1px), linear-gradient(to bottom, ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(120,107,93,0.08)'} 1px, transparent 1px)`
-                      : undefined,
-                  backgroundSize: pattern === 'dots' ? '16px 16px' : '22px 22px',
+                  backgroundImage: previewPatternStyle.backgroundImage,
+                  backgroundSize: previewPatternStyle.backgroundSize,
                 }}
               >
                 <div className="flex items-center justify-between gap-2">

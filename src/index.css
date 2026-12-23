@@ -322,36 +322,43 @@ html[data-mood="lofi-cafe"] body {
     radial-gradient(ellipse 50% 40% at 85% 90%, rgba(180, 83, 9, 0.14), transparent 55%);
 }
 
-/* Background Canvas Patterns (Dot-Grid Bullet Journal / Grid / Aurora) */
+/* Background Canvas Patterns (Dot-Grid Bullet Journal / Grid / Vivid Aurora / None) */
+html[data-pattern="none"] body {
+  background-image: none !important;
+}
 html[data-pattern="dots"]:not(.dark) body {
-  background-image: radial-gradient(rgba(120, 107, 93, 0.16) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image: radial-gradient(rgba(120, 107, 93, 0.22) 1.25px, transparent 1.25px);
+  background-size: 18px 18px;
 }
 html[data-pattern="dots"].dark body {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
 }
 html[data-pattern="grid"]:not(.dark) body {
   background-image:
-    linear-gradient(to right, rgba(120, 107, 93, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(120, 107, 93, 0.08) 1px, transparent 1px);
-  background-size: 26px 26px;
+    linear-gradient(to right, rgba(120, 107, 93, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 107, 93, 0.13) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 html[data-pattern="grid"].dark body {
   background-image:
-    linear-gradient(to right, rgba(139, 92, 246, 0.1) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
-  background-size: 32px 32px;
+    linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.14) 1px, transparent 1px);
+  background-size: 26px 26px;
 }
 html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]) body {
   background-image:
-    radial-gradient(ellipse 60% 45% at 15% 4%, var(--pf-accent-soft), transparent 62%),
-    radial-gradient(ellipse 50% 40% at 88% 12%, var(--pf-accent-soft), transparent 58%);
+    radial-gradient(ellipse 75% 55% at 12% 8%, color-mix(in srgb, var(--pf-accent) 28%, transparent), transparent 62%),
+    radial-gradient(ellipse 68% 52% at 88% 16%, rgba(14, 165, 233, 0.22), transparent 60%),
+    radial-gradient(ellipse 65% 48% at 52% 94%, color-mix(in srgb, var(--pf-accent-soft) 55%, rgba(168, 85, 247, 0.18)), transparent 64%);
+  background-attachment: fixed;
 }
 html[data-pattern="aurora"].dark:not([data-mood="lofi-cafe"]) body {
   background-image:
-    radial-gradient(circle at 18% 0%, rgba(139, 92, 246, 0.18), transparent 45%),
-    radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.12), transparent 42%);
+    radial-gradient(ellipse 75% 55% at 12% 8%, color-mix(in srgb, var(--pf-accent) 36%, transparent), transparent 62%),
+    radial-gradient(ellipse 68% 52% at 88% 16%, rgba(45, 212, 191, 0.26), transparent 60%),
+    radial-gradient(ellipse 65% 48% at 52% 94%, rgba(168, 85, 247, 0.24), transparent 64%);
+  background-attachment: fixed;
 }
 
 /* Safe-Area Helpers for Capacitor Android 15 Edge-to-Edge & iOS PWA */
