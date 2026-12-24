@@ -55,8 +55,9 @@ import {
 } from './data/petQuotes';
 import { getEffectiveGardenUnlocks } from './utils/focusGarden';
 import {
-  areWorkspacesIdentical,
+  decideDirtyBootAction,
   loadCloudDirtyFlag,
+  loadCloudLastSyncedAt,
   saveCloudDirtyFlag,
   saveConflictBackup,
 } from './utils/cloudConflictBackup';
@@ -675,10 +676,30 @@ export function App() {
           setPendingGuestCarryover(guestSource);
         }
       }
-      // Protect unsaved offline edits that persisted across tab close / reload!
+      // Protect unsaved offline/F5 edits that persisted across tab close / reload!
       if (!carried && loadCloudDirtyFlag(res.account.id)) {
         const localSaved = loadAccountWorkspace(res.account);
-        if (!areWorkspacesIdentical(localSaved, ws)) {
+        const persistedLastSyncedAt = loadCloudLastSyncedAt(res.account.id);
+        const decision = decideDirtyBootAction({
+          localData: localSaved,
+          remoteData: ws,
+          persistedLastSyncedAt,
+          remoteUpdatedAt: res.updatedAt ?? null,
+        });
+
+        if (decision === 'auto_push_local') {
+          // Cloud has NOT changed since last sync -> auto-push local edits safely (optimistic lock), no popup!
+          activeAccountIdRef.current = res.account.id;
+          setCloudUpdatedAt(res.updatedAt ?? null, res.account.id);
+          skipNextCloudSaveRef.current = false;
+          setActiveAccount(res.account);
+          setData(localSaved);
+          setSelectedRoadmapId(localSaved.roadmaps[0]?.id ?? null);
+          return;
+        }
+
+        if (decision === 'ask_conflict') {
+          // Cloud ALSO changed OR persisted lastSyncedAt is missing -> MUST ask user, never auto-overwrite!
           activeAccountIdRef.current = res.account.id;
           setCloudUpdatedAt(res.updatedAt ?? null);
           skipNextCloudSaveRef.current = true;
@@ -694,10 +715,11 @@ export function App() {
           });
           return;
         }
+
         saveCloudDirtyFlag(res.account.id, false);
       }
       activeAccountIdRef.current = res.account.id;
-      setCloudUpdatedAt(res.updatedAt ?? null);
+      setCloudUpdatedAt(res.updatedAt ?? null, res.account.id);
       skipNextCloudSaveRef.current = !carried;
       setActiveAccount(res.account);
       setData(ws);
@@ -828,7 +850,7 @@ export function App() {
 
     if (isCloud) {
       activeAccountIdRef.current = nextAccount.id;
-      setCloudUpdatedAt(cloudUpdatedAt ?? null);
+      setCloudUpdatedAt(cloudUpdatedAt ?? null, nextAccount.id);
       skipNextCloudSaveRef.current = !refBonusMsg && !pendingTemplateId && !carriedGuest;
       setActiveAccount(nextAccount);
       setData(nextWs);

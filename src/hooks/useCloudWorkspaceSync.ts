@@ -11,6 +11,7 @@ import {
   areWorkspacesIdentical,
   loadCloudDirtyFlag,
   saveCloudDirtyFlag,
+  saveCloudLastSyncedAt,
   saveConflictBackup,
 } from '../utils/cloudConflictBackup';
 
@@ -95,8 +96,12 @@ export function useCloudWorkspaceSync(params: {
   latestDataRef.current = data;
   syncStatusRef.current = syncStatus;
 
-  const setCloudUpdatedAt = useCallback((updatedAt: string | null) => {
+  const setCloudUpdatedAt = useCallback((updatedAt: string | null, userId?: string | null) => {
     lastSyncedUpdatedAtRef.current = updatedAt;
+    const uid = userId ?? activeAccountRef.current?.id ?? null;
+    if (uid && updatedAt) {
+      saveCloudLastSyncedAt(uid, updatedAt);
+    }
   }, []);
 
   const openExternalConflict = useCallback(
@@ -133,6 +138,7 @@ export function useCloudWorkspaceSync(params: {
 
         if (res.status === 'saved') {
           lastSyncedUpdatedAtRef.current = res.updatedAt;
+          saveCloudLastSyncedAt(account.id, res.updatedAt);
           pendingCloudSyncRef.current = null;
           dirtyRef.current = false;
           saveCloudDirtyFlag(account.id, false);
@@ -151,6 +157,7 @@ export function useCloudWorkspaceSync(params: {
           // Requirement 1: If canonical full-data comparison is identical, sync silently without popup!
           if (areWorkspacesIdentical(payload, res.remoteData)) {
             lastSyncedUpdatedAtRef.current = res.remoteUpdatedAt;
+            if (res.remoteUpdatedAt) saveCloudLastSyncedAt(account.id, res.remoteUpdatedAt);
             pendingCloudSyncRef.current = null;
             dirtyRef.current = false;
             saveCloudDirtyFlag(account.id, false);
@@ -306,6 +313,7 @@ export function useCloudWorkspaceSync(params: {
       // If identical content, just advance expectedUpdatedAt cleanly
       if (areWorkspacesIdentical(currentData, remote.remoteData)) {
         lastSyncedUpdatedAtRef.current = remote.remoteUpdatedAt;
+        if (remote.remoteUpdatedAt) saveCloudLastSyncedAt(account.id, remote.remoteUpdatedAt);
         return;
       }
 
@@ -317,6 +325,7 @@ export function useCloudWorkspaceSync(params: {
         data: currentData,
       });
       lastSyncedUpdatedAtRef.current = remote.remoteUpdatedAt;
+      if (remote.remoteUpdatedAt) saveCloudLastSyncedAt(account.id, remote.remoteUpdatedAt);
       skipNextCloudSaveRef.current = true;
       onApplyRemoteData(remote.remoteData, remote.remoteAccount);
       setSyncStatus('saved');
@@ -368,6 +377,9 @@ export function useCloudWorkspaceSync(params: {
       data: conflictState.localData,
     });
     lastSyncedUpdatedAtRef.current = conflictState.remoteUpdatedAt;
+    if (conflictState.remoteUpdatedAt) {
+      saveCloudLastSyncedAt(activeAccount.id, conflictState.remoteUpdatedAt);
+    }
     pendingCloudSyncRef.current = null;
     dirtyRef.current = false;
     saveCloudDirtyFlag(activeAccount.id, false);
@@ -427,6 +439,7 @@ export function useCloudWorkspaceSync(params: {
         expectedUpdatedAt: expected,
       }).catch(() => null);
       if (res?.status === 'saved') {
+        saveCloudLastSyncedAt(pending.account.id, res.updatedAt);
         saveCloudDirtyFlag(pending.account.id, false);
       }
     }

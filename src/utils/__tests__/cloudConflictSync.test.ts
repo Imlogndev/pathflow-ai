@@ -17,9 +17,12 @@ import {
   MAX_CONFLICT_BACKUPS,
   areWorkspacesIdentical,
   canonicalStableStringify,
+  decideDirtyBootAction,
   loadCloudDirtyFlag,
+  loadCloudLastSyncedAt,
   loadConflictBackups,
   saveCloudDirtyFlag,
+  saveCloudLastSyncedAt,
   saveConflictBackup,
   summarizeWorkspaceDiff,
 } from '../cloudConflictBackup';
@@ -331,5 +334,62 @@ describe('Conditional Cloud workspace save contract', () => {
       });
     }
     expect(loadConflictBackups(uid).length).toBe(MAX_CONFLICT_BACKUPS);
+  });
+
+  it('decides dirty-boot recovery strictly: auto-push only when Cloud unchanged and persistedLastSyncedAt exists', () => {
+    const uid = 'qa_boot_recovery';
+    const remote = makeTestWorkspace();
+    const localEdited = JSON.parse(JSON.stringify(remote)) as typeof remote;
+    localEdited.timelineBlocks.push({
+      ...remote.timelineBlocks[0],
+      id: 'blk_local_f5_only',
+      title: 'Task F5 Unsaved',
+    });
+
+    // Persisted lastSyncedAt round-trip
+    saveCloudLastSyncedAt(uid, '2026-12-24T06:00:00.000Z');
+    expect(loadCloudLastSyncedAt(uid)).toBe('2026-12-24T06:00:00.000Z');
+
+    // Case 1: Edit -> F5 immediately while Cloud has NOT changed -> auto_push_local (no popup)
+    expect(
+      decideDirtyBootAction({
+        localData: localEdited,
+        remoteData: remote,
+        persistedLastSyncedAt: loadCloudLastSyncedAt(uid),
+        remoteUpdatedAt: '2026-12-24T06:00:00.000Z',
+      })
+    ).toBe('auto_push_local');
+
+    // Case 2: Edit -> F5 while another device already saved to Cloud -> ask_conflict (MUST ask)
+    expect(
+      decideDirtyBootAction({
+        localData: localEdited,
+        remoteData: remote,
+        persistedLastSyncedAt: loadCloudLastSyncedAt(uid),
+        remoteUpdatedAt: '2026-12-24T06:01:00.000Z',
+      })
+    ).toBe('ask_conflict');
+
+    // Case 3: Missing persistedLastSyncedAt -> ask_conflict (NEVER auto-overwrite without baseline)
+    saveCloudLastSyncedAt(uid, null);
+    expect(loadCloudLastSyncedAt(uid)).toBeNull();
+    expect(
+      decideDirtyBootAction({
+        localData: localEdited,
+        remoteData: remote,
+        persistedLastSyncedAt: null,
+        remoteUpdatedAt: '2026-12-24T06:00:00.000Z',
+      })
+    ).toBe('ask_conflict');
+
+    // Case 4: Both sides canonically identical -> identical_clear_dirty
+    expect(
+      decideDirtyBootAction({
+        localData: JSON.parse(JSON.stringify(remote)),
+        remoteData: remote,
+        persistedLastSyncedAt: null,
+        remoteUpdatedAt: '2026-12-24T06:00:00.000Z',
+      })
+    ).toBe('identical_clear_dirty');
   });
 });

@@ -23,6 +23,7 @@ export interface WorkspaceDiffSummary {
 export const MAX_CONFLICT_BACKUPS = 5;
 
 const DIRTY_FLAG_PREFIX = 'pathflow_cloud_dirty_v1_';
+const LAST_SYNCED_AT_PREFIX = 'pathflow_cloud_last_synced_v1_';
 
 export function loadCloudDirtyFlag(userId: string): boolean {
   if (typeof localStorage === 'undefined' || !userId) return false;
@@ -44,6 +45,59 @@ export function saveCloudDirtyFlag(userId: string, dirty: boolean): void {
   } catch {
     // ignore storage quota errors
   }
+}
+
+export function loadCloudLastSyncedAt(userId: string): string | null {
+  if (typeof localStorage === 'undefined' || !userId) return null;
+  try {
+    const val = localStorage.getItem(`${LAST_SYNCED_AT_PREFIX}${userId}`);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCloudLastSyncedAt(userId: string, updatedAt: string | null): void {
+  if (typeof localStorage === 'undefined' || !userId) return;
+  try {
+    if (updatedAt && updatedAt.trim()) {
+      localStorage.setItem(`${LAST_SYNCED_AT_PREFIX}${userId}`, updatedAt.trim());
+    } else {
+      localStorage.removeItem(`${LAST_SYNCED_AT_PREFIX}${userId}`);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export type DirtyBootDecision =
+  | 'identical_clear_dirty'
+  | 'auto_push_local'
+  | 'ask_conflict';
+
+/**
+ * Decide what to do on boot/reload when the device still has a persisted dirty flag:
+ * - If local and Cloud are canonically identical -> clear dirty flag silently.
+ * - If we have a persisted lastSyncedAt AND Cloud's updated_at still matches it -> Cloud did NOT change, safe to auto-push local edits.
+ * - Otherwise (Cloud changed OR persisted lastSyncedAt is missing) -> MUST ask user via CloudConflictModal, never auto-overwrite.
+ */
+export function decideDirtyBootAction(params: {
+  localData: AppData;
+  remoteData: AppData;
+  persistedLastSyncedAt: string | null;
+  remoteUpdatedAt: string | null;
+}): DirtyBootDecision {
+  if (areWorkspacesIdentical(params.localData, params.remoteData)) {
+    return 'identical_clear_dirty';
+  }
+  if (
+    params.persistedLastSyncedAt &&
+    params.remoteUpdatedAt &&
+    params.persistedLastSyncedAt === params.remoteUpdatedAt
+  ) {
+    return 'auto_push_local';
+  }
+  return 'ask_conflict';
 }
 
 /**
