@@ -415,3 +415,85 @@ export function pickDailyPetQuote(
   const idx = stableHash(`${todayKey}::${userId}::${settings.tone}`) % builtins.length;
   return { text: builtins[idx], isCustom: false };
 }
+
+export function getEligiblePetQuotePool(settings: CompanionPetSettings): string[] {
+  const custom = Array.from(
+    new Set(settings.customQuotes.map((q) => normalizeCustomQuoteText(q.text)).filter(Boolean))
+  );
+  const builtins = BUILTIN_PET_QUOTES[settings.tone] ?? BUILTIN_PET_QUOTES.gentle;
+  if (settings.sourceMode === 'custom_only' && custom.length > 0) {
+    return custom;
+  }
+  if (settings.sourceMode === 'mixed' && custom.length > 0) {
+    return Array.from(new Set([...custom, ...builtins]));
+  }
+  return [...builtins];
+}
+
+export function pickNextDifferentPetQuote(
+  settings: CompanionPetSettings,
+  currentQuote: string,
+  stepSeed: number
+): { text: string; changed: boolean } {
+  const pool = getEligiblePetQuotePool(settings);
+  const candidates = pool.filter((q) => q !== currentQuote);
+  if (candidates.length === 0) {
+    return { text: currentQuote, changed: false };
+  }
+  const idx = Math.abs(stepSeed) % candidates.length;
+  return { text: candidates[idx], changed: true };
+}
+
+const DAILY_QUOTE_OVERRIDE_PREFIX = 'pathflow_pet_daily_quote_v1_';
+
+interface LocalDailyQuoteOverride {
+  date: string;
+  tone: PetVoiceTone;
+  sourceMode: CompanionPetSettings['sourceMode'];
+  quote: string;
+}
+
+export function loadLocalDailyQuoteOverride(
+  userId: string,
+  todayKey: string,
+  settings: CompanionPetSettings
+): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(`${DAILY_QUOTE_OVERRIDE_PREFIX}${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LocalDailyQuoteOverride>;
+    if (
+      parsed.date !== todayKey ||
+      parsed.tone !== settings.tone ||
+      parsed.sourceMode !== settings.sourceMode ||
+      typeof parsed.quote !== 'string'
+    ) {
+      return null;
+    }
+    const pool = getEligiblePetQuotePool(settings);
+    return pool.includes(parsed.quote) ? parsed.quote : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocalDailyQuoteOverride(
+  userId: string,
+  todayKey: string,
+  settings: CompanionPetSettings,
+  quote: string
+): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const payload: LocalDailyQuoteOverride = {
+      date: todayKey,
+      tone: settings.tone,
+      sourceMode: settings.sourceMode,
+      quote,
+    };
+    localStorage.setItem(`${DAILY_QUOTE_OVERRIDE_PREFIX}${userId}`, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}

@@ -7,9 +7,12 @@ import {
   getPetGrowthStage,
   grantDailyFreeMeal,
   hasAvailableFreeMeal,
+  loadLocalDailyQuoteOverride,
   normalizeCompanionPetSettings,
   normalizeCustomQuoteText,
   pickDailyPetQuote,
+  pickNextDifferentPetQuote,
+  saveLocalDailyQuoteOverride,
 } from '../../data/petQuotes';
 import { DEFAULT_FREE_PETS, ISLAND_PETS_CATALOG } from '../focusGarden';
 import { buildExportableAppData, validateImportedData } from '../storage';
@@ -311,5 +314,58 @@ describe('Companion Pet & Daily Motivational Quotes', () => {
     const restoredOld = validateImportedData(oldBackupNoTrees, currentWithTrees);
     expect(restoredOld?.syncedExtras?.gardenTrees?.length).toBe(1);
     expect((restoredOld?.syncedExtras?.gardenTrees?.[0] as { id: string }).id).toBe('t_existing');
+  });
+
+  it('cycles to a different quote respecting tone/sourceMode, no-ops on single quote, and persists locally for the day', () => {
+    const funnySettings = normalizeCompanionPetSettings({
+      petId: 'lofi-cat',
+      customName: 'Mèo Cam',
+      tone: 'funny',
+      sourceMode: 'mixed',
+      showBubble: true,
+      customQuotes: [],
+    });
+    const first = pickDailyPetQuote(funnySettings, '2026-12-24', 'u_cycle').text;
+    const next = pickNextDifferentPetQuote(funnySettings, first, 1);
+    expect(next.changed).toBe(true);
+    expect(next.text).not.toBe(first);
+    expect(BUILTIN_PET_QUOTES.funny).toContain(next.text);
+
+    // Single custom quote in custom_only mode -> does nothing
+    const singleCustom = normalizeCompanionPetSettings({
+      petId: 'lofi-cat',
+      customName: 'Mèo Cam',
+      tone: 'gentle',
+      sourceMode: 'custom_only',
+      showBubble: true,
+      customQuotes: [{ id: 'only1', text: 'Câu duy nhất của tôi' }],
+    });
+    const noChange = pickNextDifferentPetQuote(singleCustom, 'Câu duy nhất của tôi', 5);
+    expect(noChange.changed).toBe(false);
+    expect(noChange.text).toBe('Câu duy nhất của tôi');
+
+    // Local daily override persists on same day/tone/mode and expires next day or when tone changes
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+      },
+    });
+    try {
+      saveLocalDailyQuoteOverride('u_cycle', '2026-12-24', funnySettings, next.text);
+      expect(loadLocalDailyQuoteOverride('u_cycle', '2026-12-24', funnySettings)).toBe(next.text);
+      // Next day -> invalidates
+      expect(loadLocalDailyQuoteOverride('u_cycle', '2026-12-25', funnySettings)).toBeNull();
+      // Different tone -> invalidates
+      expect(
+        loadLocalDailyQuoteOverride('u_cycle', '2026-12-24', { ...funnySettings, tone: 'firm' })
+      ).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prevStorage });
+    }
   });
 });

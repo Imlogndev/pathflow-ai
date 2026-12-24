@@ -13,6 +13,7 @@ import {
   Play,
   Flame,
   Palette,
+  RefreshCw,
 } from 'lucide-react';
 import {
   CompanionPetSettings,
@@ -63,9 +64,13 @@ import {
 } from '../utils/streakFreeze';
 import { getEffectiveGardenUnlocks, loadFocusGarden } from '../utils/focusGarden';
 import {
+  getEligiblePetQuotePool,
   getPetGrowthStage,
+  loadLocalDailyQuoteOverride,
   normalizeCompanionPetSettings,
   pickDailyPetQuote,
+  pickNextDifferentPetQuote,
+  saveLocalDailyQuoteOverride,
 } from '../data/petQuotes';
 import { IslandPetAvatar } from './IslandPetAvatar';
 import { PetCompanionModal } from './PetCompanionModal';
@@ -134,6 +139,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [petModalOpen, setPetModalOpen] = useState(false);
   const [feedNotice, setFeedNotice] = useState<string | null>(null);
   const [gardenUnlockTick, setGardenUnlockTick] = useState(0);
+  const [quoteCycleCount, setQuoteCycleCount] = useState(0);
+  const [localQuoteOverride, setLocalQuoteOverride] = useState<string | null>(null);
+  const [petBouncing, setPetBouncing] = useState(false);
   useEffect(() => {
     const onGardenUpd = () => setGardenUnlockTick((v) => v + 1);
     window.addEventListener('pathflow:garden-updated', onGardenUpd);
@@ -236,6 +244,45 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     () => pickDailyPetQuote(petSettings, today, account.id),
     [petSettings, today, account.id]
   );
+  const eligibleQuotePool = useMemo(
+    () => getEligiblePetQuotePool(petSettings),
+    [petSettings]
+  );
+  const canCycleQuote = eligibleQuotePool.length > 1;
+  const savedDailyOverride = useMemo(
+    () => loadLocalDailyQuoteOverride(account.id, today, petSettings),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [account.id, today, petSettings, quoteCycleCount]
+  );
+  const activePetQuoteText =
+    localQuoteOverride && eligibleQuotePool.includes(localQuoteOverride)
+      ? localQuoteOverride
+      : savedDailyOverride ?? dailyPetQuote.text;
+
+  // Clear in-memory override whenever tone/sourceMode/customQuotes invalidate it
+  useEffect(() => {
+    setLocalQuoteOverride(null);
+  }, [account.id, today, petSettings.tone, petSettings.sourceMode, petSettings.customQuotes]);
+
+  const handleCyclePetQuote = () => {
+    if (!canCycleQuote) return;
+    const nextStep = quoteCycleCount + Math.floor(Math.random() * 1000) + 1;
+    const next = pickNextDifferentPetQuote(petSettings, activePetQuoteText, nextStep);
+    if (!next.changed) return;
+    setLocalQuoteOverride(next.text);
+    setQuoteCycleCount((c) => c + 1);
+    saveLocalDailyQuoteOverride(account.id, today, petSettings, next.text);
+    setPetBouncing(false);
+    window.requestAnimationFrame(() => {
+      setPetBouncing(true);
+    });
+  };
+
+  useEffect(() => {
+    if (!petBouncing) return;
+    const timer = window.setTimeout(() => setPetBouncing(false), 420);
+    return () => window.clearTimeout(timer);
+  }, [petBouncing]);
   const petGrowth = useMemo(
     () => getPetGrowthStage(petSettings.feedCount ?? 0),
     [petSettings.feedCount]
@@ -341,22 +388,42 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Desktop Speech Bubble (inline right next to pet) */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Desktop Speech Bubble (click or Enter/Space to cycle quote locally; 0 Cloud writes) */}
             {petSettings.showBubble && (
               <button
                 type="button"
                 data-testid="pet-quote-bubble-desktop"
-                onClick={() => setPetModalOpen(true)}
-                title="Bấm để tùy chỉnh thú đồng hành & lời nhắn hằng ngày"
-                className="hidden sm:flex items-center max-w-xs lg:max-w-md px-3.5 py-2 rounded-2xl rounded-br-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-colors"
+                onClick={handleCyclePetQuote}
+                aria-disabled={!canCycleQuote}
+                aria-label={
+                  canCycleQuote
+                    ? 'Đổi sang câu động lực khác'
+                    : `Lời nhắn từ ${petSettings.customName}`
+                }
+                title={
+                  canCycleQuote
+                    ? 'Bấm để đổi sang câu động lực khác'
+                    : 'Chỉ có 1 câu trong danh sách hiện tại'
+                }
+                className={`group hidden sm:flex items-center gap-2 max-w-xs lg:max-w-md px-3.5 py-2 rounded-2xl rounded-br-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+                  canCycleQuote
+                    ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/50'
+                    : 'cursor-default'
+                }`}
               >
-                <p className="text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2">
+                <p className="text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 flex-1 min-w-0">
                   <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
                     {petSettings.customName}:
                   </span>
-                  {dailyPetQuote.text}
+                  {activePetQuoteText}
                 </p>
+                {canCycleQuote && (
+                  <RefreshCw
+                    aria-hidden="true"
+                    className="w-3 h-3 shrink-0 text-zinc-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors"
+                  />
+                )}
               </button>
             )}
 
@@ -372,16 +439,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             )}
 
-            {/* Shared Island Pet Button (only 1 pet on Today screen) */}
+            {/* Shared Island Pet Button (56px mobile, 88px desktop — vector drawing scales inside) */}
             <button
               type="button"
               data-testid="overview-pet-btn"
               onClick={() => setPetModalOpen(true)}
               aria-label={`Tùy chỉnh thú đồng hành ${petSettings.customName}`}
               title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
-              className="w-11 h-11 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95"
+              className={`w-14 h-14 sm:w-[88px] sm:h-[88px] p-1 sm:p-1.5 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+                petBouncing ? 'pf-pet-bounce' : ''
+              }`}
             >
-              <IslandPetAvatar petId={petSettings.petId} stage={petGrowth.stage} size={34} />
+              <IslandPetAvatar
+                petId={petSettings.petId}
+                stage={petGrowth.stage}
+                size={76}
+                className="w-full h-full"
+              />
             </button>
 
             {dueFlashcardsCount > 0 && (
@@ -396,20 +470,34 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </div>
 
-        {/* Mobile Compact Speech Bubble (max 2 lines so Focus Now stays high) */}
+        {/* Mobile Compact Speech Bubble (max 2 lines, click/keyboard to cycle quote locally) */}
         {petSettings.showBubble && (
           <button
             type="button"
             data-testid="pet-quote-bubble-mobile"
-            onClick={() => setPetModalOpen(true)}
-            className="sm:hidden w-full px-3 py-1.5 rounded-2xl rounded-tr-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left"
+            onClick={handleCyclePetQuote}
+            aria-disabled={!canCycleQuote}
+            aria-label={
+              canCycleQuote
+                ? 'Đổi sang câu động lực khác'
+                : `Lời nhắn từ ${petSettings.customName}`
+            }
+            className={`group sm:hidden w-full px-3 py-1.5 rounded-2xl rounded-tr-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+              canCycleQuote ? 'cursor-pointer active:scale-[0.99]' : 'cursor-default'
+            }`}
           >
-            <p className="text-[11.5px] text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2">
+            <p className="text-[11.5px] text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 flex-1 min-w-0">
               <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
                 {petSettings.customName}:
               </span>
-              {dailyPetQuote.text}
+              {activePetQuoteText}
             </p>
+            {canCycleQuote && (
+              <RefreshCw
+                aria-hidden="true"
+                className="w-3 h-3 shrink-0 text-zinc-400 group-hover:text-indigo-500"
+              />
+            )}
           </button>
         )}
       </div>
@@ -991,7 +1079,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         onClose={() => setPetModalOpen(false)}
         settings={petSettings}
         unlockedPets={unlockedPets}
-        currentQuoteText={dailyPetQuote.text}
+        currentQuoteText={activePetQuoteText}
         onChange={(next) => onUpdateCompanionPet?.(next)}
         onOpenGarden={() => onNavigateTab('tree-studio')}
       />
