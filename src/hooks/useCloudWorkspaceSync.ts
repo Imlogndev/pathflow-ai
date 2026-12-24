@@ -139,6 +139,11 @@ export function useCloudWorkspaceSync(params: {
           conflictActiveRef.current = false;
           setConflictState(null);
           setSyncStatus('saved');
+          try {
+            localStorage.setItem(`pathflow_cloud_sync_ping_v1_${account.id}`, res.updatedAt);
+          } catch {
+            // ignore storage errors
+          }
           return res;
         }
 
@@ -255,13 +260,13 @@ export function useCloudWorkspaceSync(params: {
       });
     };
 
-    const trySafeAutoPull = async () => {
+    const trySafeAutoPull = async (forceCheck = false) => {
       const account = activeAccountRef.current;
       const currentData = latestDataRef.current;
       if (!account || !currentData || isGuestAccount(account)) return;
 
       const now = Date.now();
-      if (now - lastAutoCheckAtRef.current < 4000) return;
+      if (!forceCheck && now - lastAutoCheckAtRef.current < 4000) return;
 
       const safeBefore = canSafeAutoPullCloud({
         isCloud,
@@ -326,17 +331,28 @@ export function useCloudWorkspaceSync(params: {
       }
     };
     const handleFocus = () => {
-      void trySafeAutoPull();
+      void trySafeAutoPull(false);
+    };
+    const handleStorage = (e: StorageEvent) => {
+      const account = activeAccountRef.current;
+      if (!account || isGuestAccount(account)) return;
+      if (e.key === `pathflow_cloud_sync_ping_v1_${account.id}` && e.newValue) {
+        if (e.newValue !== lastSyncedUpdatedAtRef.current) {
+          void trySafeAutoPull(true);
+        }
+      }
     };
     const handlePageHide = () => flushNow(false);
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('storage', handleStorage);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', handlePageHide);
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('storage', handleStorage);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
     };

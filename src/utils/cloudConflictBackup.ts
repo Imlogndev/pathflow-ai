@@ -201,7 +201,9 @@ export function summarizeWorkspaceDiff(
 
   if (canonicalStableStringify(localData.roadmaps) !== canonicalStableStringify(remoteData.roadmaps)) {
     changedSections.push(
-      `Lộ trình & bài học (${localData.roadmaps.length} vs ${remoteData.roadmaps.length} lộ trình)`
+      localData.roadmaps.length !== remoteData.roadmaps.length
+        ? `Lộ trình & bài học (${localData.roadmaps.length} vs ${remoteData.roadmaps.length} lộ trình)`
+        : 'Lộ trình & bài học'
     );
   }
 
@@ -232,8 +234,10 @@ export function summarizeWorkspaceDiff(
   }
 
   if (canonicalStableStringify(localData.rewards) !== canonicalStableStringify(remoteData.rewards)) {
+    const lp = localData.rewards?.points ?? 0;
+    const rp = remoteData.rewards?.points ?? 0;
     changedSections.push(
-      `Điểm thưởng & chuỗi (${localData.rewards?.points ?? 0}đ vs ${remoteData.rewards?.points ?? 0}đ)`
+      lp !== rp ? `Điểm thưởng & chuỗi (${lp}đ vs ${rp}đ)` : 'Điểm thưởng & chuỗi'
     );
   }
 
@@ -253,7 +257,9 @@ export function summarizeWorkspaceDiff(
     const rt = Array.isArray(remoteData.syncedExtras?.gardenTrees)
       ? remoteData.syncedExtras!.gardenTrees.length
       : 0;
-    changedSections.push(`Đảo Cây & vật phẩm (${lt} vs ${rt} cây)`);
+    changedSections.push(
+      lt !== rt ? `Đảo Cây & vật phẩm (${lt} vs ${rt} cây)` : 'Đảo Cây & cài đặt giao diện'
+    );
   }
 
   if (
