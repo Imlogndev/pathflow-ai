@@ -11,14 +11,77 @@ export interface ConflictBackupEntry {
 }
 
 export interface WorkspaceDiffSummary {
+  isIdentical: boolean;
   localBlockCount: number;
   remoteBlockCount: number;
   onlyInLocal: string[];
   onlyInRemote: string[];
   modifiedInBoth: string[];
+  changedSections: string[];
 }
 
-const MAX_CONFLICT_BACKUPS = 5;
+export const MAX_CONFLICT_BACKUPS = 5;
+
+const DIRTY_FLAG_PREFIX = 'pathflow_cloud_dirty_v1_';
+
+export function loadCloudDirtyFlag(userId: string): boolean {
+  if (typeof localStorage === 'undefined' || !userId) return false;
+  try {
+    return localStorage.getItem(`${DIRTY_FLAG_PREFIX}${userId}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveCloudDirtyFlag(userId: string, dirty: boolean): void {
+  if (typeof localStorage === 'undefined' || !userId) return;
+  try {
+    if (dirty) {
+      localStorage.setItem(`${DIRTY_FLAG_PREFIX}${userId}`, '1');
+    } else {
+      localStorage.removeItem(`${DIRTY_FLAG_PREFIX}${userId}`);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/**
+ * Recursively serializes any JSON value with sorted object keys so two semantically
+ * identical objects always produce the exact same string (regardless of key order).
+ * Unknown/extra fields are included — any difference anywhere yields a different string.
+ */
+export function canonicalStableStringify(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalStableStringify(item)).join(',')}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${keys
+    .map((k) => `${JSON.stringify(k)}:${canonicalStableStringify(obj[k])}`)
+    .join(',')}}`;
+}
+
+function normalizeWorkspaceForCompare(data: AppData): unknown {
+  return {
+    ...data,
+    // Cloud intentionally strips personal geminiApiKey before saving
+    aiSettings: data.aiSettings
+      ? { ...data.aiSettings, geminiApiKey: '' }
+      : { geminiApiKey: '', model: 'gemini-3.8-flash' },
+  };
+}
+
+export function areWorkspacesIdentical(localData: AppData, remoteData: AppData): boolean {
+  return (
+    canonicalStableStringify(normalizeWorkspaceForCompare(localData)) ===
+    canonicalStableStringify(normalizeWorkspaceForCompare(remoteData))
+  );
+}
 
 function backupStorageKey(userId: string): string {
   return `pathflow_conflict_backups_v1_${userId}`;
@@ -125,11 +188,92 @@ export function summarizeWorkspaceDiff(
     }
   }
 
+  const isIdentical = areWorkspacesIdentical(localData, remoteData);
+  const changedSections: string[] = [];
+
+  if (onlyInLocal.length > 0 || onlyInRemote.length > 0 || modifiedInBoth.length > 0) {
+    const parts: string[] = [];
+    if (onlyInLocal.length > 0) parts.push(`+${onlyInLocal.length} việc trên máy`);
+    if (onlyInRemote.length > 0) parts.push(`+${onlyInRemote.length} việc trên Cloud`);
+    if (modifiedInBoth.length > 0) parts.push(`${modifiedInBoth.length} việc đổi giờ/trạng thái`);
+    changedSections.push(`Lịch học (${parts.join(', ')})`);
+  }
+
+  if (canonicalStableStringify(localData.roadmaps) !== canonicalStableStringify(remoteData.roadmaps)) {
+    changedSections.push(
+      `Lộ trình & bài học (${localData.roadmaps.length} vs ${remoteData.roadmaps.length} lộ trình)`
+    );
+  }
+
+  if (
+    canonicalStableStringify(localData.profile.companionPet) !==
+    canonicalStableStringify(remoteData.profile.companionPet)
+  ) {
+    const lp = localData.profile.companionPet;
+    const rp = remoteData.profile.companionPet;
+    changedSections.push(
+      `Thú đồng hành (${lp?.customName || 'Mèo Cam'} · ${lp?.feedCount ?? 0} lần ăn vs ${rp?.customName || 'Mèo Cam'} · ${rp?.feedCount ?? 0} lần ăn)`
+    );
+  }
+
+  const localProfileWithoutPet = { ...localData.profile, companionPet: undefined };
+  const remoteProfileWithoutPet = { ...remoteData.profile, companionPet: undefined };
+  if (
+    canonicalStableStringify(localProfileWithoutPet) !==
+    canonicalStableStringify(remoteProfileWithoutPet)
+  ) {
+    changedSections.push('Hồ sơ & cài đặt cá nhân');
+  }
+
+  if (localData.theme !== remoteData.theme) {
+    changedSections.push(
+      `Giao diện (${localData.theme === 'dark' ? 'Tối' : 'Sáng'} vs ${remoteData.theme === 'dark' ? 'Tối' : 'Sáng'})`
+    );
+  }
+
+  if (canonicalStableStringify(localData.rewards) !== canonicalStableStringify(remoteData.rewards)) {
+    changedSections.push(
+      `Điểm thưởng & chuỗi (${localData.rewards?.points ?? 0}đ vs ${remoteData.rewards?.points ?? 0}đ)`
+    );
+  }
+
+  if (canonicalStableStringify(localData.aiUsage) !== canonicalStableStringify(remoteData.aiUsage)) {
+    changedSections.push(
+      `Lượt AI hôm nay (${localData.aiUsage?.count ?? 0} vs ${remoteData.aiUsage?.count ?? 0})`
+    );
+  }
+
+  if (
+    canonicalStableStringify(localData.syncedExtras) !==
+    canonicalStableStringify(remoteData.syncedExtras)
+  ) {
+    const lt = Array.isArray(localData.syncedExtras?.gardenTrees)
+      ? localData.syncedExtras!.gardenTrees.length
+      : 0;
+    const rt = Array.isArray(remoteData.syncedExtras?.gardenTrees)
+      ? remoteData.syncedExtras!.gardenTrees.length
+      : 0;
+    changedSections.push(`Đảo Cây & vật phẩm (${lt} vs ${rt} cây)`);
+  }
+
+  if (
+    canonicalStableStringify(localData.aiMessages) !==
+    canonicalStableStringify(remoteData.aiMessages)
+  ) {
+    changedSections.push('Lịch sử trò chuyện AI');
+  }
+
+  if (!isIdentical && changedSections.length === 0) {
+    changedSections.push('Một số trường dữ liệu khác trong workspace');
+  }
+
   return {
+    isIdentical,
     localBlockCount: localData.timelineBlocks.length,
     remoteBlockCount: remoteData.timelineBlocks.length,
     onlyInLocal: onlyInLocal.slice(0, 4),
     onlyInRemote: onlyInRemote.slice(0, 4),
     modifiedInBoth: modifiedInBoth.slice(0, 4),
+    changedSections,
   };
 }

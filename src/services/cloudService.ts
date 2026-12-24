@@ -847,6 +847,38 @@ async function fetchRemoteWorkspaceForConflict(
   };
 }
 
+export async function fetchCloudWorkspaceIfNewer(
+  account: UserAccount,
+  knownUpdatedAt: string | null
+): Promise<
+  | { hasUpdate: false }
+  | { hasUpdate: true; remoteUpdatedAt: string | null; remoteData: AppData; remoteAccount: UserAccount }
+> {
+  if (!supabase) return { hasUpdate: false };
+  try {
+    const { data: row, error } = await supabase
+      .from('user_workspaces')
+      .select('*')
+      .eq('user_id', account.id)
+      .maybeSingle<WorkspaceRow>();
+    if (error || !row) return { hasUpdate: false };
+    const remoteUpdatedAt = row.updated_at ? String(row.updated_at) : null;
+    if (knownUpdatedAt && remoteUpdatedAt && remoteUpdatedAt === knownUpdatedAt) {
+      return { hasUpdate: false };
+    }
+    const authEmail = account.email || `${account.username}@${SYNTHETIC_DOMAIN}`;
+    const remoteAccount = mapCloudAccount(account.id, authEmail, row);
+    return {
+      hasUpdate: true,
+      remoteUpdatedAt,
+      remoteData: hydrateWorkspaceData(row.data, remoteAccount),
+      remoteAccount,
+    };
+  } catch {
+    return { hasUpdate: false };
+  }
+}
+
 export async function saveCloudWorkspace(
   account: UserAccount,
   data: AppData,

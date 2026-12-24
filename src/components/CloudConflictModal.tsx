@@ -83,9 +83,22 @@ export const CloudConflictModal: React.FC<CloudConflictModalProps> = ({
           </div>
         </div>
 
-        {diff.modifiedInBoth.length > 0 && (
-          <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
-            Khác nhau ở: <span className="font-semibold">{diff.modifiedInBoth.join(', ')}</span>
+        {(diff.changedSections.length > 0 || diff.modifiedInBoth.length > 0) && (
+          <div
+            data-testid="conflict-diff-summary"
+            className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200 space-y-1"
+          >
+            <div>
+              Khác nhau ở:{' '}
+              <span className="font-semibold">
+                {diff.changedSections.join(' · ')}
+              </span>
+            </div>
+            {diff.modifiedInBoth.length > 0 && (
+              <div className="text-[10.5px] opacity-90">
+                Việc khác giữa 2 bản: {diff.modifiedInBoth.join(', ')}
+              </div>
+            )}
           </div>
         )}
 

@@ -14,10 +14,16 @@ function makeTestWorkspace() {
   });
 }
 import {
+  MAX_CONFLICT_BACKUPS,
+  areWorkspacesIdentical,
+  canonicalStableStringify,
+  loadCloudDirtyFlag,
   loadConflictBackups,
+  saveCloudDirtyFlag,
   saveConflictBackup,
   summarizeWorkspaceDiff,
 } from '../cloudConflictBackup';
+import { canSafeAutoPullCloud } from '../../hooks/useCloudWorkspaceSync';
 
 function installMemoryLocalStorage() {
   const store = new Map<string, string>();
@@ -243,5 +249,87 @@ describe('Conditional Cloud workspace save contract', () => {
     }
 
     vi.doUnmock('../../services/supabaseClient');
+  });
+
+  it('compares full workspace canonically regardless of key order, catches unknown fields, and reports changedSections', () => {
+    const a = makeTestWorkspace();
+    const b = JSON.parse(JSON.stringify(a)) as typeof a;
+    // Reorder all keys in top-level and nested object -> still identical
+    const reorderedEntries = Object.keys(b)
+      .reverse()
+      .map((k) => [k, (b as unknown as Record<string, unknown>)[k]]);
+    const reorderedB = Object.fromEntries(reorderedEntries) as typeof b;
+    reorderedB.aiSettings = {
+      model: b.aiSettings.model,
+      geminiApiKey: 'local_only_key_ignored',
+    };
+
+    expect(canonicalStableStringify({ b: 1, a: 2 })).toBe(canonicalStableStringify({ a: 2, b: 1 }));
+    expect(areWorkspacesIdentical(a, reorderedB)).toBe(true);
+
+    // Unknown extra field differs -> NOT identical, and modal still gets a fallback description
+    const withUnknown = { ...(JSON.parse(JSON.stringify(a)) as typeof a), futureFeatureFlag: true } as unknown as typeof a;
+    const diffUnknown = summarizeWorkspaceDiff(a, withUnknown);
+    expect(diffUnknown.isIdentical).toBe(false);
+    expect(diffUnknown.changedSections.length).toBeGreaterThan(0);
+
+    // Theme + pet difference -> explicitly listed in changedSections
+    const themePetDiff = JSON.parse(JSON.stringify(a)) as typeof a;
+    themePetDiff.theme = themePetDiff.theme === 'dark' ? 'light' : 'dark';
+    themePetDiff.profile = {
+      ...themePetDiff.profile,
+      companionPet: {
+        petId: 'lofi-cat',
+        customName: 'Bông',
+        tone: 'funny',
+        sourceMode: 'mixed',
+        showBubble: true,
+        customQuotes: [],
+        feedCount: 3,
+      },
+    };
+    const summary = summarizeWorkspaceDiff(a, themePetDiff);
+    expect(summary.isIdentical).toBe(false);
+    expect(summary.changedSections.some((s) => s.includes('Giao diện'))).toBe(true);
+    expect(summary.changedSections.some((s) => s.includes('Thú đồng hành'))).toBe(true);
+  });
+
+  it('persists dirty flag across reloads, enforces strict auto-pull guards, and bounds backup count', () => {
+    const uid = 'qa_dirty_user';
+    saveCloudDirtyFlag(uid, true);
+    expect(loadCloudDirtyFlag(uid)).toBe(true);
+    saveCloudDirtyFlag(uid, false);
+    expect(loadCloudDirtyFlag(uid)).toBe(false);
+
+    const baseGuard = {
+      isCloud: true,
+      isOnline: true,
+      hasUnsavedDirty: false,
+      hasPendingDebounce: false,
+      hasPendingSync: false,
+      syncStatus: 'saved' as const,
+      conflictActive: false,
+      isEditingForm: false,
+    };
+    expect(canSafeAutoPullCloud(baseGuard)).toBe(true);
+    expect(canSafeAutoPullCloud({ ...baseGuard, isOnline: false })).toBe(false);
+    expect(canSafeAutoPullCloud({ ...baseGuard, hasUnsavedDirty: true })).toBe(false);
+    expect(canSafeAutoPullCloud({ ...baseGuard, hasPendingDebounce: true })).toBe(false);
+    expect(canSafeAutoPullCloud({ ...baseGuard, hasPendingSync: true })).toBe(false);
+    expect(canSafeAutoPullCloud({ ...baseGuard, syncStatus: 'saving' })).toBe(false);
+    expect(canSafeAutoPullCloud({ ...baseGuard, syncStatus: 'error' })).toBe(false);
+    expect(canSafeAutoPullCloud({ ...baseGuard, isEditingForm: true })).toBe(false);
+
+    // Backup storage stays strictly capped at MAX_CONFLICT_BACKUPS (5)
+    const sample = makeTestWorkspace();
+    for (let i = 0; i < MAX_CONFLICT_BACKUPS + 3; i++) {
+      saveConflictBackup(uid, {
+        replacedSource: 'local',
+        reason: `auto-refresh-${i}`,
+        remoteUpdatedAt: null,
+        data: sample,
+      });
+    }
+    expect(loadConflictBackups(uid).length).toBe(MAX_CONFLICT_BACKUPS);
   });
 });

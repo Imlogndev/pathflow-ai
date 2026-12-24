@@ -54,7 +54,12 @@ import {
   normalizeCompanionPetSettings,
 } from './data/petQuotes';
 import { getEffectiveGardenUnlocks } from './utils/focusGarden';
-import { saveConflictBackup } from './utils/cloudConflictBackup';
+import {
+  areWorkspacesIdentical,
+  loadCloudDirtyFlag,
+  saveCloudDirtyFlag,
+  saveConflictBackup,
+} from './utils/cloudConflictBackup';
 import { shouldUseCloudSync } from './utils/accounts';
 import {
   isFreeformCreatorUnlocked,
@@ -350,6 +355,7 @@ export function App() {
     conflictState,
     resolvingConflict,
     setCloudUpdatedAt,
+    openExternalConflict,
     resolveConflictUseRemote,
     resolveConflictKeepLocal,
     skipNextCloudSaveRef,
@@ -668,6 +674,27 @@ export function App() {
           // Cloud already has data -> NEVER overwrite silently and NEVER write yet; ask user!
           setPendingGuestCarryover(guestSource);
         }
+      }
+      // Protect unsaved offline edits that persisted across tab close / reload!
+      if (!carried && loadCloudDirtyFlag(res.account.id)) {
+        const localSaved = loadAccountWorkspace(res.account);
+        if (!areWorkspacesIdentical(localSaved, ws)) {
+          activeAccountIdRef.current = res.account.id;
+          setCloudUpdatedAt(res.updatedAt ?? null);
+          skipNextCloudSaveRef.current = true;
+          setActiveAccount(res.account);
+          setData(localSaved);
+          setSelectedRoadmapId(localSaved.roadmaps[0]?.id ?? null);
+          openExternalConflict({
+            localData: localSaved,
+            remoteData: ws,
+            remoteAccount: res.account,
+            remoteUpdatedAt: res.updatedAt ?? null,
+            detectedAt: new Date().toISOString(),
+          });
+          return;
+        }
+        saveCloudDirtyFlag(res.account.id, false);
       }
       activeAccountIdRef.current = res.account.id;
       setCloudUpdatedAt(res.updatedAt ?? null);
