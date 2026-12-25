@@ -35,6 +35,7 @@ import {
 import { IslandPetAvatar } from './IslandPetAvatar';
 import { StudyRoomBackdropSvg } from './StudyRoomBackdropSvg';
 import {
+  computeActiveRoomVisibleCount,
   getSharedRoomClockState,
   resolveStudyRoom247,
   ROOM_CHEER_EMOJIS,
@@ -465,7 +466,12 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       });
     }
 
-    const visibleOnlineCount = isGuestView ? 0 : liveMembers.length;
+    const visibleOnlineCount = computeActiveRoomVisibleCount({
+      isGuest: isGuestView,
+      isInvisible: presenceStatus === 'invisible',
+      currentUserId: account.id,
+      liveMemberIds: liveMembers.map((m) => m.id),
+    });
 
     return (
       <div
@@ -500,15 +506,19 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                         <Users className="w-3 h-3 text-zinc-300" />
                         <span>Chế độ Khách · Học cục bộ</span>
                       </>
+                    ) : presenceStatus === 'invisible' ? (
+                      <>
+                        <span className="w-2 h-2 rounded-full bg-zinc-400" />
+                        <span>
+                          {visibleOnlineCount > 0
+                            ? `Đang ẩn · ${visibleOnlineCount} người khác`
+                            : 'Đang ẩn · 0 hiển thị'}
+                        </span>
+                      </>
                     ) : visibleOnlineCount > 0 ? (
                       <>
                         <span className="w-2 h-2 rounded-full bg-emerald-400" />
                         <span className="text-emerald-200">{visibleOnlineCount} đang học</span>
-                      </>
-                    ) : presenceStatus === 'invisible' ? (
-                      <>
-                        <span className="w-2 h-2 rounded-full bg-zinc-400" />
-                        <span>Đang ẩn · 0 hiển thị</span>
                       </>
                     ) : (
                       <>

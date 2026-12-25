@@ -184,3 +184,27 @@ export const ROOM_CHEER_EMOJIS: RoomCheerEmojiPreset[] = [
   { id: 'sparkle', emoji: '✨', label: 'Tập trung siêu đỉnh' },
   { id: 'muscle', emoji: '💪', label: 'Sắp xong chặng rồi' },
 ];
+
+/**
+ * Computes exact visible learner count inside an active 24/7 room:
+ * - Guest mode: always 0 (local-only, never leaks public presence).
+ * - Invisible status: excludes self so only other tracked peers are counted.
+ * - Online / Busy / Away: deduplicates by userId and includes self (always >= 1 while inside room).
+ */
+export function computeActiveRoomVisibleCount(params: {
+  isGuest: boolean;
+  isInvisible: boolean;
+  currentUserId: string;
+  liveMemberIds: string[];
+}): number {
+  if (params.isGuest) return 0;
+  const ids = new Set(params.liveMemberIds.filter(Boolean));
+  if (params.isInvisible) {
+    ids.delete(params.currentUserId);
+    return ids.size;
+  }
+  if (params.currentUserId) {
+    ids.add(params.currentUserId);
+  }
+  return ids.size;
+}

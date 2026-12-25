@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeActiveRoomVisibleCount,
   getSharedRoomClockState,
   resolveStudyRoom247,
   ROOM_CHEER_EMOJIS,
@@ -125,5 +126,43 @@ describe('Batch 4 — 24/7 Quiet Study Rooms', () => {
   it('exposes 5 preset emoji cheers for quiet non-chat encouragement', () => {
     expect(ROOM_CHEER_EMOJIS).toHaveLength(5);
     expect(ROOM_CHEER_EMOJIS.every((c) => c.emoji.length > 0 && c.label.length > 0)).toBe(true);
+  });
+
+  it('computes active room visible learner count accurately for Guest, Invisible, and Online states', () => {
+    expect(
+      computeActiveRoomVisibleCount({
+        isGuest: true,
+        isInvisible: false,
+        currentUserId: 'guest',
+        liveMemberIds: ['u1', 'u2'],
+      })
+    ).toBe(0);
+
+    expect(
+      computeActiveRoomVisibleCount({
+        isGuest: false,
+        isInvisible: true,
+        currentUserId: 'me',
+        liveMemberIds: ['me'],
+      })
+    ).toBe(0);
+
+    expect(
+      computeActiveRoomVisibleCount({
+        isGuest: false,
+        isInvisible: true,
+        currentUserId: 'me',
+        liveMemberIds: ['me', 'friend1'],
+      })
+    ).toBe(1);
+
+    expect(
+      computeActiveRoomVisibleCount({
+        isGuest: false,
+        isInvisible: false,
+        currentUserId: 'me',
+        liveMemberIds: [],
+      })
+    ).toBe(1);
   });
 });
