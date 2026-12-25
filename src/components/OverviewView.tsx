@@ -73,6 +73,13 @@ import {
 } from '../data/petQuotes';
 import { IslandPetAvatar } from './IslandPetAvatar';
 import { PetCompanionModal } from './PetCompanionModal';
+import { OverviewPlaygroundMode } from './OverviewPlaygroundMode';
+import { OverviewDayClockMode } from './OverviewDayClockMode';
+import {
+  loadOverviewDisplayMode,
+  OverviewDisplayMode,
+  saveOverviewDisplayMode,
+} from '../utils/overviewModes';
 import { MiniGardenCard } from './MiniGardenCard';
 
 interface OverviewViewProps {
@@ -145,6 +152,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const today = getTodayKey();
   const weekDates = useMemo(() => getWeekDates(today), [today]);
   const [replanPreviewOpen, setReplanPreviewOpen] = useState(false);
+  const [displayMode, setDisplayMode] = useState<OverviewDisplayMode>(() =>
+    loadOverviewDisplayMode(account.id)
+  );
+
+  useEffect(() => {
+    setDisplayMode(loadOverviewDisplayMode(account.id));
+  }, [account.id]);
+
+  const handleChangeDisplayMode = (nextMode: OverviewDisplayMode) => {
+    setDisplayMode(nextMode);
+    saveOverviewDisplayMode(account.id, nextMode);
+  };
 
   // Memoize current minute (updates once per 60s instead of creating new Date() on every render)
   const [nowMin, setNowMin] = useState(() => {
@@ -389,6 +408,102 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     <div className="pf-view-enter max-w-6xl mx-auto space-y-4">
+      {/* Compact 3-Mode Switcher (Tiêu chuẩn mặc định — giữ nguyên hoàn toàn cho user cũ) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div
+          role="tablist"
+          aria-label="Chế độ hiển thị màn Hôm nay"
+          data-testid="overview-mode-switcher"
+          className="inline-flex items-center p-1 rounded-xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80 gap-0.5"
+        >
+          {(
+            [
+              { id: 'standard', label: 'Tiêu chuẩn', shortLabel: 'Chuẩn' },
+              { id: 'playground', label: 'Sân chơi', shortLabel: 'Sân chơi' },
+              { id: 'day-clock', label: 'Đồng hồ ngày', shortLabel: 'Đồng hồ' },
+            ] as { id: OverviewDisplayMode; label: string; shortLabel: string }[]
+          ).map((tab) => {
+            const active = displayMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={`overview-mode-tab-${tab.id}`}
+                onClick={() => handleChangeDisplayMode(tab.id)}
+                className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  active
+                    ? tab.id === 'playground'
+                      ? 'bg-violet-600 text-white shadow-2xs'
+                      : 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-2xs'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                }`}
+              >
+                <span className="sm:hidden">{tab.shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {displayMode !== 'standard' && (
+          <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
+            {formatFullDateVi(today)} · {todayStats.completedCount}/{todayStats.totalCount} việc
+          </p>
+        )}
+      </div>
+
+      {displayMode === 'playground' && (
+        <OverviewPlaygroundMode
+          petSettings={petSettings}
+          petGrowth={petGrowth}
+          petBouncing={petBouncing}
+          activePetQuoteText={activePetQuoteText}
+          canCycleQuote={canCycleQuote}
+          onCyclePetQuote={handleCyclePetQuote}
+          onOpenPetModal={() => setPetModalOpen(true)}
+          streakDays={currentStreakDays}
+          todayBlocks={todayBlocks}
+          focusNow={{
+            title: focusNow.title,
+            subtitle: focusNow.subtitle,
+            durationMinutes: focusNow.durationMinutes,
+            block: todayBlocks.find((b) => b.id === focusNow.blockId),
+          }}
+          overdueTodayCount={replanProposal.changes.length}
+          onStartFocusNow={() => {
+            if (onOpenSanctuary) {
+              onOpenSanctuary(focusNow.title, focusNow.durationMinutes);
+            } else {
+              onNavigateTab('focus-rooms');
+            }
+          }}
+          onToggleBlockComplete={onToggleBlockComplete}
+          onOpenSmartReplan={
+            replanProposal.changes.length > 0 && onApplySmartReplan
+              ? () => setReplanPreviewOpen(true)
+              : undefined
+          }
+        />
+      )}
+
+      {displayMode === 'day-clock' && (
+        <OverviewDayClockMode
+          todayBlocks={todayBlocks}
+          onStartFocusBlock={(blk) => {
+            if (onOpenSanctuary) {
+              onOpenSanctuary(blk.title, blk.durationMinutes);
+            } else {
+              onNavigateTab('focus-rooms');
+            }
+          }}
+          onToggleBlockComplete={onToggleBlockComplete}
+        />
+      )}
+
+      {displayMode === 'standard' && (
+      <>
       {/* Compact Greeting + Shared Island Companion Pet & Daily Quote Bubble */}
       <div className="space-y-2 px-0.5">
         <div className="flex items-center justify-between gap-2">
@@ -651,18 +766,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <span>{isCheckedInToday ? 'Đã điểm danh' : 'Điểm danh'}</span>
         </button>
       </section>
-
-      {/* Smart Replan Before -> After Preview Modal */}
-      <SmartReplanPreviewModal
-        open={replanPreviewOpen}
-        onClose={() => setReplanPreviewOpen(false)}
-        proposal={replanProposal}
-        onApply={() => {
-          onApplySmartReplan?.(replanProposal.nextBlocks, replanProposal.changes.length);
-        }}
-        canUndo={canUndoSmartReplan}
-        onUndo={onUndoSmartReplan}
-      />
 
       {/* Secondary Quick Utilities Row — compact wrap, zero scrollbar & zero blank gap on mobile */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -1058,6 +1161,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </section>
       </div>
+      </>
+      )}
+
+      {/* Smart Replan Before -> After Preview Modal (shared across Standard & Playground modes) */}
+      <SmartReplanPreviewModal
+        open={replanPreviewOpen}
+        onClose={() => setReplanPreviewOpen(false)}
+        proposal={replanProposal}
+        onApply={() => {
+          onApplySmartReplan?.(replanProposal.nextBlocks, replanProposal.changes.length);
+        }}
+        canUndo={canUndoSmartReplan}
+        onUndo={onUndoSmartReplan}
+      />
 
       <PetCompanionModal
         open={petModalOpen}

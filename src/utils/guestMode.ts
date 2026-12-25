@@ -19,14 +19,44 @@ export const GUEST_ACCOUNT_ID = 'guest_local_sandbox';
 const GUEST_STORAGE_KEY = 'pathflow_guest_workspace_v1';
 
 export type BusyPreset = 'morning-classes' | 'office-9to5' | 'flexible-shifts';
+export type DailyStudyBudget = 'light' | 'steady' | 'intensive';
 
 export interface GuestWizardInput {
   displayName?: string;
   userMode: UserMode;
   chronotype: Chronotype;
   busyPreset: BusyPreset;
+  dailyStudyBudget?: DailyStudyBudget;
   templateId?: string;
   customGoalTitle?: string;
+}
+
+export function resolveOnboardingStudyConfig(
+  budget: DailyStudyBudget = 'steady',
+  chronotype: Chronotype = 'day-balanced'
+): {
+  studyHoursPerDayGoal: number;
+  maxDailyFocusHours: number;
+  studyMethod: 'pomodoro-25' | 'pomodoro-50' | 'ultradian-90';
+  preferredStudyPeriod: 'morning' | 'auto' | 'evening';
+  wakeTimeMinute: number;
+  sleepTimeMinute: number;
+} {
+  const budgetCfg =
+    budget === 'light'
+      ? { studyHoursPerDayGoal: 1, maxDailyFocusHours: 1.5, studyMethod: 'pomodoro-25' as const }
+      : budget === 'intensive'
+      ? { studyHoursPerDayGoal: 4, maxDailyFocusHours: 4.5, studyMethod: 'ultradian-90' as const }
+      : { studyHoursPerDayGoal: 2.5, maxDailyFocusHours: 3, studyMethod: 'pomodoro-50' as const };
+
+  const chronoCfg =
+    chronotype === 'early-bird'
+      ? { preferredStudyPeriod: 'morning' as const, wakeTimeMinute: 6 * 60, sleepTimeMinute: 22 * 60 + 30 }
+      : chronotype === 'night-owl'
+      ? { preferredStudyPeriod: 'evening' as const, wakeTimeMinute: 8 * 60, sleepTimeMinute: 23 * 60 + 55 }
+      : { preferredStudyPeriod: 'auto' as const, wakeTimeMinute: 6 * 60 + 45, sleepTimeMinute: 23 * 60 + 15 };
+
+  return { ...budgetCfg, ...chronoCfg };
 }
 
 export function isGuestAccount(account: UserAccount | null | undefined): boolean {
@@ -149,40 +179,35 @@ export function buildGuestWorkspaceFromWizard(input: GuestWizardInput): {
       }
     : instantiateCommunityTemplate(tpl);
 
-  const wakeTimeMinute =
-    input.chronotype === 'early-bird'
-      ? 6 * 60
-      : input.chronotype === 'night-owl'
-      ? 8 * 60
-      : 6 * 60 + 45;
-  const sleepTimeMinute =
-    input.chronotype === 'early-bird'
-      ? 22 * 60 + 30
-      : input.chronotype === 'night-owl'
-      ? 23 * 60 + 55
-      : 23 * 60 + 15;
+  const resolved = resolveOnboardingStudyConfig(
+    input.dailyStudyBudget ?? 'steady',
+    input.chronotype
+  );
 
   const profile: UserLifestyleProfile = {
     userMode: input.userMode,
-    focusStyle: 'balanced',
+    focusStyle:
+      input.dailyStudyBudget === 'intensive'
+        ? 'study-first'
+        : 'balanced',
     targetShiftsPerWeek: input.busyPreset === 'flexible-shifts' ? 3 : 2,
     workStartMinute: input.busyPreset === 'office-9to5' ? 8 * 60 + 30 : undefined,
     workEndMinute: input.busyPreset === 'office-9to5' ? 17 * 60 + 30 : undefined,
     workingDays: input.busyPreset === 'office-9to5' ? [1, 2, 3, 4, 5] : undefined,
-    wakeTimeMinute,
-    sleepTimeMinute,
+    wakeTimeMinute: resolved.wakeTimeMinute,
+    sleepTimeMinute: resolved.sleepTimeMinute,
     commuteMinutes: 20,
-    studyHoursPerDayGoal: input.userMode === 'student' ? 3 : 2,
+    studyHoursPerDayGoal: resolved.studyHoursPerDayGoal,
     lifeNote: 'Cân bằng giữa học tập, công việc, thể dục và những buổi đi chơi nạp năng lượng.',
-    studyMethod: 'ultradian-90',
+    studyMethod: resolved.studyMethod,
     enableSpacedRepetition: true,
     habits: {
       chronotype: input.chronotype,
-      preferredStudyPeriod: 'auto',
+      preferredStudyPeriod: resolved.preferredStudyPeriod,
       exerciseDays: [2, 4, 6],
       exerciseTimeMinute: 17 * 60 + 30,
       preferredSocialDays: [6, 0],
-      maxDailyFocusHours: input.userMode === 'student' ? 4 : 3,
+      maxDailyFocusHours: resolved.maxDailyFocusHours,
       autoAdaptFromHistory: true,
     },
     workShifts: [
@@ -247,10 +272,108 @@ export function buildGuestWorkspaceFromWizard(input: GuestWizardInput): {
     account,
     data,
     summary: {
-      blocksGenerated: weekRes.blocks.length,
+      blocksGenerated: cleanBlocks.length,
       spacedReviews: weekRes.summary.spacedReviewCount,
       roadmapTitle: primaryRoadmap.title,
     },
+  };
+}
+
+/**
+ * Safely merges onboarding choices into an existing workspace that ALREADY has schedule/roadmaps.
+ * NEVER overwrites or deletes any existing block or roadmap!
+ */
+export function mergeOnboardingIntoExistingWorkspace(
+  existingData: AppData,
+  input: GuestWizardInput,
+  strategy: 'add-to-free-slots' | 'habits-only'
+): {
+  data: AppData;
+  addedBlocksCount: number;
+  addedRoadmapTitle: string | null;
+} {
+  const resolved = resolveOnboardingStudyConfig(
+    input.dailyStudyBudget ?? 'steady',
+    input.chronotype
+  );
+
+  const nextProfile: UserLifestyleProfile = {
+    ...existingData.profile,
+    userMode: input.userMode,
+    wakeTimeMinute: resolved.wakeTimeMinute,
+    sleepTimeMinute: resolved.sleepTimeMinute,
+    studyHoursPerDayGoal: resolved.studyHoursPerDayGoal,
+    studyMethod: resolved.studyMethod,
+    habits: {
+      ...(existingData.profile.habits ?? {
+        chronotype: input.chronotype,
+        preferredStudyPeriod: resolved.preferredStudyPeriod,
+        exerciseDays: [2, 4, 6],
+        exerciseTimeMinute: 17 * 60 + 30,
+        preferredSocialDays: [6, 0],
+        maxDailyFocusHours: resolved.maxDailyFocusHours,
+        autoAdaptFromHistory: true,
+      }),
+      chronotype: input.chronotype,
+      preferredStudyPeriod: resolved.preferredStudyPeriod,
+      maxDailyFocusHours: resolved.maxDailyFocusHours,
+    },
+  };
+
+  if (strategy === 'habits-only') {
+    return {
+      data: {
+        ...existingData,
+        profile: nextProfile,
+      },
+      addedBlocksCount: 0,
+      addedRoadmapTitle: null,
+    };
+  }
+
+  const built = buildGuestWorkspaceFromWizard(input);
+  const candidateRoadmap = built.data.roadmaps[0];
+  const hasSameRoadmap = existingData.roadmaps.some(
+    (r) => r.title.trim().toLowerCase() === candidateRoadmap.title.trim().toLowerCase()
+  );
+  const nextRoadmaps = hasSameRoadmap
+    ? existingData.roadmaps
+    : [candidateRoadmap, ...existingData.roadmaps];
+
+  // Add ONLY newly generated study/review blocks that do NOT overlap any existing block!
+  const existingByDate = new Map<string, { start: number; end: number }[]>();
+  for (const b of existingData.timelineBlocks) {
+    const arr = existingByDate.get(b.date) ?? [];
+    arr.push({ start: b.startMinute, end: b.startMinute + b.durationMinutes });
+    existingByDate.set(b.date, arr);
+  }
+
+  const addedBlocks = [];
+  for (const nb of built.data.timelineBlocks) {
+    if (nb.category !== 'study' && nb.category !== 'deep-focus' && nb.category !== 'review') {
+      continue;
+    }
+    const dayExisting = existingByDate.get(nb.date) ?? [];
+    const nbEnd = nb.startMinute + nb.durationMinutes;
+    const overlaps = dayExisting.some(
+      (ex) => nb.startMinute < ex.end && nbEnd > ex.start
+    );
+    if (!overlaps) {
+      addedBlocks.push(nb);
+      dayExisting.push({ start: nb.startMinute, end: nbEnd });
+      existingByDate.set(nb.date, dayExisting);
+    }
+  }
+
+  return {
+    data: {
+      ...existingData,
+      profile: nextProfile,
+      roadmaps: nextRoadmaps,
+      timelineBlocks: [...existingData.timelineBlocks, ...addedBlocks],
+    },
+    addedBlocksCount: addedBlocks.length,
+    addedRoadmapTitle: hasSameRoadmap ? null : candidateRoadmap.title,
   };
 }
 
