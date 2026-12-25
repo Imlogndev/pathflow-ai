@@ -159,6 +159,7 @@ import {
   saveStreakFreezeState,
 } from './utils/streakFreeze';
 import { useToast } from './hooks/useToast';
+import type { ProfileTabId } from './utils/avatarUpload';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
 import { CloudConflictModal } from './components/CloudConflictModal';
 import { GuestCarryoverModal } from './components/GuestCarryoverModal';
@@ -329,6 +330,10 @@ export function App() {
   const [examScheduleUndoSnapshot, setExamScheduleUndoSnapshot] = useState<TimelineBlock[] | null>(
     null
   );
+  const [profileTabRequest, setProfileTabRequest] = useState<{
+    tab: ProfileTabId;
+    nonce: number;
+  } | null>(null);
   const { toast, showToast, dismissToast } = useToast();
 
   const handleApplySmartReplan = (nextBlocks: TimelineBlock[], movedCount: number) => {
@@ -1950,6 +1955,19 @@ export function App() {
     if (!activeAccount) return;
     const next = { ...activeAccount, ...patch };
     setActiveAccount(next);
+    if ('avatarUrl' in patch) {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                avatarUrl: patch.avatarUrl,
+              },
+            }
+          : prev
+      );
+    }
     if (!isCloud) {
       updateLocalAccountMeta(next);
       setAccounts(getAccounts());
@@ -2502,6 +2520,7 @@ export function App() {
     setAuthGateView('auth');
   };
   const handleOpenBackupFromMenu = () => {
+    setProfileTabRequest({ tab: 'backup', nonce: Date.now() });
     setActiveTab('profile');
     setTimeout(() => {
       const el = document.querySelector('[data-testid="data-backup-section"]');
@@ -2663,7 +2682,10 @@ export function App() {
               syncStatus={syncStatus}
               onOpenFriends={() => setFriendsModalOpen(true)}
               onOpenStreak={() => setActiveTab('rewards')}
-              onOpenProfile={() => setActiveTab('profile')}
+              onOpenProfile={() => {
+                setProfileTabRequest({ tab: 'profile', nonce: Date.now() });
+                setActiveTab('profile');
+              }}
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
               onToggleThemeMode={handleToggleTheme}
               onOpenBackup={handleOpenBackupFromMenu}
@@ -3218,6 +3240,7 @@ export function App() {
               profile={data.profile}
               roadmaps={data.roadmaps}
               timelineBlocks={data.timelineBlocks}
+              requestedTab={profileTabRequest}
               onUpdateAccount={handleUpdateAccount}
               onUpdateProfile={handleUpdateProfile}
               onAutoGenerateWeek={handleAutoGenerateWeek}

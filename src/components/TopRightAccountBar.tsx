@@ -15,8 +15,8 @@ import {
 import type { UserAccount } from '../types';
 import type { AppThemeDefinition } from '../utils/themeEngine';
 import type { ThemeTransitionOrigin } from '../utils/motionEffects';
-import { ACCENT_STYLES } from '../utils/styles';
 import { isGuestAccount } from '../utils/guestMode';
+import { UserAvatar } from './UserAvatar';
 import {
   getPresenceStatusMeta,
   PRESENCE_STATUS_OPTIONS,
@@ -66,7 +66,6 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const isGuest = isGuestAccount(account);
-  const avatarStyle = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
   const statusMeta = getPresenceStatusMeta(presenceStatus);
 
   // Close on Escape and click outside
@@ -137,11 +136,12 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
         className="relative min-w-[44px] min-h-[44px] sm:min-h-[38px] p-1 sm:pr-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 inline-flex items-center justify-center gap-2 transition-colors"
       >
         <span className="relative inline-flex shrink-0">
-          <span
-            className={`w-8 h-8 rounded-lg ${avatarStyle.dot} text-white text-xs font-bold flex items-center justify-center`}
-          >
-            {account.displayName.slice(0, 2).toUpperCase()}
-          </span>
+          <UserAvatar
+            displayName={account.displayName}
+            avatarColor={account.avatarColor}
+            avatarUrl={account.avatarUrl}
+            className="w-8 h-8 rounded-lg text-xs"
+          />
           <span
             data-testid="topbar-avatar-status-dot"
             title={statusMeta.label}
@@ -168,11 +168,12 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
           {/* Account summary header */}
           <div className="px-3.5 py-3 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">
             <div className="flex items-center gap-2.5">
-              <div
-                className={`w-9 h-9 rounded-xl ${avatarStyle.dot} text-white text-xs font-bold flex items-center justify-center shrink-0`}
-              >
-                {account.displayName.slice(0, 2).toUpperCase()}
-              </div>
+              <UserAvatar
+                displayName={account.displayName}
+                avatarColor={account.avatarColor}
+                avatarUrl={account.avatarUrl}
+                className="w-9 h-9 rounded-xl text-xs"
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
                   {account.displayName}

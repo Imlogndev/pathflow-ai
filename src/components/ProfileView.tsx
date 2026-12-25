@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Camera,
   Plus,
   Trash2,
   RefreshCw,
@@ -73,6 +74,13 @@ import {
   downloadBackupSnapshot,
   loadConflictBackups,
 } from '../utils/cloudConflictBackup';
+import {
+  PROFILE_TABS,
+  ProfileTabId,
+  processAvatarFileToDataUrl,
+  resolveProfileTab,
+} from '../utils/avatarUpload';
+import { UserAvatar } from './UserAvatar';
 
 interface ProfileViewProps {
   account: UserAccount;
@@ -80,6 +88,7 @@ interface ProfileViewProps {
   profile: UserLifestyleProfile;
   roadmaps?: Roadmap[];
   timelineBlocks?: TimelineBlock[];
+  requestedTab?: { tab: ProfileTabId; nonce: number } | null;
   onUpdateAccount: (patch: Partial<UserAccount>) => void;
   onUpdateProfile: (next: UserLifestyleProfile) => void;
   onAutoGenerateWeek: (forceMonthlyEvent: boolean) => void;
@@ -116,6 +125,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   profile,
   roadmaps = [],
   timelineBlocks = [],
+  requestedTab = null,
   onUpdateAccount,
   onUpdateProfile,
   onAutoGenerateWeek,
@@ -128,6 +138,41 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onSyncPublicProfile,
   onNotify,
 }) => {
+  const [activeProfileTab, setActiveProfileTab] = useState<ProfileTabId>(() =>
+    resolveProfileTab(requestedTab?.tab)
+  );
+  useEffect(() => {
+    if (requestedTab) {
+      setActiveProfileTab(resolveProfileTab(requestedTab.tab));
+    }
+  }, [requestedTab?.tab, requestedTab?.nonce]);
+
+  const avatarFileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+
+  const handleSelectAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAvatarUploading(true);
+    try {
+      const res = await processAvatarFileToDataUrl(file);
+      if (!res.ok) {
+        onNotify?.(res.error, 'error');
+        return;
+      }
+      onUpdateAccount({ avatarUrl: res.dataUrl });
+      onNotify?.('Đã cập nhật ảnh đại diện mới (256×256px)!');
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    onUpdateAccount({ avatarUrl: undefined });
+    onNotify?.('Đã xóa ảnh đại diện — quay về chữ viết tắt.');
+  };
+
   const [sendingDigest, setSendingDigest] = useState(false);
   const [analyticsEnabled, setAnalyticsEnabled] = useState<boolean>(
     () => !isAnalyticsOptedOut()
@@ -323,7 +368,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const workingDays = profile.workingDays ?? [1, 2, 3, 4, 5];
   const contact = profile.contact ?? {};
   const socials = contact.socialLinks ?? {};
-  const avatarSt = ACCENT_STYLES[account.avatarColor] || ACCENT_STYLES.indigo;
 
   const updateContact = (patch: Partial<NonNullable<UserLifestyleProfile['contact']>>) => {
     onUpdateProfile({
@@ -381,14 +425,74 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </div>
 
+      {/* 4-Tab Profile Navigation (2x2 clean grid on mobile >= 44px, horizontal pill bar on desktop) */}
+      <div
+        role="tablist"
+        aria-label="Các mục cài đặt hồ sơ"
+        data-testid="profile-tab-bar"
+        className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 p-1.5 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80"
+      >
+        {PROFILE_TABS.map((t) => {
+          const active = activeProfileTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`profile-tab-${t.id}`}
+              onClick={() => setActiveProfileTab(t.id)}
+              className={`min-h-[44px] sm:min-h-[38px] px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-colors text-center ${
+                active
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-2xs'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              <span className="sm:hidden">{t.shortLabel}</span>
+              <span className="hidden sm:inline">{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeProfileTab === 'profile' && (
+      <>
       {/* 0. Personal Profile, Contact (Gmail, Phone) & Social Links */}
       <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
           <div className="flex items-center gap-3.5">
-            <div
-              className={`w-12 h-12 rounded-2xl ${avatarSt.dot} text-white font-bold text-base flex items-center justify-center shadow-sm shrink-0`}
-            >
-              {account.displayName.slice(0, 2).toUpperCase()}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="profile-avatar-upload-btn"
+                disabled={avatarUploading}
+                onClick={() => avatarFileInputRef.current?.click()}
+                aria-label="Đổi ảnh đại diện"
+                title="Bấm để chọn ảnh đại diện (JPG, PNG, WebP — tự nén 256×256)"
+                className="group relative block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-60"
+              >
+                <UserAvatar
+                  displayName={account.displayName}
+                  avatarColor={account.avatarColor}
+                  avatarUrl={account.avatarUrl}
+                  className="w-14 h-14 rounded-2xl text-base shadow-sm"
+                />
+                <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-2 border-white dark:border-zinc-900 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                  {avatarUploading ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Camera className="w-3 h-3" />
+                  )}
+                </span>
+              </button>
+              <input
+                ref={avatarFileInputRef}
+                data-testid="profile-avatar-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleSelectAvatarFile}
+                className="hidden"
+              />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -406,6 +510,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 {account.roleTitle}
               </p>
+              <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                <button
+                  type="button"
+                  onClick={() => avatarFileInputRef.current?.click()}
+                  className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  {account.avatarUrl ? 'Đổi ảnh đại diện' : 'Tải ảnh đại diện'}
+                </button>
+                {account.avatarUrl && (
+                  <button
+                    type="button"
+                    data-testid="profile-avatar-remove-btn"
+                    onClick={handleRemoveAvatar}
+                    className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+                  >
+                    Xóa ảnh
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -663,7 +786,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           ))}
         </div>
       </section>
+      </>
+      )}
 
+      {activeProfileTab === 'schedule' && (
+      <>
       {/* 0.75. Personal Habits, Chronotype & Auto-Learning Engine */}
       <section className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1476,7 +1603,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </form>
       </section>
+      </>
+      )}
 
+      {activeProfileTab === 'notifications' && (
+      <>
       {/* Retention Integrations: Telegram Daily Digest, Google Calendar 2-Way Bridge & Chrome Extension */}
       <section className="p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 space-y-4">
         <div className="flex items-start justify-between gap-3">
@@ -1691,43 +1822,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           );
         })()}
 
-        {/* Anonymous Product Funnel Privacy Opt-Out (Zero PII) */}
-        <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0 flex-1">
-            <p className="text-xs font-bold flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              Đo lường phễu sử dụng ẩn danh (Zero PII)
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-              Chỉ ghi nhận sự kiện thao tác ẩn danh (VD: mở app, tạo lịch, tải PDF) kèm mã phiên ngẫu nhiên để cải thiện sản phẩm. <strong>Tuyệt đối không gửi</strong> tên công việc, nội dung PDF, ghi chú hay email. Tắt nút bên cạnh để dừng gửi ngay lập tức.
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={analyticsEnabled}
-            onClick={() => {
-              const nextEnabled = !analyticsEnabled;
-              setAnalyticsOptOut(!nextEnabled);
-              setAnalyticsEnabled(nextEnabled);
-              onNotify?.(
-                nextEnabled
-                  ? 'Đã bật đo lường ẩn danh (Zero PII).'
-                  : 'Đã tắt đo lường ẩn danh — dừng gửi sự kiện ngay lập tức.'
-              );
-            }}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-              analyticsEnabled ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                analyticsEnabled ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Telegram Digest */}
           <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60 space-y-3">
@@ -1864,8 +1958,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         )}
       </section>
+      </>
+      )}
 
-      {/* Public Study Profile / Link-in-Bio Opt-In Settings (Privacy-first: OFF by default) */}
+      {/* Public Study Profile / Link-in-Bio Opt-In Settings (shown in Tab 1: Hồ sơ & Link Bio) */}
+      {activeProfileTab === 'profile' && (
       <section className="p-5 rounded-2xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/50 via-white to-emerald-50/40 dark:from-indigo-950/20 dark:via-zinc-900 dark:to-emerald-950/15 space-y-4">
         {(() => {
           const pub = {
@@ -2020,7 +2117,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           );
         })()}
       </section>
+      )}
 
+      {activeProfileTab === 'backup' && (
+      <>
       {/* Sao lưu dữ liệu (Export / Restore JSON với xác nhận & bản sao dự phòng) */}
       {(onExportJson || onRestoreData) && (
         <section
@@ -2207,6 +2307,43 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
       )}
 
+      {/* Anonymous Product Funnel Privacy Opt-Out (Zero PII) — inside Tab 4: Sao lưu & Riêng tư */}
+      <section className="p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0 flex-1">
+          <p className="text-xs font-bold flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            Đo lường phễu sử dụng ẩn danh (Zero PII)
+          </p>
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            Chỉ ghi nhận sự kiện thao tác ẩn danh (VD: mở app, tạo lịch, tải PDF) kèm mã phiên ngẫu nhiên để cải thiện sản phẩm. <strong>Tuyệt đối không gửi</strong> tên công việc, nội dung PDF, ghi chú hay email. Tắt nút bên cạnh để dừng gửi ngay lập tức.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={analyticsEnabled}
+          onClick={() => {
+            const nextEnabled = !analyticsEnabled;
+            setAnalyticsOptOut(!nextEnabled);
+            setAnalyticsEnabled(nextEnabled);
+            onNotify?.(
+              nextEnabled
+                ? 'Đã bật đo lường ẩn danh (Zero PII).'
+                : 'Đã tắt đo lường ẩn danh — dừng gửi sự kiện ngay lập tức.'
+            );
+          }}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+            analyticsEnabled ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'
+          }`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+              analyticsEnabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </section>
+
       {/* Store & GDPR Privacy Compliance / Account Deletion */}
       {onOpenLegalPage && (
         <section className="p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2243,6 +2380,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </button>
           </div>
         </section>
+      )}
+      </>
       )}
     </div>
   );

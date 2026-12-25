@@ -412,6 +412,7 @@ export interface UserLifestyleProfile {
   notifications?: NotificationSettings;
   publicProfile?: PublicProfileSettings;
   companionPet?: CompanionPetSettings;
+  avatarUrl?: string;
   workShifts: WorkShiftTemplate[];
   fixedWeeklyEvents: FixedWeeklyEvent[];
   monthlyEvents: MonthlyRecurringEvent[];
@@ -437,6 +438,7 @@ export interface UserAccount {
   roleTitle: string;
   passwordHash: string;
   avatarColor: AccentColor;
+  avatarUrl?: string;
   role?: AccountRole;
   planTier?: PlanTier;
   planExpiresAt?: string;

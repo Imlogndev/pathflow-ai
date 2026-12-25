@@ -18,9 +18,9 @@ import {
   OnlinePresencePeer,
   removeFriendConnection,
 } from '../services/friendsService';
-import { ACCENT_STYLES } from '../utils/styles';
 import { getPresenceStatusMeta } from '../utils/presenceStatus';
 import { Modal } from './Modal';
+import { UserAvatar } from './UserAvatar';
 
 interface FriendsModalProps {
   open: boolean;
@@ -66,7 +66,8 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
       account.username,
       friendInput,
       onlineMatch?.displayName,
-      onlineMatch?.avatarColor || 'indigo'
+      onlineMatch?.avatarColor || 'indigo',
+      onlineMatch?.avatarUrl
     );
     if (!res.ok) {
       onNotify(res.error, 'error');
@@ -83,7 +84,8 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
       account.username,
       peer.username,
       peer.displayName,
-      peer.avatarColor
+      peer.avatarColor,
+      peer.avatarUrl
     );
     if (!res.ok) {
       onNotify(res.error, 'error');
@@ -187,7 +189,6 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
             <div className="space-y-2">
               {onlineFriends.map((fr) => {
                 const live = onlineByUsername.get(fr.username)!;
-                const av = ACCENT_STYLES[live.avatarColor] || ACCENT_STYLES.indigo;
                 const statusMeta = getPresenceStatusMeta(live.presenceStatus || 'online');
                 return (
                   <div
@@ -196,11 +197,12 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="relative shrink-0">
-                        <div
-                          className={`w-9 h-9 rounded-xl ${av.dot} text-white text-xs font-bold flex items-center justify-center`}
-                        >
-                          {live.displayName.slice(0, 2).toUpperCase()}
-                        </div>
+                        <UserAvatar
+                          displayName={live.displayName}
+                          avatarColor={live.avatarColor}
+                          avatarUrl={live.avatarUrl || fr.avatarUrl}
+                          className="w-9 h-9 rounded-xl text-xs"
+                        />
                         <span
                           title={statusMeta.label}
                           className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ${statusMeta.dotClass} border-2 border-white dark:border-zinc-900`}
@@ -280,18 +282,18 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {suggestedPeers.slice(0, 6).map((peer) => {
-                const av = ACCENT_STYLES[peer.avatarColor] || ACCENT_STYLES.indigo;
                 return (
                   <div
                     key={peer.userId}
                     className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className={`w-8 h-8 rounded-lg ${av.dot} text-white text-[11px] font-bold flex items-center justify-center shrink-0`}
-                      >
-                        {peer.displayName.slice(0, 2).toUpperCase()}
-                      </div>
+                      <UserAvatar
+                        displayName={peer.displayName}
+                        avatarColor={peer.avatarColor}
+                        avatarUrl={peer.avatarUrl}
+                        className="w-8 h-8 rounded-lg text-[11px]"
+                      />
                       <div className="min-w-0">
                         <p className="text-xs font-semibold truncate">{peer.displayName}</p>
                         <p className="text-[10px] text-zinc-400 truncate">
@@ -322,18 +324,18 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
               {offlineFriends.map((fr) => {
-                const av = ACCENT_STYLES[fr.avatarColor] || ACCENT_STYLES.indigo;
                 return (
                   <div
                     key={fr.username}
                     className="p-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/50 flex items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className={`w-7 h-7 rounded-lg ${av.dot} opacity-65 text-white text-[10px] font-bold flex items-center justify-center shrink-0`}
-                      >
-                        {fr.displayName.slice(0, 2).toUpperCase()}
-                      </div>
+                      <UserAvatar
+                        displayName={fr.displayName}
+                        avatarColor={fr.avatarColor}
+                        avatarUrl={fr.avatarUrl}
+                        className="w-7 h-7 rounded-lg text-[10px] opacity-75"
+                      />
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
                           {fr.displayName}

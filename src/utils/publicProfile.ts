@@ -35,6 +35,7 @@ export interface PublicProfileSnapshot {
   displayName: string;
   roleTitle: string;
   avatarColor: AccentColor;
+  avatarUrl?: string;
   bio: string;
   showGarden: boolean;
   showStreak: boolean;
@@ -175,6 +176,7 @@ export function buildPublicProfilePayload(
     displayName: account.displayName,
     roleTitle: account.roleTitle,
     avatarColor: account.avatarColor,
+    avatarUrl: account.avatarUrl,
     bio: (cfg.bio || '').trim().slice(0, 180),
     showGarden: cfg.showGarden,
     showStreak: cfg.showStreak,

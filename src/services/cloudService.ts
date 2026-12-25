@@ -14,6 +14,7 @@ import { getPublicAppOrigin } from '../config/appConfig';
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
 import { saveConflictBackup } from '../utils/cloudConflictBackup';
 import { loadAccountWorkspace } from '../utils/accounts';
+import { isValidAvatarDataUrl } from '../utils/avatarUpload';
 
 export function isConfirmedDeletedAuthUserError(
   err: { status?: number; message?: string } | null | undefined
@@ -122,6 +123,9 @@ function mapCloudAccount(
     roleTitle: row?.role_title?.trim() || meta?.role_title || 'Thành viên PathFlow',
     passwordHash: 'cloud_auth',
     avatarColor: normalizeAvatarColor(row?.avatar_color || meta?.avatar_color),
+    avatarUrl: isValidAvatarDataUrl(row?.data?.profile?.avatarUrl)
+      ? row?.data?.profile?.avatarUrl
+      : undefined,
     role: resolvedRole,
     planTier: row?.plan_tier === 'pro' || resolvedRole === 'admin' ? 'pro' : 'free',
     planExpiresAt: row?.plan_expires_at ? String(row.plan_expires_at).slice(0, 10) : undefined,
@@ -904,6 +908,10 @@ export async function saveCloudWorkspace(
   const syncedExtras = collectLocalExtrasForCloud(account.id) ?? data.syncedExtras;
   const sanitizedData: AppData = {
     ...data,
+    profile: {
+      ...data.profile,
+      avatarUrl: isValidAvatarDataUrl(account.avatarUrl) ? account.avatarUrl : undefined,
+    },
     roadmaps: compactRoadmaps,
     aiMessages: data.aiMessages.slice(-60),
     syncedExtras,

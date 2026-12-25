@@ -1,11 +1,13 @@
 import { AccentColor, UserAccount } from '../types';
 import { isValidPresenceStatus, UserPresenceStatus } from '../utils/presenceStatus';
+import { isValidAvatarDataUrl } from '../utils/avatarUpload';
 import { supabase } from './supabaseClient';
 
 export interface FriendConnection {
   username: string;
   displayName: string;
   avatarColor: AccentColor;
+  avatarUrl?: string;
   addedAt: string;
 }
 
@@ -14,6 +16,7 @@ export interface OnlinePresencePeer {
   username: string;
   displayName: string;
   avatarColor: AccentColor;
+  avatarUrl?: string;
   status: 'online' | 'studying';
   presenceStatus?: UserPresenceStatus;
   roomCode?: string;
@@ -94,7 +97,8 @@ export function addFriendConnection(
   myUsername: string,
   input: string,
   displayNameOverride?: string,
-  avatarColor: AccentColor = 'indigo'
+  avatarColor: AccentColor = 'indigo',
+  avatarUrl?: string
 ): { ok: true; friends: FriendConnection[]; added: FriendConnection } | { ok: false; error: string } {
   const clean = normalizeFriendUsername(input);
   if (clean.length < 2) {
@@ -113,6 +117,7 @@ export function addFriendConnection(
     username: clean,
     displayName: displayNameOverride?.trim() || clean,
     avatarColor,
+    avatarUrl: isValidAvatarDataUrl(avatarUrl) ? avatarUrl : undefined,
     addedAt: new Date().toISOString(),
   };
   const next = [added, ...existing];
@@ -172,6 +177,7 @@ export function subscribeGlobalPresence(
         username: normalizeFriendUsername(account.username),
         displayName: account.displayName,
         avatarColor: account.avatarColor,
+        avatarUrl: isValidAvatarDataUrl(account.avatarUrl) ? account.avatarUrl : undefined,
         presenceStatus: currentStatus,
         roomCode: currentContext?.roomCode || null,
         roomName: currentContext?.roomName || null,
@@ -206,6 +212,7 @@ export function subscribeGlobalPresence(
         username: normalizeFriendUsername(String(entry.username)),
         displayName: String(entry.displayName || entry.username),
         avatarColor: (entry.avatarColor as AccentColor) || 'indigo',
+        avatarUrl: isValidAvatarDataUrl(entry.avatarUrl) ? entry.avatarUrl : undefined,
         status: entry.roomCode ? 'studying' : 'online',
         presenceStatus: peerPresence,
         roomCode: typeof entry.roomCode === 'string' ? entry.roomCode : undefined,

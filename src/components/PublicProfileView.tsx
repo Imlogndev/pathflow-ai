@@ -19,6 +19,7 @@ import {
 } from '../utils/publicProfile';
 import { PathFlowLogo } from './PathFlowLogo';
 import { TreeArtworkSvg } from './TreeCustomizerStudio';
+import { UserAvatar } from './UserAvatar';
 
 interface PublicProfileViewProps {
   username: string;
@@ -170,12 +171,14 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
           <>
             {/* Hero Bio Card (TikTok / IG Link-in-Bio style) */}
             <section className="rounded-3xl border border-white/12 bg-gradient-to-b from-[#111A2E] to-[#0B1220] p-6 text-center space-y-4 shadow-2xl">
-              <div
-                className={`w-20 h-20 rounded-3xl bg-gradient-to-br ${
-                  AVATAR_BG[profile.avatarColor] || AVATAR_BG.indigo
-                } mx-auto flex items-center justify-center text-2xl font-extrabold text-white shadow-xl ring-4 ring-white/10`}
-              >
-                {profile.displayName.slice(0, 2).toUpperCase()}
+              <div className="flex justify-center">
+                <UserAvatar
+                  displayName={profile.displayName}
+                  avatarColor={profile.avatarColor}
+                  avatarUrl={profile.avatarUrl}
+                  fallbackBgClass={`bg-gradient-to-br ${AVATAR_BG[profile.avatarColor] || AVATAR_BG.indigo}`}
+                  className="w-20 h-20 rounded-3xl text-2xl font-extrabold shadow-xl ring-4 ring-white/10"
+                />
               </div>
 
               <div className="space-y-1">
