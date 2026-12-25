@@ -21,6 +21,7 @@ export interface FocusGardenTree {
   minutes: number;
   species: TreeSpeciesId;
   plantedAt: string;
+  sourceBlockId?: string;
   customTree?: CustomTreeConfig;
 }
 

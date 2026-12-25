@@ -357,10 +357,15 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
     playFocusCompleteChime();
     launchCelebrationConfetti();
     notifyFocusCompleteBrowser(taskTitle, safeCreditedMins);
+    const normalizedFocusTitle = taskTitle.trim().toLowerCase().replace(/\s+/g, ' ');
+    const matchedTodayBlock = todayBlocks.find(
+      (b) => b.title.trim().toLowerCase().replace(/\s+/g, ' ') === normalizedFocusTitle
+    );
     plantGardenTree(userId, {
       title: taskTitle,
       minutes: safeCreditedMins,
       species,
+      sourceBlockId: matchedTodayBlock?.id,
       customTree: showCustomArtwork ? customTreeConfig : undefined,
     });
     plantOnAllUserDuoIslands({

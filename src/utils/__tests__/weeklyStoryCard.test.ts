@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  computeDeduplicatedWeeklyStudyMinutes,
   computeWeeklyStoryStats,
   isFlashcardMastered,
-  MASTERED_CARD_RULE_SHORT,
+  MASTERED_CARD_RULE_FRIENDLY,
+  MASTERED_CARD_RULE_TECHNICAL,
   shareWeeklyStoryCard,
 } from '../weeklyStoryCard';
 import type {
@@ -13,7 +15,6 @@ import type {
   UserLifestyleProfile,
 } from '../../types';
 import type { FocusGardenTree } from '../focusGarden';
-
 import { createCustomUserWorkspaceData } from '../../data/seedData';
 
 const WEEK_DATES = [
@@ -81,7 +82,57 @@ describe('Weekly 9:16 Story Card (Stage 2)', () => {
     expect(isFlashcardMastered(noSrs)).toBe(false);
   });
 
-  it('computes real study hours, mastered cards, exact pet growth stage, and leaks ZERO sensitive strings', () => {
+  it('never double-counts Focus 25m + completing a 25m task (both Focus-then-tick AND tick-then-Focus)', () => {
+    const taskBlock: TimelineBlock = {
+      id: 'blk_25m',
+      title: 'Ôn công thức Xác suất',
+      date: '2026-12-25',
+      startMinute: 540,
+      durationMinutes: 25,
+      category: 'study',
+      priority: 'high',
+      completed: true,
+    };
+
+    // Order A: Focus 25m first (linked by sourceBlockId), then tick task completed -> MUST be 25m (not 50m!)
+    const focusFirstTree: FocusGardenTree = {
+      id: 'tree_a',
+      title: 'Ôn công thức Xác suất',
+      minutes: 25,
+      species: 'clover',
+      plantedAt: '2026-12-25T09:25:00.000Z',
+      sourceBlockId: 'blk_25m',
+    };
+    expect(
+      computeDeduplicatedWeeklyStudyMinutes([taskBlock], [focusFirstTree], WEEK_DATES)
+    ).toBe(25);
+
+    // Order B: Tick task completed first, then run Focus 25m (even without sourceBlockId, matched by title + date) -> MUST be 25m!
+    const tickFirstTree: FocusGardenTree = {
+      id: 'tree_b',
+      title: '  ôn công thức   xác suất ',
+      minutes: 25,
+      species: 'clover',
+      plantedAt: '2026-12-25T10:00:00.000Z',
+    };
+    expect(
+      computeDeduplicatedWeeklyStudyMinutes([taskBlock], [tickFirstTree], WEEK_DATES)
+    ).toBe(25);
+
+    // Unrelated standalone Focus 30m + completed task 25m -> 55m
+    const unrelatedTree: FocusGardenTree = {
+      id: 'tree_c',
+      title: 'Tự đọc sách tiếng Anh',
+      minutes: 30,
+      species: 'sunflower',
+      plantedAt: '2026-12-25T14:00:00.000Z',
+    };
+    expect(
+      computeDeduplicatedWeeklyStudyMinutes([taskBlock], [unrelatedTree], WEEK_DATES)
+    ).toBe(55);
+  });
+
+  it('computes real study hours, mastered cards, exact pet growth stage, friendly vs technical rule, and leaks ZERO sensitive strings', () => {
     const blocks: TimelineBlock[] = [
       {
         id: 'b1',
@@ -217,14 +268,21 @@ describe('Weekly 9:16 Story Card (Stage 2)', () => {
       weekDates: WEEK_DATES,
     });
 
-    // 90m completed deep-work + 30m completed review + 50m focus tree = 170m (uncompleted 120m & social 90m excluded)
     expect(stats.studyMinutes).toBe(170);
-    expect(stats.masteredCardsCount).toBe(2);
+    expect(stats.masteredThisWeekCount).toBe(2);
+    expect(stats.masteredDisplayCount).toBe(2);
+    expect(stats.masteredScopeLabel).toBe('THẺ ĐÃ THUỘC TUẦN NÀY');
     expect(stats.hasWeeklyActivity).toBe(true);
     expect(stats.petId).toBe('matcha-fox');
     expect(stats.petStage).toBe(3);
     expect(stats.petStageLabel).toBe('Trưởng thành');
-    expect(stats.masteredRuleText).toBe(MASTERED_CARD_RULE_SHORT);
+
+    // Friendly wording on card vs technical SM-2 below preview
+    expect(stats.masteredRuleFriendly).toBe(MASTERED_CARD_RULE_FRIENDLY);
+    expect(stats.masteredRuleFriendly).not.toContain('SM-2');
+    expect(stats.masteredRuleFriendly).not.toContain('repetitions');
+    expect(stats.masteredRuleTechnical).toBe(MASTERED_CARD_RULE_TECHNICAL);
+    expect(stats.masteredRuleTechnical).toContain('SM-2');
 
     // Privacy check: ZERO task names, schedule, subject names, or email anywhere in stats!
     const serialized = JSON.stringify(stats);
@@ -233,6 +291,79 @@ describe('Weekly 9:16 Story Card (Stage 2)', () => {
     expect(serialized).not.toContain('Hẹn hò');
     expect(serialized).not.toContain('PRJ301');
     expect(serialized).not.toContain('Mật khẩu');
+  });
+
+  it('hides mastered-card 0 when studied with 0 mastered cards, and explicitly labels all-time total when mastered earlier', () => {
+    const studiedBlock: TimelineBlock[] = [
+      {
+        id: 'b_done',
+        title: 'Học 45p',
+        date: '2026-12-25',
+        startMinute: 540,
+        durationMinutes: 45,
+        category: 'study',
+        priority: 'medium',
+        completed: true,
+      },
+    ];
+
+    // Case A: 45m studied, 0 mastered cards -> masteredDisplayCount is 0 (hidden on card, never shows 0!)
+    const noMastered = computeWeeklyStoryStats({
+      blocks: studiedBlock,
+      roadmaps: [],
+      studyPacks: [],
+      gardenTrees: [],
+      profile: makeBaseProfile(2),
+      weekDates: WEEK_DATES,
+    });
+    expect(noMastered.hasWeeklyActivity).toBe(true);
+    expect(noMastered.studyMinutes).toBe(45);
+    expect(noMastered.masteredDisplayCount).toBe(0);
+
+    // Case B: 45m studied this week + 1 card mastered in an EARLIER week -> explicitly labeled all-time total!
+    const earlierPack: StudyPack[] = [
+      {
+        id: 'p_old',
+        title: 'Old pack',
+        subjectTag: 'Old',
+        sourceName: 'old.pdf',
+        sourceText: 'old',
+        summaryBullets: [],
+        keyTerms: [],
+        mindmap: [],
+        flashcards: [
+          {
+            id: 'c_old',
+            question: 'Q',
+            answer: 'A',
+            srs: {
+              repetitions: 3,
+              intervalDays: 14,
+              easeFactor: 2.5,
+              nextReviewDate: '2026-12-29',
+              lastReviewedAt: '2026-12-10T09:00:00.000Z',
+            },
+          },
+        ],
+        mcqs: [],
+        chatHistory: [],
+        generatedBy: 'gemini',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+    const withEarlierTotal = computeWeeklyStoryStats({
+      blocks: studiedBlock,
+      roadmaps: [],
+      studyPacks: earlierPack,
+      gardenTrees: [],
+      profile: makeBaseProfile(2),
+      weekDates: WEEK_DATES,
+    });
+    expect(withEarlierTotal.masteredThisWeekCount).toBe(0);
+    expect(withEarlierTotal.masteredTotalCount).toBe(1);
+    expect(withEarlierTotal.masteredDisplayCount).toBe(1);
+    expect(withEarlierTotal.masteredScopeLabel).toContain('TỪ TRƯỚC ĐẾN NAY');
   });
 
   it('shows encouragement without boasting zeros when week has no study activity', () => {
@@ -261,7 +392,7 @@ describe('Weekly 9:16 Story Card (Stage 2)', () => {
     expect(stats.hasWeeklyActivity).toBe(false);
     expect(stats.studyMinutes).toBe(0);
     expect(stats.studyTimeLabel).toBe('');
-    expect(stats.masteredCardsCount).toBe(0);
+    expect(stats.masteredDisplayCount).toBe(0);
     expect(stats.petStage).toBe(2);
     expect(stats.petStageLabel).toBe('Đang lớn');
     expect(stats.encouragementHeadline.length).toBeGreaterThan(5);
@@ -288,7 +419,6 @@ describe('Weekly 9:16 Story Card (Stage 2)', () => {
     expect(shareMock).toHaveBeenCalledTimes(1);
     expect(res).toEqual({ status: 'cancelled' });
 
-    // And when user completes share:
     const shareOk = vi.fn().mockResolvedValue(undefined);
     const resOk = await shareWeeklyStoryCard({
       canvas: fakeCanvas,

@@ -140,30 +140,41 @@ export const WeeklyWrappedModal: React.FC<WeeklyWrappedModalProps> = ({
             </span>
           </div>
 
-          {/* Real Weekly Stats OR Empty-Week Encouragement (never boast zeros) */}
+          {/* Real Weekly Stats (only non-zero metrics shown) OR Empty-Week Encouragement */}
           {stats.hasWeeklyActivity ? (
             <div className="relative space-y-2.5">
-              <div className="rounded-2xl bg-indigo-500/15 border border-indigo-400/30 px-3.5 py-2.5 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200 flex items-center justify-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  Giờ học tuần này
-                </p>
-                <p className="text-2xl font-extrabold tabular-nums mt-0.5">
-                  {stats.studyMinutes > 0 ? stats.studyTimeLabel : 'Đang khởi động'}
-                </p>
-              </div>
+              {stats.studyMinutes > 0 && (
+                <div className="rounded-2xl bg-indigo-500/15 border border-indigo-400/30 px-3.5 py-3 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200 flex items-center justify-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    Giờ học tuần này
+                  </p>
+                  <p className="text-2xl font-extrabold tabular-nums mt-0.5">
+                    {stats.studyTimeLabel}
+                  </p>
+                </div>
+              )}
 
-              <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2.5 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 flex items-center justify-center gap-1">
-                  <BookOpen className="w-3 h-3" />
-                  Số thẻ đã thuộc
+              {stats.masteredDisplayCount > 0 && (
+                <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-3 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 flex items-center justify-center gap-1">
+                    <BookOpen className="w-3 h-3" />
+                    {stats.masteredScopeLabel}
+                  </p>
+                  <p className="text-2xl font-extrabold tabular-nums mt-0.5">
+                    {stats.masteredDisplayCount} thẻ
+                  </p>
+                  <p className="text-[10px] text-emerald-100/80 mt-1 leading-snug">
+                    {stats.masteredRuleFriendly}
+                  </p>
+                </div>
+              )}
+
+              {stats.studyMinutes > 0 && stats.masteredDisplayCount === 0 && (
+                <p className="text-[11px] text-center text-zinc-200/90 px-2">
+                  Giữ nhịp học đều đặn mỗi ngày — đi chậm mà chắc!
                 </p>
-                <p className="text-2xl font-extrabold tabular-nums mt-0.5">
-                  {stats.masteredCardsCount > 0
-                    ? `${stats.masteredCardsCount} thẻ`
-                    : 'Chưa ghi nhận'}
-                </p>
-              </div>
+              )}
             </div>
           ) : (
             <div
@@ -187,11 +198,11 @@ export const WeeklyWrappedModal: React.FC<WeeklyWrappedModalProps> = ({
           </div>
         </div>
 
-        {/* Transparent definition & privacy note */}
+        {/* Technical SM-2 definition & privacy note (below preview, NOT on the card) */}
         <div className="rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 px-3 py-2.5 text-[11px] text-zinc-600 dark:text-zinc-400 space-y-1">
           <p className="flex items-start gap-1.5">
             <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-indigo-500" />
-            <span>{stats.masteredRuleText}</span>
+            <span>{stats.masteredRuleTechnical}</span>
           </p>
           <p className="pl-5 text-zinc-500 dark:text-zinc-500">
             Thẻ chỉ hiển thị thú nuôi, giờ học và số thẻ đã thuộc — không chứa tên việc, lịch, tên môn hay email.
