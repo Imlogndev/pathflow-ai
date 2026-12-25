@@ -8,7 +8,9 @@ import {
   loadPinnedThemeIds,
   persistActiveThemeId,
   recordThemeUsage,
+  rememberThemePairPreference,
   resolveThemeById,
+  resolveToggledTheme,
 } from '../utils/themeEngine';
 import {
   addFriendConnection,
@@ -211,6 +213,7 @@ export function usePresenceAndTheme(params: {
       const apply = () => {
         setActiveTheme(nextTheme);
         persistActiveThemeId(nextTheme.id);
+        rememberThemePairPreference(nextTheme);
         recordThemeUsage(nextTheme.id);
         applyAppThemeToDocument(nextTheme);
         if (darkFlipped) {
@@ -228,12 +231,10 @@ export function usePresenceAndTheme(params: {
 
   const handleToggleTheme = useCallback(
     (origin?: ThemeTransitionOrigin | null) => {
-      const next = activeTheme.isDark
-        ? BUILT_IN_THEMES.find((t) => t.id === 'scrapbook') ?? BUILT_IN_THEMES[0]
-        : BUILT_IN_THEMES.find((t) => t.id === 'midnight') ?? BUILT_IN_THEMES[8];
+      const next = resolveToggledTheme(activeTheme);
       handleSelectAppTheme(next, origin);
     },
-    [activeTheme.isDark, handleSelectAppTheme]
+    [activeTheme, handleSelectAppTheme]
   );
 
   const handleChangeAmbientOverlayMode = useCallback((nextMode: AmbientOverlayMode) => {

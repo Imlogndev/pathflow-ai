@@ -474,9 +474,63 @@ export function resolveThemeById(themeId: string): AppThemeDefinition {
   return all.find((t) => t.id === themeId) ?? BUILT_IN_THEMES[0];
 }
 
+const LAST_LIGHT_THEME_KEY = 'pathflow_last_light_theme_v1';
+const LAST_DARK_THEME_KEY = 'pathflow_last_dark_theme_v1';
+
+export function getSavedLastLightThemeId(): string {
+  try {
+    const saved = localStorage.getItem(LAST_LIGHT_THEME_KEY);
+    if (saved) return saved;
+  } catch {
+    // ignore
+  }
+  return 'scrapbook';
+}
+
+export function getSavedLastDarkThemeId(): string {
+  try {
+    const saved = localStorage.getItem(LAST_DARK_THEME_KEY);
+    if (saved) return saved;
+  } catch {
+    // ignore
+  }
+  return 'midnight';
+}
+
+export function rememberThemePairPreference(
+  theme: Pick<AppThemeDefinition, 'id' | 'isDark'>
+): void {
+  if (!theme?.id) return;
+  try {
+    localStorage.setItem(theme.isDark ? LAST_DARK_THEME_KEY : LAST_LIGHT_THEME_KEY, theme.id);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Toggles cleanly between the user's remembered Light and Dark themes.
+ * Example: Matcha (Light) -> Obsidian (Dark) -> returns to Matcha (Light), never hardcoded Scrapbook.
+ */
+export function resolveToggledTheme(currentTheme: AppThemeDefinition): AppThemeDefinition {
+  rememberThemePairPreference(currentTheme);
+  if (currentTheme.isDark) {
+    const targetId = getSavedLastLightThemeId();
+    const resolved = resolveThemeById(targetId);
+    if (!resolved.isDark) return resolved;
+    return BUILT_IN_THEMES.find((t) => t.id === 'scrapbook') ?? BUILT_IN_THEMES[0];
+  }
+  const targetId = getSavedLastDarkThemeId();
+  const resolved = resolveThemeById(targetId);
+  if (resolved.isDark) return resolved;
+  return BUILT_IN_THEMES.find((t) => t.id === 'midnight') ?? BUILT_IN_THEMES[8];
+}
+
 export function persistActiveThemeId(themeId: string): void {
   try {
     localStorage.setItem(ACTIVE_THEME_KEY, themeId);
+    const resolved = resolveThemeById(themeId);
+    rememberThemePairPreference(resolved);
     if (themeId === 'light' || themeId === 'matcha' || themeId === 'midnight') {
       localStorage.setItem('pathflow_mood_theme_v1', themeId);
     }

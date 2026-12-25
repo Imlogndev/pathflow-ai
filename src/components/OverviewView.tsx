@@ -99,6 +99,7 @@ interface OverviewViewProps {
   onOpenCommandPalette?: () => void;
   onRebalanceWeek?: () => void;
   onOpenSanctuary?: (taskTitle?: string, minutes?: number) => void;
+  onFocusSessionCompleted?: (minutes: number, lessonTitle: string, overridePoints?: number) => void;
   onApplySmartReplan?: (nextBlocks: TimelineBlock[], movedCount: number) => void;
   canUndoSmartReplan?: boolean;
   onUndoSmartReplan?: () => void;
@@ -128,6 +129,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenCommandPalette,
   onRebalanceWeek,
   onOpenSanctuary,
+  onFocusSessionCompleted,
   onApplySmartReplan,
   canUndoSmartReplan = false,
   onUndoSmartReplan,
@@ -408,13 +410,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     <div className="pf-view-enter max-w-6xl mx-auto space-y-4">
-      {/* Compact 3-Mode Switcher (Tiêu chuẩn mặc định — giữ nguyên hoàn toàn cho user cũ) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+      {/* Unified Greeting + 3-Mode Switcher on ONE horizontal row on Desktop (no floating empty bar) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-0.5">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
+            Chào {account.displayName}.
+          </h1>
+          <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
+            {formatFullDateVi(today)} · {todayStats.completedCount}/{todayStats.totalCount} việc ·{' '}
+            {formatDurationVi(todayStats.activeMinutes)}
+          </p>
+        </div>
+
         <div
           role="tablist"
           aria-label="Chế độ hiển thị màn Hôm nay"
           data-testid="overview-mode-switcher"
-          className="inline-flex items-center p-1 rounded-xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80 gap-0.5"
+          className="inline-flex items-center self-start sm:self-auto p-1 rounded-xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80 gap-0.5 shrink-0"
         >
           {(
             [
@@ -446,16 +458,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             );
           })}
         </div>
-
-        {displayMode !== 'standard' && (
-          <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
-            {formatFullDateVi(today)} · {todayStats.completedCount}/{todayStats.totalCount} việc
-          </p>
-        )}
       </div>
 
       {displayMode === 'playground' && (
         <OverviewPlaygroundMode
+          userId={account.id}
           petSettings={petSettings}
           petGrowth={petGrowth}
           petBouncing={petBouncing}
@@ -472,13 +479,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             block: todayBlocks.find((b) => b.id === focusNow.blockId),
           }}
           overdueTodayCount={replanProposal.changes.length}
-          onStartFocusNow={() => {
-            if (onOpenSanctuary) {
-              onOpenSanctuary(focusNow.title, focusNow.durationMinutes);
-            } else {
-              onNavigateTab('focus-rooms');
-            }
+          onCompleteFocusSession={(mins, title) => {
+            onFocusSessionCompleted?.(mins, title);
           }}
+          onOpenStudyRooms={() => onNavigateTab('focus-rooms')}
           onToggleBlockComplete={onToggleBlockComplete}
           onOpenSmartReplan={
             replanProposal.changes.length > 0 && onApplySmartReplan
@@ -504,94 +508,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {displayMode === 'standard' && (
       <>
-      {/* Compact Greeting + Shared Island Companion Pet & Daily Quote Bubble */}
-      <div className="space-y-2 px-0.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
-              Chào {account.displayName}.
-            </h1>
-            <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
-              {formatFullDateVi(today)} · {todayStats.completedCount}/{todayStats.totalCount} việc ·{' '}
-              {formatDurationVi(todayStats.activeMinutes)}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Desktop Speech Bubble (click or Enter/Space to cycle quote locally; 0 Cloud writes) */}
-            {petSettings.showBubble && (
-              <button
-                type="button"
-                data-testid="pet-quote-bubble-desktop"
-                onClick={handleCyclePetQuote}
-                aria-disabled={!canCycleQuote}
-                aria-label={
-                  canCycleQuote
-                    ? 'Đổi sang câu động lực khác'
-                    : `Lời nhắn từ ${petSettings.customName}`
-                }
-                title={
-                  canCycleQuote
-                    ? 'Bấm để đổi sang câu động lực khác'
-                    : 'Chỉ có 1 câu trong danh sách hiện tại'
-                }
-                className={`group hidden sm:flex items-center gap-2 max-w-xs lg:max-w-md px-3.5 py-2 rounded-2xl rounded-br-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
-                  canCycleQuote
-                    ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/50'
-                    : 'cursor-default'
-                }`}
-              >
-                <p className="text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 flex-1 min-w-0">
-                  <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
-                    {petSettings.customName}:
-                  </span>
-                  {activePetQuoteText}
-                </p>
-                {canCycleQuote && (
-                  <RefreshCw
-                    aria-hidden="true"
-                    className="w-3 h-3 shrink-0 text-zinc-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors"
-                  />
-                )}
-              </button>
-            )}
-
-            {/* Shared Island Pet Button (56px mobile, 88px desktop — vector drawing scales inside) */}
-            <button
-              type="button"
-              data-testid="overview-pet-btn"
-              onClick={() => setPetModalOpen(true)}
-              aria-label={`Tùy chỉnh thú đồng hành ${petSettings.customName}`}
-              title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
-              className={`w-14 h-14 sm:w-[88px] sm:h-[88px] p-1 sm:p-1.5 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
-                petBouncing ? 'pf-pet-bounce' : ''
-              }`}
-            >
-              <IslandPetAvatar
-                petId={petSettings.petId}
-                stage={petGrowth.stage}
-                size={76}
-                className="w-full h-full"
-              />
-            </button>
-
-            {dueFlashcardsCount > 0 && (
-              <button
-                type="button"
-                onClick={onOpenSrsReview}
-                className="hidden sm:inline-flex shrink-0 pf-btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
-              >
-                Ôn {dueFlashcardsCount} thẻ SM-2
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile Compact Speech Bubble (max 2 lines, click/keyboard to cycle quote locally) */}
-        {petSettings.showBubble && (
+      {/* Shared Island Companion Pet & Daily Quote Strip */}
+      <div className="flex items-center justify-between gap-2.5 px-0.5">
+        {/* Speech Bubble (mobile + desktop unified, click or Enter/Space to cycle quote locally) */}
+        {petSettings.showBubble ? (
           <button
             type="button"
-            data-testid="pet-quote-bubble-mobile"
+            data-testid="pet-quote-bubble-desktop"
             onClick={handleCyclePetQuote}
             aria-disabled={!canCycleQuote}
             aria-label={
@@ -599,11 +522,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 ? 'Đổi sang câu động lực khác'
                 : `Lời nhắn từ ${petSettings.customName}`
             }
-            className={`group sm:hidden w-full px-3 py-1.5 rounded-2xl rounded-tr-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
-              canCycleQuote ? 'cursor-pointer active:scale-[0.99]' : 'cursor-default'
+            title={
+              canCycleQuote
+                ? 'Bấm để đổi sang câu động lực khác'
+                : 'Chỉ có 1 câu trong danh sách hiện tại'
+            }
+            className={`group flex items-center gap-2 flex-1 min-w-0 px-3.5 py-2 rounded-2xl rounded-br-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+              canCycleQuote
+                ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/50'
+                : 'cursor-default'
             }`}
           >
-            <p className="text-[11.5px] text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 flex-1 min-w-0">
+            <p className="text-[11.5px] sm:text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 flex-1 min-w-0">
               <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
                 {petSettings.customName}:
               </span>
@@ -612,11 +542,44 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {canCycleQuote && (
               <RefreshCw
                 aria-hidden="true"
-                className="w-3 h-3 shrink-0 text-zinc-400 group-hover:text-indigo-500"
+                className="w-3 h-3 shrink-0 text-zinc-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors"
               />
             )}
           </button>
+        ) : (
+          <div className="flex-1" />
         )}
+
+        <div className="flex items-center gap-2 shrink-0">
+          {dueFlashcardsCount > 0 && (
+            <button
+              type="button"
+              onClick={onOpenSrsReview}
+              className="hidden sm:inline-flex shrink-0 pf-btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
+            >
+              Ôn {dueFlashcardsCount} thẻ SM-2
+            </button>
+          )}
+
+          {/* Shared Island Pet Button (56px mobile, 72px desktop — vector drawing scales inside) */}
+          <button
+            type="button"
+            data-testid="overview-pet-btn"
+            onClick={() => setPetModalOpen(true)}
+            aria-label={`Tùy chỉnh thú đồng hành ${petSettings.customName}`}
+            title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
+            className={`w-14 h-14 sm:w-[72px] sm:h-[72px] p-1 sm:p-1.5 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+              petBouncing ? 'pf-pet-bounce' : ''
+            }`}
+          >
+            <IslandPetAvatar
+              petId={petSettings.petId}
+              stage={petGrowth.stage}
+              size={64}
+              className="w-full h-full"
+            />
+          </button>
+        </div>
       </div>
 
       {/* 1. FOCUS NOW + MINI TREE ISLAND (Side-by-side on Desktop; Focus Now first on Mobile) */}

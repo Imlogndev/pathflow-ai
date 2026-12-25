@@ -24,6 +24,7 @@ import { AppThemeDefinition } from '../utils/themeEngine';
 import { ACCENT_STYLES } from '../utils/styles';
 import { getRoadmapStats } from '../utils/storage';
 import { getAiQuotaStatus } from '../utils/planLimits';
+import { getTodayKey } from '../utils/date';
 
 interface SidebarProps {
   account: UserAccount;
@@ -94,6 +95,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const [roadmapsExpanded, setRoadmapsExpanded] = useState(false);
   const [utilitiesExpanded, setUtilitiesExpanded] = useState(() =>
+    (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true) ||
     COMPACT_UTILITY_ITEMS.some((item) => item.id === activeTab)
   );
 
@@ -307,6 +309,63 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
         </div>
+
+        {/* Compact Today & Active Roadmap Progress Card (fills desktop sidebar gracefully) */}
+        {(() => {
+          const todayKey = getTodayKey();
+          const todayBlocks = appData.timelineBlocks.filter((b) => b.date === todayKey);
+          const doneToday = todayBlocks.filter((b) => b.completed).length;
+          const todayPct =
+            todayBlocks.length > 0 ? Math.round((doneToday / todayBlocks.length) * 100) : 0;
+          const activeRoadmap =
+            roadmaps.find((r) => r.id === selectedRoadmapId) ?? roadmaps[0] ?? null;
+          const rmStats = activeRoadmap ? getRoadmapStats(activeRoadmap) : null;
+          return (
+            <div
+              data-testid="sidebar-mini-progress"
+              className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/75 dark:bg-zinc-950/50 p-3 space-y-2.5"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                    Tiến độ hôm nay
+                  </span>
+                  <span className="font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+                    {doneToday}/{todayBlocks.length} việc
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                    style={{ width: `${todayPct}%` }}
+                  />
+                </div>
+              </div>
+
+              {activeRoadmap && rmStats && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectRoadmap(activeRoadmap.id);
+                    onChangeTab('roadmaps');
+                    onCloseMobile();
+                  }}
+                  className="w-full pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80 text-left group space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-500 dark:text-zinc-400">
+                    <span className="uppercase font-semibold tracking-wider">Lộ trình đang học</span>
+                    <span className="font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                      {rmStats.percent}%
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
+                    {activeRoadmap.title}
+                  </p>
+                </button>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Quản trị Admin — tách riêng ở cuối thanh điều hướng */}
         {account.role === 'admin' && (

@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ensureReadableThemeColors,
   getContrastRatio,
+  getSavedLastDarkThemeId,
+  getSavedLastLightThemeId,
   getThemePatternStyle,
   loadCustomThemes,
+  persistActiveThemeId,
+  resolveThemeById,
+  resolveToggledTheme,
   AppThemeDefinition,
 } from '../themeEngine';
 
@@ -124,5 +129,37 @@ describe('Theme Studio Fixes — Contrast >= 4.5:1, Legacy Theme Rescue & Distin
       expect(auroraStyle.backgroundImage).not.toBe(noneStyle.backgroundImage);
       expect(auroraStyle.backgroundImage).not.toBe(dotsStyle.backgroundImage);
     }
+  });
+
+  it('remembers exact Light <-> Dark theme pair (Matcha -> Obsidian -> Matcha, and Cyber Neon -> Matcha -> Cyber Neon)', () => {
+    const matcha = resolveThemeById('matcha');
+    expect(matcha.id).toBe('matcha');
+    expect(matcha.isDark).toBe(false);
+
+    // User selects Matcha (Light)
+    persistActiveThemeId('matcha');
+    expect(getSavedLastLightThemeId()).toBe('matcha');
+
+    // Toggle Light -> Dark (defaults to midnight Obsidian)
+    const darkTheme = resolveToggledTheme(matcha);
+    expect(darkTheme.id).toBe('midnight');
+    expect(darkTheme.isDark).toBe(true);
+    persistActiveThemeId(darkTheme.id);
+    expect(getSavedLastDarkThemeId()).toBe('midnight');
+
+    // Toggle Dark -> Light MUST return to Matcha (NOT Scrapbook!)
+    const backToLight = resolveToggledTheme(darkTheme);
+    expect(backToLight.id).toBe('matcha');
+    expect(backToLight.isDark).toBe(false);
+
+    // If user later chooses Cyber Neon (Dark), toggling Light -> Dark returns to Cyber Neon
+    const cyber = resolveThemeById('cyber-neon');
+    persistActiveThemeId(cyber.id);
+    expect(getSavedLastDarkThemeId()).toBe('cyber-neon');
+
+    const backLight2 = resolveToggledTheme(cyber);
+    expect(backLight2.id).toBe('matcha');
+    const backDark2 = resolveToggledTheme(backLight2);
+    expect(backDark2.id).toBe('cyber-neon');
   });
 });

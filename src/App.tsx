@@ -2851,6 +2851,7 @@ export function App() {
               onOpenSanctuary={(taskTitle, minutes) =>
                 setSanctuaryTarget({ open: true, taskTitle, minutes })
               }
+              onFocusSessionCompleted={handleFocusSessionCompleted}
               onApplySmartReplan={handleApplySmartReplan}
               canUndoSmartReplan={Boolean(smartReplanUndoSnapshot)}
               onUndoSmartReplan={handleUndoSmartReplan}
