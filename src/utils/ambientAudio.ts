@@ -1,4 +1,5 @@
 export type AmbientChannelId = 'rain' | 'brown' | 'alpha40' | 'cafe';
+export type ExtendedAmbientChannelId = AmbientChannelId | 'library' | 'snow';
 
 export interface AmbientChannelMeta {
   id: AmbientChannelId;
@@ -58,7 +59,7 @@ const KALIMBA_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
  */
 export class AmbientSoundEngine {
   private ctx: AudioContext | null = null;
-  private channels = new Map<AmbientChannelId, RunningChannel>();
+  private channels = new Map<ExtendedAmbientChannelId, RunningChannel>();
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -124,7 +125,7 @@ export class AmbientSoundEngine {
     return buffer;
   }
 
-  setChannelVolume(id: AmbientChannelId, volume: number): void {
+  setChannelVolume(id: ExtendedAmbientChannelId, volume: number): void {
     const clamped = Math.max(0, Math.min(1, volume));
     if (clamped <= 0.005) {
       this.stopChannel(id);
@@ -349,6 +350,179 @@ export class AmbientSoundEngine {
       return;
     }
 
+    // 'library': Quiet night library room tone + occasional soft paper-turn/pen-rustle burst
+    if (id === 'library') {
+      const src = ctx.createBufferSource();
+      src.buffer = this.createVelvetNoiseBuffer(ctx, 'brown');
+      src.loop = true;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 190;
+
+      const roomGain = ctx.createGain();
+      roomGain.gain.value = 0.45;
+      src.connect(lp);
+      lp.connect(roomGain);
+      roomGain.connect(masterGain);
+      src.start();
+
+      const activeRustles = new Set<AudioBufferSourceNode>();
+      const playPageRustle = () => {
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        const dur = 0.22;
+        const len = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const env = Math.sin((i / len) * Math.PI);
+          ch[i] = (Math.random() * 2 - 1) * env * 0.18;
+        }
+        const rustle = ctx.createBufferSource();
+        rustle.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1350;
+        bp.Q.value = 1.4;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.18, now);
+        rustle.connect(bp);
+        bp.connect(g);
+        g.connect(masterGain);
+        rustle.start(now);
+        activeRustles.add(rustle);
+        rustle.onended = () => {
+          activeRustles.delete(rustle);
+          try {
+            rustle.disconnect();
+            bp.disconnect();
+            g.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+      };
+      const timer = setInterval(playPageRustle, 9500);
+
+      this.channels.set(id, {
+        gain: masterGain,
+        maxGain,
+        stop: () => {
+          clearInterval(timer);
+          for (const r of activeRustles) {
+            try {
+              r.stop();
+              r.disconnect();
+            } catch {
+              // ignore
+            }
+          }
+          activeRustles.clear();
+          try {
+            src.stop();
+            src.disconnect();
+            lp.disconnect();
+            roomGain.disconnect();
+            masterGain.disconnect();
+          } catch {
+            // ignore
+          }
+        },
+      });
+      return;
+    }
+
+    // 'snow': Soft winter wind (bandpassed pink noise + slow gust LFO) + gentle warm hearth crackle
+    if (id === 'snow') {
+      const src = ctx.createBufferSource();
+      src.buffer = this.createVelvetNoiseBuffer(ctx, 'pink');
+      src.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 360;
+      bp.Q.value = 0.7;
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.06;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 120;
+      lfo.connect(lfoGain);
+      lfoGain.connect(bp.frequency);
+
+      src.connect(bp);
+      bp.connect(masterGain);
+      src.start();
+      lfo.start();
+
+      const activeCrackles = new Set<AudioBufferSourceNode>();
+      const playHearthPop = () => {
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        const len = Math.floor(ctx.sampleRate * 0.045);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const decay = Math.exp((-i / len) * 6);
+          ch[i] = (Math.random() * 2 - 1) * decay * 0.35;
+        }
+        const pop = ctx.createBufferSource();
+        pop.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 950;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.22, now);
+        pop.connect(hp);
+        hp.connect(g);
+        g.connect(masterGain);
+        pop.start(now);
+        activeCrackles.add(pop);
+        pop.onended = () => {
+          activeCrackles.delete(pop);
+          try {
+            pop.disconnect();
+            hp.disconnect();
+            g.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+      };
+      const timer = setInterval(playHearthPop, 2400);
+
+      this.channels.set(id, {
+        gain: masterGain,
+        maxGain,
+        stop: () => {
+          clearInterval(timer);
+          for (const c of activeCrackles) {
+            try {
+              c.stop();
+              c.disconnect();
+            } catch {
+              // ignore
+            }
+          }
+          activeCrackles.clear();
+          try {
+            src.stop();
+            lfo.stop();
+            src.disconnect();
+            lfo.disconnect();
+            lfoGain.disconnect();
+            bp.disconnect();
+            masterGain.disconnect();
+          } catch {
+            // ignore
+          }
+        },
+      });
+      return;
+    }
+
     // 'cafe': Calm Evening Pad + Gentle Kalimba Pentatonic Chimes
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass';
@@ -438,7 +612,7 @@ export class AmbientSoundEngine {
     });
   }
 
-  stopChannel(id: AmbientChannelId): void {
+  stopChannel(id: ExtendedAmbientChannelId): void {
     const ch = this.channels.get(id);
     if (ch) {
       ch.stop();

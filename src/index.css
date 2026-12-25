@@ -517,6 +517,29 @@ html {
   animation: pf-backdrop-fade 160ms ease-out backwards;
 }
 
+@keyframes pf-cheer-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.86);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.04);
+  }
+  80% {
+    opacity: 0.92;
+    transform: translate3d(0, -54px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -76px, 0) scale(0.95);
+  }
+}
+
+.pf-cheer-float {
+  animation: pf-cheer-float 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -528,7 +551,8 @@ html {
   .pf-menu-enter,
   .pf-modal-enter,
   .pf-view-enter,
-  .pf-backdrop-fade {
+  .pf-backdrop-fade,
+  .pf-cheer-float {
     animation: none !important;
   }
   *,

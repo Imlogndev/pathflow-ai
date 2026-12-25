@@ -6,6 +6,8 @@ export interface FocusPodMember {
   status: 'focusing' | 'break' | 'completed';
   sessionsDone: number;
   lastActiveAt: string;
+  petId?: 'lofi-cat' | 'matcha-fox' | 'night-owl';
+  petStage?: 1 | 2 | 3;
 }
 
 export interface FocusPodCheer {

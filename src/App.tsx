@@ -2894,6 +2894,7 @@ export function App() {
               onlineFriendsCount={onlineFriendsCount}
               presenceStatus={presenceStatus}
               onChangePresenceStatus={handleChangePresenceStatus}
+              companionPet={data.profile.companionPet}
               fullUnlock={isFullUnlocked}
               onConsumedInitialRoom={() => setInitialPodCode(null)}
               onSessionCompleted={(mins, roomName, earnedPoints) =>
