@@ -404,6 +404,8 @@ export function App() {
   );
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Track dates where 100%-day confetti already fired (must stay before early returns per Rules of Hooks!)
+  const celebratedAllDoneDaysRef = useRef<Set<string>>(new Set());
 
   const [blockDraft, setBlockDraft] = useState<BlockModalDraft | null>(null);
   const [hangoutModalOpen, setHangoutModalOpen] = useState(false);
@@ -1669,9 +1671,6 @@ export function App() {
     });
     if (earnedMsg) showToast(earnedMsg);
   };
-
-  // Track dates where 100%-day confetti already fired (prevents spam on tick/untick loops)
-  const celebratedAllDoneDaysRef = useRef<Set<string>>(new Set());
 
   // --- Timeline handlers ---
   const handleToggleBlockComplete = (blockId: string) => {
