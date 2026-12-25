@@ -110,17 +110,14 @@ describe('Backup/Restore UI placement', () => {
     expect(profileSrc).toContain('saved-local-backups-list');
     expect(profileSrc).toContain('Khôi phục bản này');
 
-    // Friends always visible in Sidebar + Guest button is Đăng nhập + Admin separated at bottom
-    expect(sidebarSrc).toContain('sidebar-friends-btn');
-    expect(sidebarSrc).toContain('sidebar-guest-signin-btn');
-    expect(sidebarSrc).toContain('sidebar-admin-btn');
-
-    // Mobile Friends button at top of OverviewView
-    const overviewSrc = readFileSync(
-      resolve(process.cwd(), 'src/components/OverviewView.tsx'),
+    // Batch 1: Friends & Guest Sign-In moved to TopRightAccountBar (no duplicate buttons in Sidebar/Overview); Admin remains at bottom of Sidebar
+    const topRightSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/TopRightAccountBar.tsx'),
       'utf8'
     );
-    expect(overviewSrc).toContain('mobile-friends-btn');
+    expect(topRightSrc).toContain('topbar-friends-btn');
+    expect(topRightSrc).toContain('avatar-menu-guest-signin');
+    expect(sidebarSrc).toContain('sidebar-admin-btn');
 
     // AuthScreen hides Google button & yellow panel when Google provider is disabled
     const authSrc = readFileSync(

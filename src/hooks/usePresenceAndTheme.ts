@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppData, SystemAnnouncement, UserAccount } from '../types';
 import {
   AppThemeDefinition,
@@ -15,10 +15,17 @@ import {
   clearPendingFriendInvite,
   extractFriendInviteFromWindow,
   FriendConnection,
+  GlobalPresenceHandle,
   loadFriendsList,
   OnlinePresencePeer,
   subscribeGlobalPresence,
 } from '../services/friendsService';
+import {
+  loadUserPresenceStatus,
+  saveUserPresenceStatus,
+  subscribePresenceStatusChanges,
+  UserPresenceStatus,
+} from '../utils/presenceStatus';
 import { fetchCloudAnnouncement } from '../services/cloudService';
 import { loadLocalAnnouncement, shouldSubscribePresence } from '../utils/accounts';
 import {
@@ -52,10 +59,18 @@ export function usePresenceAndTheme(params: {
   const [pinnedThemeIds, setPinnedThemeIds] = useState<string[]>(() => loadPinnedThemeIds());
   const [friends, setFriends] = useState<FriendConnection[]>([]);
   const [onlinePeers, setOnlinePeers] = useState<OnlinePresencePeer[]>([]);
+  const [presenceStatus, setPresenceStatus] = useState<UserPresenceStatus>(() =>
+    loadUserPresenceStatus(activeAccount?.id)
+  );
   const [activeStudyRoom, setActiveStudyRoom] = useState<{
     roomCode: string;
     roomName: string;
   } | null>(null);
+  const presenceHandleRef = useRef<GlobalPresenceHandle | null>(null);
+  const presenceStatusRef = useRef<UserPresenceStatus>(presenceStatus);
+  presenceStatusRef.current = presenceStatus;
+  const activeStudyRoomRef = useRef(activeStudyRoom);
+  activeStudyRoomRef.current = activeStudyRoom;
   const [announcement, setAnnouncement] = useState<SystemAnnouncement | null>(() =>
     isCloud ? null : loadLocalAnnouncement()
   );
@@ -82,11 +97,26 @@ export function usePresenceAndTheme(params: {
     void syncNativeStatusBar(activeTheme.isDark ? 'dark' : 'light');
   }, [activeAccount?.id, activeTheme]);
 
+  // Restore persisted presence status on account change & sync instantly across tabs
+  useEffect(() => {
+    if (!activeAccount) {
+      setPresenceStatus('online');
+      return;
+    }
+    const restored = loadUserPresenceStatus(activeAccount.id);
+    setPresenceStatus(restored);
+    return subscribePresenceStatusChanges(activeAccount.id, (nextStatus) => {
+      setPresenceStatus(nextStatus);
+      void presenceHandleRef.current?.updatePresence(nextStatus, activeStudyRoomRef.current);
+    });
+  }, [activeAccount?.id]);
+
   // Sync Friends list & subscribe to global presence (scoped to stable account primitives)
   useEffect(() => {
     if (!activeAccount) {
       setFriends([]);
       setOnlinePeers([]);
+      presenceHandleRef.current = null;
       return;
     }
     setFriends(loadFriendsList(activeAccount.id));
@@ -103,12 +133,42 @@ export function usePresenceAndTheme(params: {
 
     if (!shouldSubscribePresence(activeAccount)) {
       setOnlinePeers([]);
+      presenceHandleRef.current = null;
       return;
     }
 
-    return subscribeGlobalPresence(activeAccount, activeStudyRoom, setOnlinePeers);
+    const initialStatus = loadUserPresenceStatus(activeAccount.id);
+    const handle = subscribeGlobalPresence(
+      activeAccount,
+      activeStudyRoomRef.current,
+      setOnlinePeers,
+      initialStatus
+    );
+    presenceHandleRef.current = handle;
+    return () => {
+      handle.unsubscribe();
+      if (presenceHandleRef.current === handle) {
+        presenceHandleRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeAccount?.id, activeAccount?.username, activeStudyRoom?.roomCode, activeStudyRoom?.roomName]);
+  }, [activeAccount?.id, activeAccount?.username]);
+
+  // Push status or room changes to the active global presence channel immediately (triggers untrack when invisible)
+  useEffect(() => {
+    void presenceHandleRef.current?.updatePresence(presenceStatus, activeStudyRoom);
+  }, [presenceStatus, activeStudyRoom?.roomCode, activeStudyRoom?.roomName]);
+
+  const handleChangePresenceStatus = useCallback(
+    (nextStatus: UserPresenceStatus) => {
+      setPresenceStatus(nextStatus);
+      if (activeAccount?.id) {
+        saveUserPresenceStatus(activeAccount.id, nextStatus);
+      }
+      void presenceHandleRef.current?.updatePresence(nextStatus, activeStudyRoomRef.current);
+    },
+    [activeAccount?.id]
+  );
 
   // Schedule or cancel PathFlow Native Android/iOS reminders (never auto-requests permission!)
   useEffect(() => {
@@ -163,6 +223,8 @@ export function usePresenceAndTheme(params: {
     friends,
     setFriends,
     onlinePeers,
+    presenceStatus,
+    handleChangePresenceStatus,
     activeStudyRoom,
     setActiveStudyRoom,
     announcement,

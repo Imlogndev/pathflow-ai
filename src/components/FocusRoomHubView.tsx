@@ -71,6 +71,7 @@ import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sou
 import { plantOnAllUserDuoIslands } from '../utils/duoIsland';
 import { launchCelebrationConfetti } from '../utils/confetti';
 import { supabase } from '../services/supabaseClient';
+import type { UserPresenceStatus } from '../utils/presenceStatus';
 
 export interface FeaturedRoomPreset {
   code: string;
@@ -164,6 +165,8 @@ interface FocusRoomHubViewProps {
   initialRoomCode?: string | null;
   onlinePeers?: OnlinePresencePeer[];
   onlineFriendsCount?: number;
+  presenceStatus?: UserPresenceStatus;
+  onChangePresenceStatus?: (next: UserPresenceStatus) => void;
   fullUnlock?: boolean;
   onConsumedInitialRoom?: () => void;
   onSessionCompleted: (minutes: number, roomName: string, earnedPoints?: number) => void;
@@ -180,6 +183,8 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   initialRoomCode,
   onlinePeers = [],
   onlineFriendsCount = 0,
+  presenceStatus = 'online',
+  onChangePresenceStatus,
   fullUnlock = false,
   onConsumedInitialRoom,
   onSessionCompleted,
@@ -189,6 +194,8 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   onActiveRoomChange,
   onNotify,
 }) => {
+  const presenceStatusRef = useRef<UserPresenceStatus>(presenceStatus);
+  presenceStatusRef.current = presenceStatus;
   const favoritesKey = `${FAVORITES_STORAGE_KEY}_${account.id}`;
   const [lobbyTab, setLobbyTab] = useState<'featured' | 'favorites' | 'create'>('featured');
   const [favorites, setFavorites] = useState<string[]>(() => {
@@ -645,12 +652,14 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
         if (status === 'SUBSCRIBED') {
           setRealtimeConnected(true);
           try {
-            await ch.track({
-              id: account.id,
-              name: account.displayName,
-              sessionsDone: myMember.sessionsDone,
-              joinedAt: new Date().toISOString(),
-            });
+            if (presenceStatusRef.current !== 'invisible') {
+              await ch.track({
+                id: account.id,
+                name: account.displayName,
+                sessionsDone: myMember.sessionsDone,
+                joinedAt: new Date().toISOString(),
+              });
+            }
             await ch.send({
               type: 'broadcast',
               event: 'sync_request',
@@ -675,6 +684,27 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       setRealtimeConnected(false);
     };
   }, [activePod?.code, account.id, account.displayName]);
+
+  // Immediately untrack or re-track Focus Room presence when user toggles Invisible status (no reload!)
+  useEffect(() => {
+    const ch = channelRef.current;
+    if (!ch || !activePod || !realtimeConnected) return;
+    if (presenceStatus === 'invisible') {
+      void ch.untrack().catch(() => {});
+    } else {
+      const existingSessions =
+        activePod.members.find((m) => m.id === account.id)?.sessionsDone ?? 0;
+      void ch
+        .track({
+          id: account.id,
+          name: account.displayName,
+          sessionsDone: existingSessions,
+          joinedAt: new Date().toISOString(),
+        })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presenceStatus, realtimeConnected, activePod?.code]);
 
   // Wall-clock shared countdown tick (immune to background tab throttling & cheer re-renders)
   const activeTimerEndsAt = activePod?.timerEndsAt ?? null;
@@ -1010,6 +1040,28 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Clear notice when user is in Invisible status inside Focus Room */}
+            {presenceStatus === 'invisible' && (
+              <div
+                data-testid="focus-room-invisible-notice"
+                className="rounded-xl border border-amber-400/35 bg-amber-500/12 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100"
+              >
+                <span>
+                  Bạn đang ở trạng thái <strong>Ẩn</strong> — người khác trong phòng hiện{' '}
+                  <strong>không thấy</strong> bạn đang học. Đổi trạng thái nếu muốn hiện diện cùng mọi người.
+                </span>
+                {onChangePresenceStatus && (
+                  <button
+                    type="button"
+                    onClick={() => onChangePresenceStatus('online')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-[11px] whitespace-nowrap transition-colors"
+                  >
+                    Đổi sang Trực tuyến
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Optional Camera Warning Banner (Graceful like Reference #2) */}
             {cameraError && stageMode === 'camera' && (
@@ -1708,6 +1760,26 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     <div className="pf-view-enter max-w-6xl mx-auto space-y-5">
       {/* Dark GenZ Lobby Header Shell */}
       <section className="rounded-3xl border border-zinc-800 bg-[#0d111a] text-white p-5 sm:p-6 shadow-[0_24px_75px_-28px_rgba(2,6,23,0.75)] space-y-5">
+        {presenceStatus === 'invisible' && (
+          <div
+            data-testid="focus-room-invisible-notice"
+            className="rounded-2xl border border-amber-400/35 bg-amber-500/12 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-amber-100"
+          >
+            <span>
+              Bạn đang ở trạng thái <strong>Ẩn</strong> — khi vào phòng, người khác sẽ{' '}
+              <strong>không thấy</strong> bạn đang học (chỉ thấy khi bạn đổi sang Trực tuyến / Bận / Vắng).
+            </span>
+            {onChangePresenceStatus && (
+              <button
+                type="button"
+                onClick={() => onChangePresenceStatus('online')}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-[11px] whitespace-nowrap transition-colors"
+              >
+                Đổi sang Trực tuyến
+              </button>
+            )}
+          </div>
+        )}
         {/* Top Navigation & Quick Actions */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">

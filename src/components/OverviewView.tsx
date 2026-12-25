@@ -12,7 +12,6 @@ import {
   Command,
   Play,
   Flame,
-  Palette,
   RefreshCw,
 } from 'lucide-react';
 import {
@@ -126,11 +125,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   canUndoSmartReplan = false,
   onUndoSmartReplan,
   onOpenVoiceReplanner,
-  onOpenThemeStudio,
-  onOpenFriends,
   onOpenDuoIsland,
-  onlineFriendsCount = 0,
-  totalFriendsCount = 0,
   fullUnlockGarden = false,
   availablePoints = 0,
   onUpdateCompanionPet,
@@ -427,18 +422,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             )}
 
-            {onOpenFriends && (
-              <button
-                type="button"
-                data-testid="mobile-friends-btn"
-                onClick={onOpenFriends}
-                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-[11px] font-semibold border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Bạn bè ({totalFriendsCount})
-              </button>
-            )}
-
             {/* Shared Island Pet Button (56px mobile, 88px desktop — vector drawing scales inside) */}
             <button
               type="button"
@@ -677,26 +660,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 ? `${primaryDuoIsland.name} · ${primaryDuoIsland.streakDays}🔥`
                 : 'Đảo Chung'}
             </span>
-          </button>
-        )}
-        {onOpenFriends && (
-          <button
-            type="button"
-            onClick={onOpenFriends}
-            className="pf-btn-outline px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>{onlineFriendsCount > 0 ? `${onlineFriendsCount} bạn online` : 'Bạn bè'}</span>
-          </button>
-        )}
-        {onOpenThemeStudio && (
-          <button
-            type="button"
-            onClick={onOpenThemeStudio}
-            className="pf-btn-outline px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Palette className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Đổi Theme</span>
           </button>
         )}
         {onOpenCommandPalette && (

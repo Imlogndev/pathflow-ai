@@ -19,6 +19,7 @@ import {
   removeFriendConnection,
 } from '../services/friendsService';
 import { ACCENT_STYLES } from '../utils/styles';
+import { getPresenceStatusMeta } from '../utils/presenceStatus';
 import { Modal } from './Modal';
 
 interface FriendsModalProps {
@@ -187,6 +188,7 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
               {onlineFriends.map((fr) => {
                 const live = onlineByUsername.get(fr.username)!;
                 const av = ACCENT_STYLES[live.avatarColor] || ACCENT_STYLES.indigo;
+                const statusMeta = getPresenceStatusMeta(live.presenceStatus || 'online');
                 return (
                   <div
                     key={fr.username}
@@ -199,17 +201,20 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
                         >
                           {live.displayName.slice(0, 2).toUpperCase()}
                         </div>
-                        <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900" />
+                        <span
+                          title={statusMeta.label}
+                          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ${statusMeta.dotClass} border-2 border-white dark:border-zinc-900`}
+                        />
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
                           {live.displayName}{' '}
                           <span className="font-normal text-zinc-400">@{fr.username}</span>
                         </p>
-                        <p className="text-[11px] text-emerald-700 dark:text-emerald-300 truncate">
+                        <p className={`text-[11px] truncate ${live.roomCode ? 'text-violet-700 dark:text-violet-300' : statusMeta.textClass}`}>
                           {live.roomCode
-                            ? `🟣 Đang học trong ${live.roomName || live.roomCode}`
-                            : '🟢 Đang trực tuyến trên PathFlow'}
+                            ? `Đang học trong ${live.roomName || live.roomCode} · ${statusMeta.label}`
+                            : `${statusMeta.label} trên PathFlow`}
                         </p>
                       </div>
                     </div>

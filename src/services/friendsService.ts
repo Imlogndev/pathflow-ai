@@ -1,4 +1,5 @@
 import { AccentColor, UserAccount } from '../types';
+import { isValidPresenceStatus, UserPresenceStatus } from '../utils/presenceStatus';
 import { supabase } from './supabaseClient';
 
 export interface FriendConnection {
@@ -14,6 +15,7 @@ export interface OnlinePresencePeer {
   displayName: string;
   avatarColor: AccentColor;
   status: 'online' | 'studying';
+  presenceStatus?: UserPresenceStatus;
   roomCode?: string;
   roomName?: string;
   lastSeenAt: string;
@@ -125,22 +127,60 @@ export function removeFriendConnection(userId: string, username: string): Friend
   return next;
 }
 
+export interface GlobalPresenceHandle {
+  updatePresence: (
+    nextStatus: UserPresenceStatus,
+    nextStudyContext: { roomCode?: string; roomName?: string } | null
+  ) => Promise<void>;
+  unsubscribe: () => void;
+}
+
 export function subscribeGlobalPresence(
   account: UserAccount,
-  studyContext: { roomCode?: string; roomName?: string } | null,
-  onPeersUpdated: (peers: OnlinePresencePeer[]) => void
-): () => void {
+  initialStudyContext: { roomCode?: string; roomName?: string } | null,
+  onPeersUpdated: (peers: OnlinePresencePeer[]) => void,
+  initialPresenceStatus: UserPresenceStatus = 'online'
+): GlobalPresenceHandle {
   if (!supabase) {
     onPeersUpdated([]);
-    return () => {};
+    return {
+      updatePresence: async () => {},
+      unsubscribe: () => {},
+    };
   }
 
   let cancelled = false;
+  let subscribed = false;
+  let currentStatus: UserPresenceStatus = initialPresenceStatus;
+  let currentContext = initialStudyContext;
+
   const channel = supabase.channel('pathflow-global-presence', {
     config: {
       presence: { key: account.id },
     },
   });
+
+  const syncSelfPresence = async () => {
+    if (cancelled || !subscribed) return;
+    try {
+      if (currentStatus === 'invisible') {
+        await channel.untrack();
+        return;
+      }
+      await channel.track({
+        userId: account.id,
+        username: normalizeFriendUsername(account.username),
+        displayName: account.displayName,
+        avatarColor: account.avatarColor,
+        presenceStatus: currentStatus,
+        roomCode: currentContext?.roomCode || null,
+        roomName: currentContext?.roomName || null,
+        lastSeenAt: new Date().toISOString(),
+      });
+    } catch {
+      // ignore realtime transient errors
+    }
+  };
 
   const extractPeers = () => {
     if (cancelled) return;
@@ -155,12 +195,17 @@ export function subscribeGlobalPresence(
           | undefined) ?? (entries[0] as Record<string, unknown>);
       if (!entry || typeof entry.username !== 'string') continue;
       if (entry.userId === account.id) continue;
+      const peerPresence: UserPresenceStatus = isValidPresenceStatus(entry.presenceStatus)
+        ? entry.presenceStatus
+        : 'online';
+      if (peerPresence === 'invisible') continue;
       list.push({
         userId: String(entry.userId || entry.username),
         username: normalizeFriendUsername(String(entry.username)),
         displayName: String(entry.displayName || entry.username),
         avatarColor: (entry.avatarColor as AccentColor) || 'indigo',
         status: entry.roomCode ? 'studying' : 'online',
+        presenceStatus: peerPresence,
         roomCode: typeof entry.roomCode === 'string' ? entry.roomCode : undefined,
         roomName: typeof entry.roomName === 'string' ? entry.roomName : undefined,
         lastSeenAt: String(entry.lastSeenAt || new Date().toISOString()),
@@ -176,28 +221,24 @@ export function subscribeGlobalPresence(
   channel.subscribe(async (status) => {
     if (cancelled) return;
     if (status === 'SUBSCRIBED') {
-      try {
-        await channel.track({
-          userId: account.id,
-          username: normalizeFriendUsername(account.username),
-          displayName: account.displayName,
-          avatarColor: account.avatarColor,
-          roomCode: studyContext?.roomCode || null,
-          roomName: studyContext?.roomName || null,
-          lastSeenAt: new Date().toISOString(),
-        });
-      } catch {
-        // ignore
-      }
+      subscribed = true;
+      await syncSelfPresence();
     }
   });
 
-  return () => {
-    cancelled = true;
-    try {
-      supabase?.removeChannel(channel);
-    } catch {
-      // ignore
-    }
+  return {
+    updatePresence: async (nextStatus, nextStudyContext) => {
+      currentStatus = nextStatus;
+      currentContext = nextStudyContext;
+      await syncSelfPresence();
+    },
+    unsubscribe: () => {
+      cancelled = true;
+      try {
+        supabase?.removeChannel(channel);
+      } catch {
+        // ignore
+      }
+    },
   };
 }

@@ -172,7 +172,9 @@ import {
 import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
+import { TopRightAccountBar } from './components/TopRightAccountBar';
 import { PathFlowLogo } from './components/PathFlowLogo';
+import { countOnlineFriends } from './utils/presenceStatus';
 import { OverviewView } from './components/OverviewView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
 import { Modal } from './components/Modal';
@@ -559,6 +561,8 @@ export function App() {
     friends,
     setFriends,
     onlinePeers,
+    presenceStatus,
+    handleChangePresenceStatus,
     setActiveStudyRoom,
     announcement,
     setAnnouncement,
@@ -2440,9 +2444,27 @@ export function App() {
   const isFullUnlocked =
     isAdminOrTesterAccount(activeAccount, data.rewards) ||
     Boolean(data.rewards?.unlockedAllGarden);
-  const onlineFriendsCount = friends.filter((f) =>
-    onlinePeers.some((p) => p.username === f.username)
-  ).length;
+  const onlineFriendsCount = countOnlineFriends(
+    friends,
+    onlinePeers,
+    isGuestAccount(activeAccount)
+  );
+  const rewardsSnapshot = ensureRewardsState(data.rewards);
+  const handleGuestSignInPrompt = () => {
+    guestCarryoverDataRef.current = data;
+    markGuestCarryoverPending();
+    setActiveAccount(null);
+    setData(null);
+    setAuthInitialMode('login');
+    setAuthGateView('auth');
+  };
+  const handleOpenBackupFromMenu = () => {
+    setActiveTab('profile');
+    setTimeout(() => {
+      const el = document.querySelector('[data-testid="data-backup-section"]');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 180);
+  };
 
   return (
     <div className="pf-workspace-shell min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
@@ -2482,78 +2504,127 @@ export function App() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile topbar with Capacitor Edge-to-Edge Safe-Area */}
-        <header className="lg:hidden sticky top-0 z-30 pf-safe-top min-h-14 px-4 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        {/* Unified sticky topbar (Mobile + Desktop) — no transform so Avatar Menu right-0 never clips */}
+        <header className="sticky top-0 z-30 pf-safe-top min-h-14 px-3 sm:px-6 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="lg:hidden min-w-[44px] min-h-[44px] -ml-1.5 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               aria-label="Mở menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-1.5">
+            <div className="lg:hidden flex items-center gap-1.5 min-w-0">
               <PathFlowLogo size={26} />
-              <span className="text-sm font-semibold">PathFlow</span>
+              <span className="text-sm font-semibold truncate">PathFlow</span>
+            </div>
+            <div className="hidden lg:flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {activeTab === 'overview'
+                  ? 'Hôm nay'
+                  : activeTab === 'timeline'
+                  ? 'Lịch'
+                  : activeTab === 'study-studio'
+                  ? 'Ôn tập'
+                  : activeTab === 'profile'
+                  ? 'Tôi'
+                  : activeTab === 'focus-rooms'
+                  ? 'Focus Room'
+                  : activeTab === 'tree-studio'
+                  ? 'Đảo Cây'
+                  : activeTab === 'roadmaps'
+                  ? 'Lộ trình'
+                  : activeTab === 'ai-coach'
+                  ? 'AI Cố vấn'
+                  : activeTab === 'import'
+                  ? 'Quét TKB'
+                  : activeTab === 'library'
+                  ? 'Kho mẫu'
+                  : activeTab === 'rewards'
+                  ? 'Thưởng'
+                  : 'Quản trị Admin'}
+              </span>
             </div>
           </div>
 
-          {/* Single "+" button opening a clearly labeled quick-action menu (preserves all 3 actions) */}
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileQuickMenuOpen((v) => !v)}
-              aria-expanded={mobileQuickMenuOpen}
-              aria-haspopup="menu"
-              aria-label="Mở menu tác vụ nhanh"
-              data-testid="mobile-quick-add-btn"
-              className="min-w-[44px] min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 !bg-zinc-900 !text-white dark:!bg-zinc-100 dark:!text-zinc-900 flex items-center justify-center shadow-xs"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Single "+" button on mobile opening quick-action menu */}
+            <div className="relative lg:hidden shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileQuickMenuOpen((v) => !v)}
+                aria-expanded={mobileQuickMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Mở menu tác vụ nhanh"
+                data-testid="mobile-quick-add-btn"
+                className="min-w-[44px] min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 !bg-zinc-900 !text-white dark:!bg-zinc-100 dark:!text-zinc-900 flex items-center justify-center shadow-xs"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
 
-            {mobileQuickMenuOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setMobileQuickMenuOpen(false)}
-                />
-                <div className="pf-modal-enter absolute right-0 mt-2 w-56 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileQuickMenuOpen(false);
-                      setCommandPaletteOpen(true);
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between"
-                  >
-                    <span>Thêm nhanh / Lệnh nhanh</span>
-                    <span className="text-[10px] font-mono text-zinc-400">Ctrl+K</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileQuickMenuOpen(false);
-                      setActiveTab('import');
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    Nhập lịch / Quét TKB (AI)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileQuickMenuOpen(false);
-                      setActiveTab('ai-coach');
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
-                  >
-                    AI Cố vấn học tập
-                  </button>
-                </div>
-              </>
-            )}
+              {mobileQuickMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setMobileQuickMenuOpen(false)}
+                  />
+                  <div className="pf-modal-enter absolute right-0 mt-2 w-56 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-40 space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileQuickMenuOpen(false);
+                        setCommandPaletteOpen(true);
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between"
+                    >
+                      <span>Thêm nhanh / Lệnh nhanh</span>
+                      <span className="text-[10px] font-mono text-zinc-400">Ctrl+K</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileQuickMenuOpen(false);
+                        setActiveTab('import');
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      Nhập lịch / Quét TKB (AI)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileQuickMenuOpen(false);
+                        setActiveTab('ai-coach');
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                    >
+                      AI Cố vấn học tập
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Top-Right Friends Button + Avatar Menu (with 4 Presence Statuses) */}
+            <TopRightAccountBar
+              account={activeAccount}
+              streakDays={rewardsSnapshot.streakDays}
+              presenceStatus={presenceStatus}
+              onChangePresenceStatus={handleChangePresenceStatus}
+              onlineFriendsCount={onlineFriendsCount}
+              totalFriendsCount={friends.length}
+              activeTheme={activeTheme}
+              syncMode={shouldUseCloudSync(isCloud, activeAccount) ? 'cloud' : 'local'}
+              syncStatus={syncStatus}
+              onOpenFriends={() => setFriendsModalOpen(true)}
+              onOpenStreak={() => setActiveTab('rewards')}
+              onOpenProfile={() => setActiveTab('profile')}
+              onOpenThemeStudio={() => setThemeStudioOpen(true)}
+              onOpenBackup={handleOpenBackupFromMenu}
+              onGuestSignIn={handleGuestSignInPrompt}
+              onLogout={handleLogout}
+            />
           </div>
         </header>
 
@@ -2776,6 +2847,8 @@ export function App() {
               initialRoomCode={initialPodCode}
               onlinePeers={onlinePeers}
               onlineFriendsCount={onlineFriendsCount}
+              presenceStatus={presenceStatus}
+              onChangePresenceStatus={handleChangePresenceStatus}
               fullUnlock={isFullUnlocked}
               onConsumedInitialRoom={() => setInitialPodCode(null)}
               onSessionCompleted={(mins, roomName, earnedPoints) =>
