@@ -3281,6 +3281,7 @@ export function App() {
             account={activeAccount}
             profile={data.profile}
             blocks={data.timelineBlocks}
+            roadmaps={data.roadmaps}
             selectedDate={selectedDate}
             onNotify={showToast}
           />

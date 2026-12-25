@@ -1,10 +1,16 @@
-import React, { useMemo } from 'react';
-import { Download, Sparkles, Brain, Heart, Briefcase, BookOpen } from 'lucide-react';
-import { TimelineBlock, UserAccount, UserLifestyleProfile } from '../types';
-import { formatDurationVi, formatShortDateVi, getWeekDates } from '../utils/date';
-import { getTotalShields, loadStreakFreezeState } from '../utils/streakFreeze';
-import { calculatePillarBreakdown } from '../utils/scheduler';
-import { getStudyProtocolMeta } from '../data/scienceMethods';
+import React, { useMemo, useState } from 'react';
+import { BookOpen, Clock, Download, Info, Share2, Sparkles } from 'lucide-react';
+import { Roadmap, TimelineBlock, UserAccount, UserLifestyleProfile } from '../types';
+import { getWeekDates } from '../utils/date';
+import { loadFocusGarden } from '../utils/focusGarden';
+import { loadStudyPacks } from '../services/studyStudioService';
+import {
+  computeWeeklyStoryStats,
+  downloadWeeklyStoryPng,
+  renderWeeklyStoryCanvas,
+  shareWeeklyStoryCard,
+} from '../utils/weeklyStoryCard';
+import { IslandPetAvatar } from './IslandPetAvatar';
 import { Modal } from './Modal';
 
 interface WeeklyWrappedModalProps {
@@ -13,6 +19,7 @@ interface WeeklyWrappedModalProps {
   account: UserAccount;
   profile: UserLifestyleProfile;
   blocks: TimelineBlock[];
+  roadmaps?: Roadmap[];
   selectedDate: string;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
@@ -23,309 +30,193 @@ export const WeeklyWrappedModal: React.FC<WeeklyWrappedModalProps> = ({
   account,
   profile,
   blocks,
+  roadmaps = [],
   selectedDate,
   onNotify,
 }) => {
+  const [busyAction, setBusyAction] = useState<'download' | 'share' | null>(null);
+
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
-  const weekSet = useMemo(() => new Set(weekDates), [weekDates]);
-  const weekBlocks = useMemo(
-    () => blocks.filter((b) => weekSet.has(b.date)),
-    [blocks, weekSet]
-  );
-  const breakdown = useMemo(
-    () => calculatePillarBreakdown(blocks, weekDates, profile),
-    [blocks, weekDates, profile]
-  );
 
-  const protocol = getStudyProtocolMeta(profile.studyMethod);
-  const socialCount = weekBlocks.filter((b) => b.category === 'social').length;
-  const srsCount = weekBlocks.filter((b) => b.scienceTag?.includes('Spaced')).length;
-  const completedCount = weekBlocks.filter((b) => b.completed).length;
-
-  const badgeTitle =
-    breakdown.balanceScore >= 85
-      ? 'Bậc thầy Cân bằng 4 Trụ cột'
-      : breakdown.balanceScore >= 70
-      ? 'Nhịp học & sống bền vững'
-      : 'Đang tối ưu hóa năng lượng';
-
-  const handleDownloadStoryPng = (aspect: 'feed' | 'story916' = 'story916') => {
-    const isVerticalStory = aspect === 'story916';
-    const W = 1080;
-    const H = isVerticalStory ? 1920 : 1350;
-    const yOffset = isVerticalStory ? 180 : 0;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Background gradient
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#09090b');
-    bg.addColorStop(0.5, '#1e1b4b');
-    bg.addColorStop(1, '#0f172a');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle decorative glow circles
-    const glow1 = ctx.createRadialGradient(880, 220 + yOffset * 0.4, 20, 880, 220 + yOffset * 0.4, 420);
-    glow1.addColorStop(0, 'rgba(99, 102, 241, 0.38)');
-    glow1.addColorStop(1, 'rgba(99, 102, 241, 0)');
-    ctx.fillStyle = glow1;
-    ctx.fillRect(0, 0, W, H);
-
-    const glow2 = ctx.createRadialGradient(200, H - 260, 20, 200, H - 260, 400);
-    glow2.addColorStop(0, 'rgba(236, 72, 153, 0.28)');
-    glow2.addColorStop(1, 'rgba(236, 72, 153, 0)');
-    ctx.fillStyle = glow2;
-    ctx.fillRect(0, 0, W, H);
-
-    // Header badge
-    ctx.fillStyle = '#a5b4fc';
-    ctx.font = '600 28px Inter, system-ui, sans-serif';
-    ctx.fillText('PATHFLOW AI · WEEKLY WRAPPED', 84, 110 + yOffset);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 58px Inter, system-ui, sans-serif';
-    ctx.fillText(`Tuần của ${account.displayName}`, 84, 190 + yOffset);
-
-    ctx.fillStyle = '#a1a1aa';
-    ctx.font = '500 28px Inter, system-ui, sans-serif';
-    ctx.fillText(
-      `${formatShortDateVi(weekDates[0])} → ${formatShortDateVi(weekDates[6])} · ${protocol.shortLabel}`,
-      84,
-      244 + yOffset
-    );
-
-    // Score card box
-    const drawRoundedRect = (x: number, y: number, w: number, h: number, r: number) => {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
-    };
-
-    drawRoundedRect(84, 300 + yOffset, 912, 250, 32);
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = '#c7d2fe';
-    ctx.font = '600 26px Inter, system-ui, sans-serif';
-    ctx.fillText('ĐIỂM CÂN BẰNG 4 TRỤ CỘT', 130, 368 + yOffset);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 112px Inter, system-ui, sans-serif';
-    ctx.fillText(`${breakdown.balanceScore}`, 130, 488 + yOffset);
-    ctx.fillStyle = '#71717a';
-    ctx.font = '600 44px Inter, system-ui, sans-serif';
-    ctx.fillText('/100', 295, 484 + yOffset);
-
-    ctx.fillStyle = '#34d399';
-    ctx.font = '600 30px Inter, system-ui, sans-serif';
-    ctx.fillText(badgeTitle, 450, 445 + yOffset);
-    ctx.fillStyle = '#d4d4d8';
-    ctx.font = '400 24px Inter, system-ui, sans-serif';
-    ctx.fillText(`Quy tắc 70% · ${completedCount}/${weekBlocks.length} khung giờ hoàn thành`, 450, 492 + yOffset);
-
-    // 4 Stat Tiles (2x2)
-    const tiles = [
-      {
-        label: 'HỌC TẬP & PHÁT TRIỂN',
-        value: formatDurationVi(breakdown.minutes.study),
-        sub: `${srsCount} phiên Spaced +24h`,
-        color: '#818cf8',
-      },
-      {
-        label: 'CÔNG VIỆC & THU NHẬP',
-        value: formatDurationVi(breakdown.minutes.income),
-        sub: `${breakdown.shiftsScheduled} ca làm / phiên việc`,
-        color: '#34d399',
-      },
-      {
-        label: 'SINH HOẠT & ĐI CHƠI',
-        value: formatDurationVi(breakdown.minutes.life),
-        sub: `${socialCount} buổi hẹn hò / đi chơi`,
-        color: '#f472b6',
-      },
-      {
-        label: 'NGHỈ NGƠI PHỤC HỒI',
-        value: formatDurationVi(breakdown.minutes.rest),
-        sub: 'Power Nap 20p & Sleep Anchor',
-        color: '#38bdf8',
-      },
-    ];
-
-    tiles.forEach((tile, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const x = 84 + col * 472;
-      const y = 595 + yOffset + row * (isVerticalStory ? 280 : 255);
-
-      drawRoundedRect(x, y, 440, isVerticalStory ? 245 : 225, 28);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.fillStyle = tile.color;
-      ctx.font = '700 22px Inter, system-ui, sans-serif';
-      ctx.fillText(tile.label, x + 36, y + 60);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 54px Inter, system-ui, sans-serif';
-      ctx.fillText(tile.value, x + 36, y + 140);
-
-      ctx.fillStyle = '#a1a1aa';
-      ctx.font = '500 23px Inter, system-ui, sans-serif';
-      ctx.fillText(tile.sub, x + 36, y + 194);
+  const stats = useMemo(() => {
+    const studyPacks = loadStudyPacks(account.id);
+    const gardenTrees = loadFocusGarden(account.id);
+    return computeWeeklyStoryStats({
+      blocks,
+      roadmaps,
+      studyPacks,
+      gardenTrees,
+      profile,
+      weekDates,
     });
+  }, [account.id, blocks, roadmaps, profile, weekDates]);
 
-    if (isVerticalStory) {
-      drawRoundedRect(84, 1380, 912, 160, 28);
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
-      ctx.stroke();
+  const filename = `pathflow-weekly-9x16-${stats.weekStart || selectedDate}.png`;
 
-      ctx.fillStyle = '#6ee7b7';
-      ctx.font = '700 24px Inter, system-ui, sans-serif';
-      ctx.fillText('NHỊP HỌC & SỐNG KHOA HỌC', 128, 1440);
-      ctx.fillStyle = '#f4f4f5';
-      ctx.font = '500 26px Inter, system-ui, sans-serif';
-      ctx.fillText('Học môn khó vào giờ đỉnh năng lượng · Đi chơi không áy náy', 128, 1495);
+  const handleDownload = async () => {
+    if (busyAction) return;
+    setBusyAction('download');
+    try {
+      const canvas = renderWeeklyStoryCanvas(stats);
+      await downloadWeeklyStoryPng(canvas, filename);
+      onNotify('Đã tải ảnh Thẻ tuần 9:16 (1080×1920) về máy!');
+    } catch {
+      onNotify('Không thể tạo ảnh lúc này, bạn thử lại nhé.', 'error');
+    } finally {
+      setBusyAction(null);
     }
+  };
 
-    // Footer viral watermark
-    const footerY = isVerticalStory ? 1620 : 1140;
-    drawRoundedRect(84, footerY, 912, 130, 24);
-    ctx.fillStyle = 'rgba(79, 70, 229, 0.28)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(129, 140, 248, 0.45)';
-    ctx.stroke();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 28px Inter, system-ui, sans-serif';
-    ctx.fillText('Lập lịch chuẩn khoa học · Vẫn đủ giờ đi chơi', 124, footerY + 55);
-    ctx.fillStyle = '#a5b4fc';
-    ctx.font = '700 26px Inter, system-ui, sans-serif';
-    ctx.fillText('pathflower.vercel.app', 124, footerY + 100);
-
-    const pngUrl = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = pngUrl;
-    a.download = `pathflow-weekly-wrapped-${isVerticalStory ? '9x16-story' : '4x5'}-${weekDates[0]}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    onNotify(
-      isVerticalStory
-        ? 'Đã tải ảnh Story dọc 9:16 (1080×1920) — đăng thẳng TikTok / Instagram / FB Story!'
-        : 'Đã tải ảnh Feed 4:5 (1080×1350) — sẵn sàng đăng Threads / Facebook!'
-    );
+  const handleShare = async () => {
+    if (busyAction) return;
+    setBusyAction('share');
+    try {
+      const canvas = renderWeeklyStoryCanvas(stats);
+      const result = await shareWeeklyStoryCard({
+        canvas,
+        filename,
+        title: `Thẻ tuần PathFlow (${stats.weekRangeLabel})`,
+        text: stats.hasWeeklyActivity
+          ? `Tuần này cùng ${stats.petName} (Cấp ${stats.petStage}) trên PathFlow AI — pathflower.vercel.app`
+          : `Bắt đầu tuần mới cùng ${stats.petName} trên PathFlow AI — pathflower.vercel.app`,
+      });
+      if (result.status === 'shared') {
+        onNotify('Đã chia sẻ Thẻ tuần 9:16!');
+      } else if (result.status === 'downloaded_fallback') {
+        onNotify('Đã tải ảnh PNG 9:16 (trình duyệt này chưa hỗ trợ chia sẻ file trực tiếp).');
+      }
+      // result.status === 'cancelled' -> user dismissed share sheet: stay completely silent, NO error!
+    } catch {
+      onNotify('Không thể chia sẻ ảnh lúc này, bạn hãy dùng nút Tải ảnh nhé.', 'error');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Weekly Wrapped · Tổng kết tuần của bạn"
-      subtitle={`${formatShortDateVi(weekDates[0])} → ${formatShortDateVi(weekDates[6])}`}
-      maxWidthClass="max-w-lg"
+      title="Thẻ tuần 9:16 · Weekly Wrapped"
+      subtitle={stats.weekRangeLabel}
+      maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
-        {/* Preview Card */}
-        <div className="rounded-2xl p-5 bg-gradient-to-br from-zinc-950 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 shadow-xl space-y-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-indigo-300 flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                PathFlow AI · Weekly Wrapped
-              </p>
-              <h3 className="text-lg font-bold mt-1">Tuần của {account.displayName}</h3>
-              <p className="text-[11px] text-zinc-400">
-                {formatShortDateVi(weekDates[0])} → {formatShortDateVi(weekDates[6])} · {protocol.shortLabel}
-              </p>
-            </div>
-            <div className="text-right px-3 py-1.5 rounded-xl bg-white/10 border border-white/10">
-              <p className="text-2xl font-bold tabular-nums leading-none">
-                {breakdown.balanceScore}
-                <span className="text-xs font-normal text-zinc-400">/100</span>
-              </p>
-              <p className="text-[10px] text-emerald-300 mt-1 font-medium">{badgeTitle}</p>
-            </div>
+        {/* 9:16 Story Preview Frame (privacy-safe: zero tasks, schedules, subjects, or email) */}
+        <div
+          data-testid="weekly-story-card-preview"
+          className="mx-auto w-full max-w-[300px] aspect-[9/16] rounded-3xl p-5 bg-gradient-to-b from-[#090d1a] via-[#131836] to-[#071a19] text-white border border-indigo-400/30 shadow-2xl flex flex-col justify-between relative overflow-hidden"
+        >
+          {/* Ambient glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full bg-indigo-500/25 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-14 -left-12 w-44 h-44 rounded-full bg-emerald-500/20 blur-3xl"
+          />
+
+          {/* Top header */}
+          <div className="relative text-center space-y-1.5">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold tracking-wider text-indigo-200 uppercase">
+              <Sparkles className="w-3 h-3" />
+              PathFlow AI · 9:16
+            </span>
+            <h3 className="text-base font-extrabold tracking-tight">{stats.weekRangeLabel}</h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-[10px] font-semibold text-indigo-300 flex items-center gap-1">
-                <BookOpen className="w-3 h-3" /> HỌC TẬP
-              </p>
-              <p className="text-base font-bold mt-1">{formatDurationVi(breakdown.minutes.study)}</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">{srsCount} phiên Spaced +24h</p>
-            </div>
-            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-[10px] font-semibold text-emerald-300 flex items-center gap-1">
-                <Briefcase className="w-3 h-3" /> CÔNG VIỆC
-              </p>
-              <p className="text-base font-bold mt-1">{formatDurationVi(breakdown.minutes.income)}</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">{breakdown.shiftsScheduled} ca làm / phiên việc</p>
-            </div>
-            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-[10px] font-semibold text-pink-300 flex items-center gap-1">
-                <Heart className="w-3 h-3" /> ĐỜI SỐNG &amp; ĐI CHƠI
-              </p>
-              <p className="text-base font-bold mt-1">{formatDurationVi(breakdown.minutes.life)}</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">{socialCount} buổi hẹn hò / đi chơi</p>
-            </div>
-            <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="text-[10px] font-semibold text-sky-300 flex items-center gap-1">
-                <Brain className="w-3 h-3" /> NGHỈ NGƠI
-              </p>
-              <p className="text-base font-bold mt-1">{formatDurationVi(breakdown.minutes.rest)}</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">
-                Power Nap 20p · 🛡️ {getTotalShields(loadStreakFreezeState(account.id))} Khiên giữ chuỗi
-              </p>
-            </div>
+          {/* Hero Companion Pet at real growth stage */}
+          <div className="relative rounded-2xl bg-white/[0.06] border border-white/15 py-3.5 px-3 flex flex-col items-center text-center">
+            <IslandPetAvatar
+              petId={stats.petId}
+              stage={stats.petStage}
+              size={84}
+              animate={false}
+            />
+            <p className="text-sm font-bold mt-1">{stats.petName}</p>
+            <span className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+              Cấp {stats.petStage} · {stats.petStageLabel}
+            </span>
           </div>
 
-          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-indigo-200">
-            <span>Lập lịch chuẩn khoa học · Không toxic productivity</span>
-            <span className="font-semibold text-white">pathflower.vercel.app</span>
+          {/* Real Weekly Stats OR Empty-Week Encouragement (never boast zeros) */}
+          {stats.hasWeeklyActivity ? (
+            <div className="relative space-y-2.5">
+              <div className="rounded-2xl bg-indigo-500/15 border border-indigo-400/30 px-3.5 py-2.5 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200 flex items-center justify-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  Giờ học tuần này
+                </p>
+                <p className="text-2xl font-extrabold tabular-nums mt-0.5">
+                  {stats.studyMinutes > 0 ? stats.studyTimeLabel : 'Đang khởi động'}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2.5 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200 flex items-center justify-center gap-1">
+                  <BookOpen className="w-3 h-3" />
+                  Số thẻ đã thuộc
+                </p>
+                <p className="text-2xl font-extrabold tabular-nums mt-0.5">
+                  {stats.masteredCardsCount > 0
+                    ? `${stats.masteredCardsCount} thẻ`
+                    : 'Chưa ghi nhận'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div
+              data-testid="weekly-story-empty-encouragement"
+              className="relative rounded-2xl bg-white/[0.07] border border-indigo-400/30 px-4 py-4 text-center space-y-1.5"
+            >
+              <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-200">
+                Nhắn nhủ từ bạn đồng hành
+              </p>
+              <p className="text-sm font-bold text-white">{stats.encouragementHeadline}</p>
+              <p className="text-[11px] leading-relaxed text-zinc-200">
+                {stats.encouragementBody}
+              </p>
+            </div>
+          )}
+
+          {/* Watermark footer */}
+          <div className="relative rounded-xl bg-white/[0.06] border border-white/10 px-3 py-2 text-center">
+            <p className="text-[11px] font-semibold text-white">PathFlow AI · Học đều, sống thoáng</p>
+            <p className="text-[10px] font-bold text-emerald-300">{stats.watermark}</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* Transparent definition & privacy note */}
+        <div className="rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 px-3 py-2.5 text-[11px] text-zinc-600 dark:text-zinc-400 space-y-1">
+          <p className="flex items-start gap-1.5">
+            <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-indigo-500" />
+            <span>{stats.masteredRuleText}</span>
+          </p>
+          <p className="pl-5 text-zinc-500 dark:text-zinc-500">
+            Thẻ chỉ hiển thị thú nuôi, giờ học và số thẻ đã thuộc — không chứa tên việc, lịch, tên môn hay email.
+          </p>
+        </div>
+
+        {/* Actions: Share (mobile native + fallback) & Download PNG */}
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300"
+            disabled={busyAction !== null}
+            onClick={() => void handleShare()}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
           >
-            Đóng
+            <Share2 className="w-4 h-4" />
+            {busyAction === 'share' ? 'Đang mở...' : 'Chia sẻ 9:16'}
           </button>
           <button
             type="button"
-            onClick={() => handleDownloadStoryPng('feed')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-indigo-200 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition-colors"
+            disabled={busyAction !== null}
+            onClick={() => void handleDownload()}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-60 text-zinc-800 dark:text-zinc-100 text-sm font-semibold transition-colors"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Feed 4:5 (1080×1350)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDownloadStoryPng('story916')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Story dọc 9:16 (1080×1920)</span>
+            <Download className="w-4 h-4" />
+            {busyAction === 'download' ? 'Đang xuất...' : 'Tải ảnh PNG'}
           </button>
         </div>
       </div>
