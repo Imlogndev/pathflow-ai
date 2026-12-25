@@ -33,6 +33,13 @@ import {
   syncNativeReminders,
   syncNativeStatusBar,
 } from '../utils/nativeBridge';
+import {
+  AmbientOverlayMode,
+  loadAmbientOverlayMode,
+  runCircularThemeTransition,
+  saveAmbientOverlayMode,
+  ThemeTransitionOrigin,
+} from '../utils/motionEffects';
 
 export function usePresenceAndTheme(params: {
   activeAccount: UserAccount | null;
@@ -55,6 +62,9 @@ export function usePresenceAndTheme(params: {
 
   const [activeTheme, setActiveTheme] = useState<AppThemeDefinition>(() =>
     resolveThemeById(getSavedActiveThemeId())
+  );
+  const [ambientOverlayMode, setAmbientOverlayMode] = useState<AmbientOverlayMode>(() =>
+    loadAmbientOverlayMode()
   );
   const [pinnedThemeIds, setPinnedThemeIds] = useState<string[]>(() => loadPinnedThemeIds());
   const [friends, setFriends] = useState<FriendConnection[]>([]);
@@ -196,28 +206,45 @@ export function usePresenceAndTheme(params: {
   }, [activeAccount?.id, onOpenBlockFromNotification, onOpenSrsFromNotification]);
 
   const handleSelectAppTheme = useCallback(
-    (nextTheme: AppThemeDefinition) => {
+    (nextTheme: AppThemeDefinition, origin?: ThemeTransitionOrigin | null) => {
       const darkFlipped = nextTheme.isDark !== activeTheme.isDark;
-      setActiveTheme(nextTheme);
-      persistActiveThemeId(nextTheme.id);
-      recordThemeUsage(nextTheme.id);
-      applyAppThemeToDocument(nextTheme);
-      if (darkFlipped) {
-        setData((prev) => (prev ? { ...prev, theme: nextTheme.isDark ? 'dark' : 'light' } : prev));
+      const apply = () => {
+        setActiveTheme(nextTheme);
+        persistActiveThemeId(nextTheme.id);
+        recordThemeUsage(nextTheme.id);
+        applyAppThemeToDocument(nextTheme);
+        if (darkFlipped) {
+          setData((prev) => (prev ? { ...prev, theme: nextTheme.isDark ? 'dark' : 'light' } : prev));
+        }
+      };
+      if (darkFlipped || origin) {
+        runCircularThemeTransition(apply, origin);
+      } else {
+        apply();
       }
     },
     [activeTheme.isDark, setData]
   );
 
-  const handleToggleTheme = useCallback(() => {
-    const next = activeTheme.isDark
-      ? BUILT_IN_THEMES.find((t) => t.id === 'scrapbook') ?? BUILT_IN_THEMES[0]
-      : BUILT_IN_THEMES.find((t) => t.id === 'midnight') ?? BUILT_IN_THEMES[8];
-    handleSelectAppTheme(next);
-  }, [activeTheme.isDark, handleSelectAppTheme]);
+  const handleToggleTheme = useCallback(
+    (origin?: ThemeTransitionOrigin | null) => {
+      const next = activeTheme.isDark
+        ? BUILT_IN_THEMES.find((t) => t.id === 'scrapbook') ?? BUILT_IN_THEMES[0]
+        : BUILT_IN_THEMES.find((t) => t.id === 'midnight') ?? BUILT_IN_THEMES[8];
+      handleSelectAppTheme(next, origin);
+    },
+    [activeTheme.isDark, handleSelectAppTheme]
+  );
+
+  const handleChangeAmbientOverlayMode = useCallback((nextMode: AmbientOverlayMode) => {
+    setAmbientOverlayMode(nextMode);
+    saveAmbientOverlayMode(nextMode);
+  }, []);
 
   return {
     activeTheme,
+    ambientOverlayMode,
+    handleChangeAmbientOverlayMode,
     pinnedThemeIds,
     setPinnedThemeIds,
     friends,

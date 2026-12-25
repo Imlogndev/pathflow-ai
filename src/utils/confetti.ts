@@ -1,9 +1,17 @@
+import { prefersReducedMotion } from './motionEffects';
+
 /**
  * Lightweight zero-dependency Canvas Confetti burst for micro-delight celebrations
- * (Focus Sanctuary completion, Quiz win, SM-2 finish, Lesson completion).
+ * (Focus Sanctuary completion, Quiz win, SM-2 finish, Lesson completion, 100% daily tasks).
+ * Automatically respects `prefers-reduced-motion: reduce` and pauses/cleans up on tab hide.
  */
-export function launchCelebrationConfetti(): void {
+export function launchCelebrationConfetti(opts?: {
+  durationMs?: number;
+  particleCount?: number;
+}): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (prefersReducedMotion()) return;
+  if (document.visibilityState === 'hidden') return;
   try {
     const canvas = document.createElement('canvas');
     canvas.style.position = 'fixed';
@@ -22,8 +30,11 @@ export function launchCelebrationConfetti(): void {
       return;
     }
 
+    const count = Math.min(80, Math.max(20, opts?.particleCount ?? 64));
+    const duration = Math.min(2200, Math.max(700, opts?.durationMs ?? 1500));
+
     const colors = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#38bdf8', '#a855f7'];
-    const particles = Array.from({ length: 75 }, () => {
+    const particles = Array.from({ length: count }, () => {
       const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
       const speed = 7 + Math.random() * 11;
       return {
@@ -40,7 +51,20 @@ export function launchCelebrationConfetti(): void {
     });
 
     const start = performance.now();
-    const duration = 2000;
+    let rafId = 0;
+
+    const cleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisChange);
+      canvas.remove();
+    };
+
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') {
+        cleanup();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
 
     const frame = (now: number) => {
       const elapsed = now - start;
@@ -64,13 +88,13 @@ export function launchCelebrationConfetti(): void {
       }
 
       if (elapsed < duration) {
-        requestAnimationFrame(frame);
+        rafId = requestAnimationFrame(frame);
       } else {
-        canvas.remove();
+        cleanup();
       }
     };
 
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   } catch {
     // Ignore in non-DOM test environments
   }

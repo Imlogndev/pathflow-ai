@@ -11,7 +11,7 @@ export type CustomTreeSkyId = 'starry-night' | 'aurora-violet' | 'cozy-cafe' | '
 
 export type CustomTreePaletteId = 'forest' | 'sakura' | 'champagne' | 'neon-violet' | 'frost';
 
-export type CustomParticleMode = 'snow' | 'fireflies' | 'petals' | 'none';
+export type CustomParticleMode = 'snow' | 'rain' | 'fireflies' | 'petals' | 'none';
 
 export type CustomTreeTopperId = 'star' | 'moon' | 'bow' | 'crown' | 'halo';
 
@@ -50,8 +50,8 @@ export const DEFAULT_CUSTOM_TREE_CONFIG: CustomTreeConfig = {
   useCustomColors: false,
   topperId: 'star',
   baseId: 'wood',
-  particleMode: 'snow',
-  particleDensity: 65,
+  particleMode: 'none',
+  particleDensity: 50,
   glowIntensity: 75,
   treeName: 'Thông Tuyết Bình Yên',
 };

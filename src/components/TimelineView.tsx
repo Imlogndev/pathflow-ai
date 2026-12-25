@@ -1160,7 +1160,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                     onToggleBlockComplete(b.id);
                                   }}
                                   aria-label={b.completed ? 'Đánh dấu chưa xong' : 'Đánh dấu hoàn thành'}
-                                  className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-emerald-500"
+                                  className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-emerald-500 transition-transform active:scale-95 ${
+                                    b.completed ? 'pf-task-pop' : ''
+                                  }`}
                                 >
                                   {b.completed ? (
                                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -1477,7 +1479,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                 }}
                                 className={`${
                                   isCompact ? 'mt-0' : 'mt-0.5'
-                                } text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 shrink-0 transition-colors`}
+                                } text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 shrink-0 transition-transform active:scale-95 ${
+                                  block.completed ? 'pf-task-pop' : ''
+                                }`}
                                 aria-label="Hoàn thành khung giờ"
                               >
                                 {block.completed ? (

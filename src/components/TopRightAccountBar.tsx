@@ -6,12 +6,15 @@ import {
   HardDriveDownload,
   LogIn,
   LogOut,
+  Moon,
   Palette,
+  Sun,
   UserCog,
   Users,
 } from 'lucide-react';
 import type { UserAccount } from '../types';
 import type { AppThemeDefinition } from '../utils/themeEngine';
+import type { ThemeTransitionOrigin } from '../utils/motionEffects';
 import { ACCENT_STYLES } from '../utils/styles';
 import { isGuestAccount } from '../utils/guestMode';
 import {
@@ -34,6 +37,7 @@ interface TopRightAccountBarProps {
   onOpenStreak: () => void;
   onOpenProfile: () => void;
   onOpenThemeStudio: () => void;
+  onToggleThemeMode?: (origin?: ThemeTransitionOrigin) => void;
   onOpenBackup: () => void;
   onGuestSignIn: () => void;
   onLogout: () => void;
@@ -53,6 +57,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
   onOpenStreak,
   onOpenProfile,
   onOpenThemeStudio,
+  onToggleThemeMode,
   onOpenBackup,
   onGuestSignIn,
   onLogout,
@@ -158,7 +163,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
         <div
           role="menu"
           data-testid="avatar-dropdown-menu"
-          className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl z-50 overflow-hidden"
+          className="pf-menu-enter absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl z-50 overflow-hidden"
         >
           {/* Account summary header */}
           <div className="px-3.5 py-3 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">
@@ -283,26 +288,52 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
                 <span>Hồ sơ</span>
               </button>
 
-              <button
-                type="button"
-                role="menuitem"
-                data-testid="avatar-menu-theme"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenThemeStudio();
-                }}
-                className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between gap-2 transition-colors"
-              >
-                <span className="inline-flex items-center gap-2.5 min-w-0">
-                  <Palette className="w-4 h-4 text-indigo-500 shrink-0" />
-                  <span>Giao diện</span>
-                </span>
-                {activeTheme && (
-                  <span className="text-[11px] text-zinc-400 truncate max-w-[110px]">
-                    {activeTheme.emoji} {activeTheme.name}
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="avatar-menu-theme"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenThemeStudio();
+                  }}
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between gap-2 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2.5 min-w-0">
+                    <Palette className="w-4 h-4 text-indigo-500 shrink-0" />
+                    <span>Giao diện</span>
                   </span>
+                  {activeTheme && (
+                    <span className="text-[11px] text-zinc-400 truncate max-w-[90px]">
+                      {activeTheme.emoji} {activeTheme.name}
+                    </span>
+                  )}
+                </button>
+                {onToggleThemeMode && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="avatar-menu-theme-toggle"
+                    title={activeTheme?.isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+                    aria-label={activeTheme?.isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const origin: ThemeTransitionOrigin = {
+                        x: e.clientX || rect.left + rect.width / 2,
+                        y: e.clientY || rect.top + rect.height / 2,
+                      };
+                      onToggleThemeMode(origin);
+                    }}
+                    className="min-w-[36px] min-h-[36px] px-2 rounded-xl border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-amber-300 flex items-center justify-center shrink-0 transition-colors"
+                  >
+                    {activeTheme?.isDark ? (
+                      <Sun className="w-4 h-4" />
+                    ) : (
+                      <Moon className="w-4 h-4" />
+                    )}
+                  </button>
                 )}
-              </button>
+              </div>
 
               <button
                 type="button"

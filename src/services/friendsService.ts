@@ -188,11 +188,13 @@ export function subscribeGlobalPresence(
     const list: OnlinePresencePeer[] = [];
     for (const entries of Object.values(state)) {
       if (!Array.isArray(entries) || entries.length === 0) continue;
+      // Sort newest lastSeenAt first so a newer status (e.g. busy/away) always wins over an older background tab
+      const sortedEntries = [...(entries as Record<string, unknown>[])].sort((a, b) =>
+        String(b?.lastSeenAt || '').localeCompare(String(a?.lastSeenAt || ''))
+      );
       // Prefer any tab actively studying in a Focus Room over idle Overview tab
       const entry =
-        (entries.find((e) => Boolean((e as Record<string, unknown>)?.roomCode)) as
-          | Record<string, unknown>
-          | undefined) ?? (entries[0] as Record<string, unknown>);
+        sortedEntries.find((e) => Boolean(e?.roomCode)) ?? sortedEntries[0];
       if (!entry || typeof entry.username !== 'string') continue;
       if (entry.userId === account.id) continue;
       const peerPresence: UserPresenceStatus = isValidPresenceStatus(entry.presenceStatus)

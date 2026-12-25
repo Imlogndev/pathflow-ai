@@ -259,6 +259,25 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     setLocalQuoteOverride(null);
   }, [account.id, today, petSettings.tone, petSettings.sourceMode, petSettings.customQuotes]);
 
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
+
+  // Bounce companion pet + pop task row whenever user ticks a task completed
+  useEffect(() => {
+    const onTaskDone = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ blockId?: string }>).detail;
+      if (detail?.blockId) {
+        setJustCompletedId(detail.blockId);
+        setTimeout(() => {
+          setJustCompletedId((cur) => (cur === detail.blockId ? null : cur));
+        }, 240);
+      }
+      setPetBouncing(true);
+      setTimeout(() => setPetBouncing(false), 380);
+    };
+    window.addEventListener('pathflow:task-completed', onTaskDone);
+    return () => window.removeEventListener('pathflow:task-completed', onTaskDone);
+  }, []);
+
   const handleCyclePetQuote = () => {
     if (!canCycleQuote) return;
     const nextStep = quoteCycleCount + Math.floor(Math.random() * 1000) + 1;
@@ -806,10 +825,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             ) : (
               todayBlocks.map((block) => {
                 const cat = CATEGORY_STYLES[block.category] || CATEGORY_STYLES.work;
+                const isPopping = justCompletedId === block.id;
                 return (
                   <div
                     key={block.id}
-                    className="group px-5 py-3 flex items-center gap-3.5 hover:bg-zinc-50/75 dark:hover:bg-zinc-800/35 transition-colors"
+                    className={`group px-5 py-3 flex items-center gap-3.5 hover:bg-zinc-50/75 dark:hover:bg-zinc-800/35 transition-colors ${
+                      isPopping ? 'pf-task-pop' : ''
+                    }`}
                   >
                     <button
                       type="button"

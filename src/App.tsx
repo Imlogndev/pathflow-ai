@@ -173,8 +173,13 @@ import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { TopRightAccountBar } from './components/TopRightAccountBar';
+import { AmbientEffectOverlay } from './components/AmbientEffectOverlay';
 import { PathFlowLogo } from './components/PathFlowLogo';
 import { countOnlineFriends } from './utils/presenceStatus';
+import {
+  markDailyAllDoneConfettiFired,
+  shouldTriggerDailyAllDoneConfetti,
+} from './utils/motionEffects';
 import { OverviewView } from './components/OverviewView';
 import { BlockModal, BlockModalDraft } from './components/BlockModal';
 import { Modal } from './components/Modal';
@@ -556,6 +561,8 @@ export function App() {
 
   const {
     activeTheme,
+    ambientOverlayMode,
+    handleChangeAmbientOverlayMode,
     pinnedThemeIds,
     setPinnedThemeIds,
     friends,
@@ -1663,15 +1670,46 @@ export function App() {
     if (earnedMsg) showToast(earnedMsg);
   };
 
+  // Track dates where 100%-day confetti already fired (prevents spam on tick/untick loops)
+  const celebratedAllDoneDaysRef = useRef<Set<string>>(new Set());
+
   // --- Timeline handlers ---
   const handleToggleBlockComplete = (blockId: string) => {
     const existingTarget = data.timelineBlocks.find((b) => b.id === blockId);
     let earnedMsg = '';
+    let shouldFireAllDoneConfetti = false;
+    let targetDateKey = '';
+
     if (existingTarget && !existingTarget.completed) {
+      targetDateKey = existingTarget.date;
       trackFunnelOnce('first_task_completed', { source: 'timeline' });
       const pts = calculateBlockPoints(existingTarget);
       const previewAw = awardPoints(data.rewards, pts, `Hoàn thành: ${existingTarget.title}`);
       earnedMsg = `+${pts + previewAw.streakBonus} điểm thưởng khi hoàn thành "${existingTarget.title}"!`;
+
+      // Check 100% daily completion transition (anti-repeat guard)
+      const sameDayBlocks = data.timelineBlocks.filter((b) => b.date === existingTarget.date);
+      const wasAllDoneBefore =
+        sameDayBlocks.length > 0 && sameDayBlocks.every((b) => b.completed);
+      const isAllDoneNow =
+        sameDayBlocks.length > 0 &&
+        sameDayBlocks.every((b) => (b.id === blockId ? true : b.completed));
+      shouldFireAllDoneConfetti = shouldTriggerDailyAllDoneConfetti({
+        dateKey: existingTarget.date,
+        wasAllDoneBefore,
+        isAllDoneNow,
+        totalTasksForDay: sameDayBlocks.length,
+        celebratedDates: celebratedAllDoneDaysRef.current,
+      });
+
+      // Notify companion pet + task UI micro-delight bounce
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('pathflow:task-completed', {
+            detail: { blockId, dateKey: existingTarget.date, allDone: isAllDoneNow },
+          })
+        );
+      }
     }
 
     setData((prev) => {
@@ -1725,7 +1763,13 @@ export function App() {
 
       return { ...prev, profile: nextProfile, timelineBlocks, roadmaps, rewards };
     });
-    if (earnedMsg) showToast(earnedMsg);
+    if (shouldFireAllDoneConfetti && targetDateKey) {
+      markDailyAllDoneConfettiFired(targetDateKey, celebratedAllDoneDaysRef.current);
+      launchCelebrationConfetti({ durationMs: 1200, particleCount: 52 });
+      showToast('🎉 Hoàn thành 100% việc hôm nay! Bạn giữ nhịp quá đỉnh!');
+    } else if (earnedMsg) {
+      showToast(earnedMsg);
+    }
   };
 
   const handleSaveBlock = (block: TimelineBlock, isNew: boolean) => {
@@ -2468,6 +2512,7 @@ export function App() {
 
   return (
     <div className="pf-workspace-shell min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+      <AmbientEffectOverlay mode={ambientOverlayMode} />
       <Sidebar
         account={activeAccount}
         appData={data}
@@ -2621,6 +2666,7 @@ export function App() {
               onOpenStreak={() => setActiveTab('rewards')}
               onOpenProfile={() => setActiveTab('profile')}
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
+              onToggleThemeMode={handleToggleTheme}
               onOpenBackup={handleOpenBackupFromMenu}
               onGuestSignIn={handleGuestSignInPrompt}
               onLogout={handleLogout}
@@ -3446,6 +3492,8 @@ export function App() {
             onClose={() => setThemeStudioOpen(false)}
             activeThemeId={activeTheme.id}
             onSelectTheme={handleSelectAppTheme}
+            ambientOverlayMode={ambientOverlayMode}
+            onChangeAmbientOverlayMode={handleChangeAmbientOverlayMode}
             onPinnedThemesChanged={setPinnedThemeIds}
             onNotify={showToast}
           />

@@ -213,4 +213,71 @@ describe('Batch 1: Presence Status & Friends Counting', () => {
     expect(removeChannelMock).toHaveBeenCalledTimes(1);
     vi.doUnmock('../../services/supabaseClient');
   });
+
+  it('picks the newest lastSeenAt presence entry when a peer has multiple tabs/entries', async () => {
+    vi.resetModules();
+    let syncCallback: (() => void) | null = null;
+    const fakeChannel = {
+      on: vi.fn((_type: string, filter: { event?: string }, cb: () => void) => {
+        if (filter?.event === 'sync') syncCallback = cb;
+        return fakeChannel;
+      }),
+      presenceState: vi.fn().mockReturnValue({
+        peer_uid_1: [
+          {
+            userId: 'peer_uid_1',
+            username: 'minhanh',
+            displayName: 'Minh Anh',
+            avatarColor: 'indigo',
+            presenceStatus: 'online',
+            lastSeenAt: '2026-12-25T10:00:00.000Z',
+          },
+          {
+            userId: 'peer_uid_1',
+            username: 'minhanh',
+            displayName: 'Minh Anh',
+            avatarColor: 'indigo',
+            presenceStatus: 'busy',
+            lastSeenAt: '2026-12-25T10:05:00.000Z',
+          },
+        ],
+      }),
+      track: vi.fn().mockResolvedValue('ok'),
+      untrack: vi.fn().mockResolvedValue('ok'),
+      subscribe: vi.fn((cb: (status: string) => void) => {
+        cb('SUBSCRIBED');
+        return fakeChannel;
+      }),
+    };
+
+    vi.doMock('../../services/supabaseClient', () => ({
+      supabase: {
+        channel: vi.fn().mockReturnValue(fakeChannel),
+        removeChannel: vi.fn(),
+      },
+    }));
+
+    const { subscribeGlobalPresence } = await import('../../services/friendsService');
+    const peersSnapshots: OnlinePresencePeer[][] = [];
+    const account: UserAccount = {
+      id: 'me_uid',
+      username: 'me',
+      displayName: 'Me',
+      roleTitle: 'Sinh viên',
+      avatarColor: 'emerald',
+      passwordHash: '',
+      role: 'user',
+      createdAt: '2026-12-25T00:00:00Z',
+    };
+
+    const handle = subscribeGlobalPresence(account, null, (peers) => peersSnapshots.push(peers));
+    expect(syncCallback).not.toBeNull();
+    syncCallback!();
+
+    expect(peersSnapshots.length).toBe(1);
+    expect(peersSnapshots[0][0].presenceStatus).toBe('busy');
+
+    handle.unsubscribe();
+    vi.doUnmock('../../services/supabaseClient');
+  });
 });

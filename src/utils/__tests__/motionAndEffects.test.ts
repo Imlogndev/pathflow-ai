@@ -1,0 +1,202 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  loadAmbientOverlayMode,
+  markDailyAllDoneConfettiFired,
+  runCircularThemeTransition,
+  saveAmbientOverlayMode,
+  shouldAnimateAmbientEffects,
+  shouldTriggerDailyAllDoneConfetti,
+} from '../motionEffects';
+import { DEFAULT_CUSTOM_TREE_CONFIG } from '../treeCustomizer';
+
+function installMemoryStorage() {
+  const localMap = new Map<string, string>();
+  const sessionMap = new Map<string, string>();
+  const makeStore = (map: Map<string, string>): Storage => ({
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(k: string) {
+      return map.has(k) ? map.get(k)! : null;
+    },
+    key(i: number) {
+      return Array.from(map.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      map.delete(k);
+    },
+    setItem(k: string, v: string) {
+      map.set(k, String(v));
+    },
+  });
+  vi.stubGlobal('localStorage', makeStore(localMap));
+  vi.stubGlobal('sessionStorage', makeStore(sessionMap));
+}
+
+describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient Effects', () => {
+  beforeEach(() => {
+    installMemoryStorage();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('uses View Transitions circular reveal from click coordinates when supported and falls back when unsupported or reduced-motion', async () => {
+    const animateMock = vi.fn();
+    const startViewTransitionMock = vi.fn((cb: () => void) => {
+      cb();
+      return { ready: Promise.resolve(), finished: Promise.resolve() };
+    });
+
+    vi.stubGlobal('window', {
+      innerWidth: 1440,
+      innerHeight: 900,
+      matchMedia: () => ({ matches: false }),
+    });
+    vi.stubGlobal('document', {
+      startViewTransition: startViewTransitionMock,
+      documentElement: { animate: animateMock },
+    });
+
+    const applyMock = vi.fn();
+    const mode1 = runCircularThemeTransition(applyMock, { x: 1380, y: 32 });
+    await Promise.resolve();
+
+    expect(mode1).toBe('view-transition');
+    expect(startViewTransitionMock).toHaveBeenCalledTimes(1);
+    expect(applyMock).toHaveBeenCalledTimes(1);
+    expect(animateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clipPath: [
+          'circle(0px at 1380px 32px)',
+          expect.stringMatching(/^circle\(\d+px at 1380px 32px\)$/),
+        ],
+      }),
+      expect.objectContaining({ pseudoElement: '::view-transition-new(root)' })
+    );
+
+    // Reduced motion -> MUST bypass View Transition and apply directly
+    vi.stubGlobal('window', {
+      innerWidth: 1440,
+      innerHeight: 900,
+      matchMedia: () => ({ matches: true }),
+    });
+    const applyReduced = vi.fn();
+    const modeReduced = runCircularThemeTransition(applyReduced, { x: 100, y: 100 });
+    expect(modeReduced).toBe('fallback');
+    expect(applyReduced).toHaveBeenCalledTimes(1);
+    expect(startViewTransitionMock).toHaveBeenCalledTimes(1);
+
+    // Unsupported browser (no startViewTransition) -> fallback cleanly
+    vi.stubGlobal('window', {
+      innerWidth: 390,
+      innerHeight: 844,
+      matchMedia: () => ({ matches: false }),
+    });
+    vi.stubGlobal('document', { documentElement: {} });
+    const applyUnsupported = vi.fn();
+    const modeUnsupported = runCircularThemeTransition(applyUnsupported, { x: 350, y: 30 });
+    expect(modeUnsupported).toBe('fallback');
+    expect(applyUnsupported).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires 100%-day confetti ONCE per day and blocks repeated bursts on tick/untick loops or reduced motion', () => {
+    const celebrated = new Set<string>();
+    const day = '2026-12-25';
+
+    // 1st time reaching 100% -> fires!
+    expect(
+      shouldTriggerDailyAllDoneConfetti({
+        dateKey: day,
+        wasAllDoneBefore: false,
+        isAllDoneNow: true,
+        totalTasksForDay: 3,
+        celebratedDates: celebrated,
+        reducedMotion: false,
+      })
+    ).toBe(true);
+
+    markDailyAllDoneConfettiFired(day, celebrated);
+
+    // Untick & re-tick -> MUST NOT fire again on same day!
+    expect(
+      shouldTriggerDailyAllDoneConfetti({
+        dateKey: day,
+        wasAllDoneBefore: false,
+        isAllDoneNow: true,
+        totalTasksForDay: 3,
+        celebratedDates: celebrated,
+        reducedMotion: false,
+      })
+    ).toBe(false);
+
+    // Even a fresh Set in same session sees sessionStorage guard -> still false!
+    expect(
+      shouldTriggerDailyAllDoneConfetti({
+        dateKey: day,
+        wasAllDoneBefore: false,
+        isAllDoneNow: true,
+        totalTasksForDay: 3,
+        celebratedDates: new Set<string>(),
+        reducedMotion: false,
+      })
+    ).toBe(false);
+
+    // Next day with reducedMotion = true -> false!
+    expect(
+      shouldTriggerDailyAllDoneConfetti({
+        dateKey: '2026-12-26',
+        wasAllDoneBefore: false,
+        isAllDoneNow: true,
+        totalTasksForDay: 2,
+        celebratedDates: celebrated,
+        reducedMotion: true,
+      })
+    ).toBe(false);
+  });
+
+  it('defaults ambient snow/rain/fireflies to OFF and pauses immediately when tab hidden or reduced-motion', () => {
+    expect(loadAmbientOverlayMode()).toBe('none');
+    expect(DEFAULT_CUSTOM_TREE_CONFIG.particleMode).toBe('none');
+
+    saveAmbientOverlayMode('snow');
+    expect(loadAmbientOverlayMode()).toBe('snow');
+
+    expect(
+      shouldAnimateAmbientEffects({ mode: 'none', visibilityState: 'visible', reducedMotion: false })
+    ).toBe(false);
+    expect(
+      shouldAnimateAmbientEffects({ mode: 'snow', visibilityState: 'visible', reducedMotion: false })
+    ).toBe(true);
+    expect(
+      shouldAnimateAmbientEffects({ mode: 'rain', visibilityState: 'hidden', reducedMotion: false })
+    ).toBe(false);
+    expect(
+      shouldAnimateAmbientEffects({ mode: 'fireflies', visibilityState: 'visible', reducedMotion: true })
+    ).toBe(false);
+  });
+
+  it('enforces portal Modal, pointer-events-none ambient overlay, and zero leftover transform in CSS', () => {
+    const modalSrc = readFileSync(resolve(process.cwd(), 'src/components/Modal.tsx'), 'utf8');
+    expect(modalSrc).toContain('createPortal');
+
+    const overlaySrc = readFileSync(
+      resolve(process.cwd(), 'src/components/AmbientEffectOverlay.tsx'),
+      'utf8'
+    );
+    expect(overlaySrc).toContain('pointer-events-none');
+    expect(overlaySrc).toContain('visibilitychange');
+
+    const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    expect(cssSrc).toContain('::view-transition-new(root)');
+    expect(cssSrc).toContain('.pf-menu-enter');
+    expect(cssSrc).toContain('.pf-task-pop');
+    expect(cssSrc).toContain('@media (prefers-reduced-motion: reduce)');
+  });
+});

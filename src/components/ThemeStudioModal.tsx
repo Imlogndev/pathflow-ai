@@ -38,12 +38,15 @@ import {
 } from '../utils/themeEngine';
 import { MascotAvatarSvg } from './ThemeMascot';
 import { Modal } from './Modal';
+import type { AmbientOverlayMode, ThemeTransitionOrigin } from '../utils/motionEffects';
 
 interface ThemeStudioModalProps {
   open: boolean;
   onClose: () => void;
   activeThemeId: string;
-  onSelectTheme: (theme: AppThemeDefinition) => void;
+  onSelectTheme: (theme: AppThemeDefinition, origin?: ThemeTransitionOrigin) => void;
+  ambientOverlayMode?: AmbientOverlayMode;
+  onChangeAmbientOverlayMode?: (mode: AmbientOverlayMode) => void;
   onPinnedThemesChanged?: (pinnedIds: string[]) => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
@@ -146,6 +149,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   onClose,
   activeThemeId,
   onSelectTheme,
+  ambientOverlayMode = 'none',
+  onChangeAmbientOverlayMode,
   onPinnedThemesChanged,
   onNotify,
 }) => {
@@ -440,6 +445,51 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           )}
         </div>
 
+        {/* Optional Ambient Effects Selector (OFF by default, pointer-events-none, pauses on hidden tab) */}
+        {onChangeAmbientOverlayMode && (
+          <div
+            data-testid="ambient-effect-picker"
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60"
+          >
+            <div className="text-[11px]">
+              <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                Hiệu ứng nền (mặc định tắt)
+              </span>
+              <span className="text-zinc-500 dark:text-zinc-400 ml-1.5">
+                · Không chắn bấm, tự dừng khi ẩn tab
+              </span>
+            </div>
+            <div className="inline-flex flex-wrap items-center gap-1">
+              {(
+                [
+                  { id: 'none', label: 'Tắt' },
+                  { id: 'snow', label: '❄️ Tuyết' },
+                  { id: 'rain', label: '🌧️ Mưa' },
+                  { id: 'fireflies', label: '✨ Đom đóm' },
+                ] as { id: AmbientOverlayMode; label: string }[]
+              ).map((opt) => {
+                const active = ambientOverlayMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`ambient-opt-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => onChangeAmbientOverlayMode(opt.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                      active
+                        ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                        : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {tab === 'gallery' ? (
           <div className="space-y-4">
             {/* Category Filter Pills */}
@@ -475,7 +525,13 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   >
                     <button
                       type="button"
-                      onClick={() => onSelectTheme(t)}
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        onSelectTheme(t, {
+                          x: e.clientX || rect.left + rect.width / 2,
+                          y: e.clientY || rect.top + rect.height / 2,
+                        });
+                      }}
                       className="text-left space-y-2.5 w-full"
                     >
                       {/* Visual Mini UI Swatch */}

@@ -47,6 +47,7 @@ import {
 } from '../utils/focusGarden';
 import { LivingGardenScene } from './LivingGardenScene';
 import { FreeformTreeSvg } from './FreeformTreeSvg';
+import { prefersReducedMotion, shouldAnimateAmbientEffects } from '../utils/motionEffects';
 import { FreeformTreeCreator } from './FreeformTreeCreator';
 import { DuoIslandPanel } from './DuoIslandPanel';
 
@@ -497,8 +498,26 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
     updateConfig({ styleId: chosen.id, treeName: chosen.name });
   };
 
+  const [docVisibility, setDocVisibility] = useState<string>(() =>
+    typeof document !== 'undefined' ? document.visibilityState : 'visible'
+  );
+  useEffect(() => {
+    const onVis = () => setDocVisibility(document.visibilityState);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   const particles = useMemo(() => {
-    const count = config.particleMode === 'none' ? 0 : Math.round((config.particleDensity / 100) * 18);
+    if (
+      !shouldAnimateAmbientEffects({
+        mode: config.particleMode,
+        visibilityState: docVisibility,
+        reducedMotion: prefersReducedMotion(),
+      })
+    ) {
+      return [];
+    }
+    const count = Math.round((config.particleDensity / 100) * 18);
     return Array.from({ length: count }, (_, i) => ({
       id: i,
       left: `${(i * 29 + 7) % 96}%`,
@@ -507,7 +526,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
       delay: `${(i % 7) * 0.45}s`,
       duration: `${3.2 + (i % 5) * 0.9}s`,
     }));
-  }, [config.particleMode, config.particleDensity]);
+  }, [config.particleMode, config.particleDensity, docVisibility]);
 
   const skyMeta = TREE_SKY_META[config.skyId];
 
@@ -606,10 +625,11 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             <div className="grid grid-cols-2 gap-1">
               {(
                 [
+                  { id: 'none', label: 'Tắt hạt' },
                   { id: 'snow', label: '❄️ Tuyết' },
+                  { id: 'rain', label: '🌧️ Mưa' },
                   { id: 'fireflies', label: '✨ Đom đóm' },
                   { id: 'petals', label: '🌸 Hoa rơi' },
-                  { id: 'none', label: 'Tắt hạt' },
                 ] as { id: CustomParticleMode; label: string }[]
               ).map((m) => (
                 <button
