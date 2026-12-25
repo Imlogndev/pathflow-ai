@@ -89,8 +89,18 @@ describe('Weekly 9:16 Story Card (Stage 2)', () => {
         date: '2026-12-24',
         startMinute: 540,
         durationMinutes: 90,
-        category: 'study',
+        category: 'deep-focus',
         priority: 'high',
+        completed: true,
+      },
+      {
+        id: 'b1_rev',
+        title: 'Ôn ngắt quãng (+24h)',
+        date: '2026-12-24',
+        startMinute: 630,
+        durationMinutes: 30,
+        category: 'review',
+        priority: 'medium',
         completed: true,
       },
       {
@@ -207,8 +217,8 @@ describe('Weekly 9:16 Story Card (Stage 2)', () => {
       weekDates: WEEK_DATES,
     });
 
-    // 90m completed study block + 50m focus tree = 140m (uncompleted 120m & social 90m excluded)
-    expect(stats.studyMinutes).toBe(140);
+    // 90m completed deep-work + 30m completed review + 50m focus tree = 170m (uncompleted 120m & social 90m excluded)
+    expect(stats.studyMinutes).toBe(170);
     expect(stats.masteredCardsCount).toBe(2);
     expect(stats.hasWeeklyActivity).toBe(true);
     expect(stats.petId).toBe('matcha-fox');

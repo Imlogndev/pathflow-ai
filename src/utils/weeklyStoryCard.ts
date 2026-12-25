@@ -12,6 +12,7 @@ import {
 } from '../data/petQuotes';
 import type { FocusGardenTree, IslandPetId } from './focusGarden';
 import { formatDurationVi, formatShortDateVi } from './date';
+import { CATEGORY_STYLES } from './styles';
 
 export const WEEKLY_CARD_WIDTH = 1080;
 export const WEEKLY_CARD_HEIGHT = 1920;
@@ -87,9 +88,16 @@ export function computeWeeklyStoryStats(params: {
   const pet = normalizeCompanionPetSettings(profile.companionPet);
   const growth = getPetGrowthStage(pet.feedCount ?? 0);
 
-  // 2. Real study minutes this week = completed study blocks in week + Focus Garden sessions planted in week
+  // 2. Real study minutes this week = completed study-pillar / deep-focus blocks + Focus Garden sessions planted in week
   const completedStudyBlockMinutes = blocks
-    .filter((b) => weekSet.has(b.date) && b.completed === true && b.category === 'study')
+    .filter(
+      (b) =>
+        weekSet.has(b.date) &&
+        b.completed === true &&
+        (CATEGORY_STYLES[b.category]?.pillar === 'study' ||
+          b.category === 'study' ||
+          b.category === 'deep-focus')
+    )
     .reduce((sum, b) => sum + Math.max(0, Number(b.durationMinutes) || 0), 0);
 
   const focusGardenWeekMinutes = gardenTrees
