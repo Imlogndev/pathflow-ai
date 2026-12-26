@@ -122,6 +122,7 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
   // Notes state (auto-save after 1.2s pause + explicit save to Cloud Note Vault)
   const [savedNotes, setSavedNotes] = useState<FocusRoomNote[]>(() => loadRoomNotes(userId));
   const [activeNoteId, setActiveNoteId] = useState<string | undefined>(undefined);
+  const activeNoteIdRef = useRef<string | undefined>(undefined);
   const [noteTitle, setNoteTitle] = useState<string>(`Ghi chú · ${roomName}`);
   const [noteContent, setNoteContent] = useState<string>('');
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -132,6 +133,10 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
   }, [userId]);
 
   const persistCurrentNote = (explicitToast: boolean) => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
     if (!noteContent.trim()) {
       if (explicitToast) {
         onNotify('Hãy viết ít nhất 1 dòng ghi chú trước khi lưu vào Kho Note Cloud.', 'error');
@@ -139,7 +144,7 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
       return;
     }
     const { note, allNotes } = upsertRoomNote(userId, {
-      id: activeNoteId,
+      id: activeNoteIdRef.current ?? activeNoteId,
       roomCode,
       roomName,
       title: noteTitle.trim() || (attachedGoal?.title ? `Note: ${attachedGoal.title}` : `Ghi chú · ${roomName}`),
@@ -147,6 +152,7 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
       roadmapId: attachedGoal?.roadmapId,
       lessonTitle: attachedGoal?.title,
     });
+    activeNoteIdRef.current = note.id;
     setActiveNoteId(note.id);
     setSavedNotes(allNotes);
     setLastSavedAt(
@@ -514,12 +520,17 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (autoSaveTimerRef.current !== null) {
+                  window.clearTimeout(autoSaveTimerRef.current);
+                  autoSaveTimerRef.current = null;
+                }
+                activeNoteIdRef.current = undefined;
                 setActiveNoteId(undefined);
                 setNoteTitle(`Ghi chú · ${roomName}`);
                 setNoteContent('');
                 setLastSavedAt(null);
               }}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-semibold text-zinc-200"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-semibold text-zinc-200"
             >
               Note mới
             </button>
@@ -538,6 +549,7 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      activeNoteIdRef.current = n.id;
                       setActiveNoteId(n.id);
                       setNoteTitle(n.title);
                       setNoteContent(n.content);
@@ -553,7 +565,10 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
                       const next = removeRoomNote(userId, n.id);
                       setSavedNotes(next);
                       onSyncRoomNotes?.(next);
-                      if (activeNoteId === n.id) setActiveNoteId(undefined);
+                      if (activeNoteId === n.id || activeNoteIdRef.current === n.id) {
+                        activeNoteIdRef.current = undefined;
+                        setActiveNoteId(undefined);
+                      }
                     }}
                     aria-label="Xóa ghi chú"
                     className="p-1.5 text-zinc-500 hover:text-rose-400 shrink-0"

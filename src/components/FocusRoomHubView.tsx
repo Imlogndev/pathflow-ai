@@ -1046,7 +1046,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenFriends}
-                className="min-h-[42px] px-3 py-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[44px] px-3 py-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 <span>
@@ -1058,7 +1058,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenSoloSanctuary}
-                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-indigo-400/35 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-indigo-400/35 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
                 <span>Học một mình</span>
@@ -1067,7 +1067,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
             <button
               type="button"
               onClick={onOpenTreeStudio}
-              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-amber-400/30 bg-amber-400/10 hover:bg-amber-400/15 text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-amber-400/30 bg-amber-400/10 hover:bg-amber-400/15 text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
               <Trees className="w-3.5 h-3.5" />
               <span>Đảo Cây</span>
@@ -1076,7 +1076,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               type="button"
               data-testid="open-create-room-btn"
               onClick={() => setCreateModalOpen(true)}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shadow-lg shadow-violet-600/30 inline-flex items-center gap-1.5 transition-all"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shadow-lg shadow-violet-600/30 inline-flex items-center gap-1.5 transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>Tạo phòng mới</span>
@@ -1098,7 +1098,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 key={t.id}
                 type="button"
                 onClick={() => setLobbyFilter(t.id)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                   lobbyFilter === t.id
                     ? 'bg-white text-zinc-950 shadow-xs'
                     : 'text-zinc-400 hover:text-white'
@@ -1118,13 +1118,13 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 value={joinCodeInput}
                 onChange={(e) => setJoinCodeInput(e.target.value)}
                 placeholder="Dán link mời hoặc mã phòng POD-..."
-                className="w-full min-h-[40px] pl-8 pr-3 py-2 rounded-xl bg-[#151a26] border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-violet-400"
+                className="w-full min-h-[44px] pl-8 pr-3 py-2 rounded-xl bg-[#151a26] border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-violet-400"
               />
             </div>
             <button
               type="submit"
               data-testid="lobby-join-code-btn"
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 transition-colors"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 transition-colors"
             >
               <LogIn className="w-3.5 h-3.5 text-emerald-400" />
               <span>Vào phòng</span>
@@ -1167,7 +1167,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 <button
                   key={room.code}
                   type="button"
-                  data-testid={`study-room-card-${room.vibeId}`}
+                  data-testid={room.isOfficial ? `study-room-card-${room.vibeId}` : `study-room-card-${room.code}`}
                   data-room-code={room.code}
                   onClick={() => enterRoom(room)}
                   className={`group text-left p-[1.5px] rounded-2xl bg-gradient-to-br ${vibe.accentGradient} transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-violet-400`}
