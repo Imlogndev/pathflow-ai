@@ -34,9 +34,12 @@ describe('LandingPage & AuthScreen V12 brand upgrade & truthful copy guard', () 
     }
   });
 
-  it('marks Pro as coming soon without payment CTA and preserves core anchors & 3-tab showcase', () => {
+  it('marks Pro as coming soon without payment CTA and preserves core anchors, 2-col hero, 4-card Bento Grid & 3-tab showcase', () => {
     expect(landingSrc).toContain('Sắp ra mắt · Hiện miễn phí trải nghiệm');
     expect(landingSrc).toContain('Học sâu, đi làm gọn');
+    expect(landingSrc).toContain('landing-hero-split');
+    expect(landingSrc).toContain('landing-hero-visual');
+    expect(landingSrc).toContain('landing-bento-grid');
     expect(landingSrc).toContain('id="system"');
     expect(landingSrc).toContain('id="how"');
     expect(landingSrc).toContain('id="templates"');
@@ -49,11 +52,16 @@ describe('LandingPage & AuthScreen V12 brand upgrade & truthful copy guard', () 
     expect(landingSrc).toContain("id: 'focus'");
   });
 
-  it('keeps AuthScreen split-screen mood SVG, <main> landmark, Google gate, a11y labels, and Guest shortcut', () => {
+  it('keeps AuthScreen full-screen split-screen mood SVG, restored Google login, <main> landmark, a11y labels, and Guest shortcut', () => {
     expect(authSrc).toContain('<main');
+    expect(authSrc).toContain('auth-desktop-mood-panel');
+    expect(authSrc).toContain('auth-mobile-mood-banner');
     expect(authSrc).toContain('StudyRoomBackdropSvg');
     expect(authSrc).toContain('themeId="rain-cafe"');
-    expect(authSrc).toContain('googleStatus.checked && googleStatus.enabled');
+    expect(authSrc).toContain('auth-google-btn');
+    expect(authSrc).toContain('Tiếp tục với Google');
+    expect(authSrc).toContain('signInWithGoogleOAuth');
+    expect(authSrc).not.toContain('showGoogleSetupPanel');
     expect(authSrc).toContain('Dùng thử không cần tài khoản →');
     expect(authSrc).toContain('auth-guest-mode-btn');
     expect(authSrc).toContain("aria-label={showLoginPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}");

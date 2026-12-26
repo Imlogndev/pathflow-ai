@@ -119,13 +119,14 @@ describe('Backup/Restore UI placement', () => {
     expect(topRightSrc).toContain('avatar-menu-guest-signin');
     expect(sidebarSrc).toContain('sidebar-admin-btn');
 
-    // AuthScreen hides Google button & yellow panel when Google provider is disabled
+    // AuthScreen restores Google button with clean user-facing fallback and no yellow admin setup panel
     const authSrc = readFileSync(
       resolve(process.cwd(), 'src/components/AuthScreen.tsx'),
       'utf8'
     );
     expect(authSrc).not.toContain('Chờ kích hoạt');
     expect(authSrc).not.toContain('showGoogleSetupPanel');
-    expect(authSrc).toContain('googleStatus.checked && googleStatus.enabled');
+    expect(authSrc).toContain('Tiếp tục với Google');
+    expect(authSrc).toContain('signInWithGoogleOAuth');
   });
 });
