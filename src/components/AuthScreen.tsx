@@ -400,8 +400,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               phase="focus"
               className="absolute inset-0 w-full h-full object-cover opacity-85"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0B1220]/35 via-[#0B1220]/55 to-white dark:to-[#0F1624]" />
-            <div className="relative z-10 h-full px-5 pb-4 flex flex-col justify-end">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-b from-[#0B1220]/40 via-[#0B1220]/78 via-72% to-white dark:to-[#0F1624]"
+            />
+            <div className="relative z-10 h-full px-5 pb-7 flex flex-col justify-end">
               <span className="inline-flex items-center gap-1.5 w-fit px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#0B1220]/75 border border-white/15 text-emerald-300 mb-1.5">
                 <Cloud className="w-3 h-3" />
                 {isCloud ? 'Đồng bộ Cloud an toàn' : 'Chế độ cục bộ'}
@@ -554,7 +557,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     setError('');
                     setInfoMessage('');
                   }}
-                  className={`min-h-[40px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     mode === 'login'
                       ? 'bg-white dark:bg-white/12 text-zinc-950 dark:text-white shadow-xs'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
@@ -571,7 +574,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     setError('');
                     setInfoMessage('');
                   }}
-                  className={`min-h-[40px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     mode === 'register'
                       ? 'bg-white dark:bg-white/12 text-zinc-950 dark:text-white shadow-xs'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
