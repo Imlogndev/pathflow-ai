@@ -408,48 +408,91 @@ html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900
 
 /* Harmonize ONLY the main app topbar over custom wallpapers (never dark FocusSanctuaryModal header!) */
 html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar {
-  background-color: var(--pf-sidebar-glass, var(--pf-sidebar)) !important;
   border-color: var(--pf-border) !important;
+}
+html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar::before {
+  background-color: var(--pf-sidebar-glass, var(--pf-sidebar)) !important;
 }
 
 /* ==========================================================================
    SELECTIVE LIQUID GLASS (4 floating surfaces only — GPU-light, WCAG >= 4.5:1)
-   1. Main App Topbar (.pf-app-topbar)
+   1. Main App Topbar (.pf-app-topbar — frosted via ::before so child dropdowns
+      are NOT trapped inside a CSS Backdrop Root and can genuinely blur <main>!)
    2. Mobile Bottom Nav (.pf-bottom-nav)
    3. Floating Dropdowns (Avatar Menu & Notification Center Popover)
    4. FocusRoomLiveStage Floating Control Dock (.pf-liquid-glass-dark)
    NEVER applied to FocusSanctuaryModal header or main content cards!
    ========================================================================== */
-.pf-liquid-glass {
+.pf-liquid-glass:not(.pf-app-topbar) {
   backdrop-filter: blur(14px) saturate(155%);
   -webkit-backdrop-filter: blur(14px) saturate(155%);
-  background-color: rgba(255, 255, 255, 0.84);
-  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 84%, transparent);
+  background-color: rgba(255, 255, 255, 0.88);
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 88%, transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 12px 32px -14px rgba(15, 23, 42, 0.16);
 }
 
-.pf-app-topbar.pf-liquid-glass,
+/* Isolate Topbar backdrop-filter onto ::before so child dropdowns blur the real page below */
+.pf-app-topbar.pf-liquid-glass {
+  background-color: transparent;
+  box-shadow: 0 2px 14px -6px rgba(15, 23, 42, 0.1);
+}
+
+.pf-app-topbar.pf-liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  background-color: rgba(255, 255, 255, 0.88);
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 88%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
 .pf-bottom-nav.pf-liquid-glass {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 2px 14px -6px rgba(15, 23, 42, 0.1);
+    0 -2px 16px -6px rgba(15, 23, 42, 0.12);
 }
 
-html.dark .pf-liquid-glass {
-  background-color: rgba(15, 20, 32, 0.8);
-  background-color: color-mix(in srgb, var(--pf-card, #111827) 82%, transparent);
+/* Dropdown popovers get extra readability over busy page cards while preserving silky blur */
+[role="menu"].pf-liquid-glass,
+[role="dialog"].pf-liquid-glass {
+  background-color: rgba(255, 255, 255, 0.9);
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 90%, transparent);
+}
+
+html.dark .pf-liquid-glass:not(.pf-app-topbar) {
+  background-color: rgba(15, 20, 32, 0.86);
+  background-color: color-mix(in srgb, var(--pf-card, #111827) 86%, transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 14px 36px -14px rgba(0, 0, 0, 0.5);
 }
 
-html.dark .pf-app-topbar.pf-liquid-glass,
+html.dark .pf-app-topbar.pf-liquid-glass {
+  box-shadow: 0 2px 16px -6px rgba(0, 0, 0, 0.42);
+}
+
+html.dark .pf-app-topbar.pf-liquid-glass::before {
+  background-color: rgba(15, 20, 32, 0.86);
+  background-color: color-mix(in srgb, var(--pf-card, #111827) 86%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
 html.dark .pf-bottom-nav.pf-liquid-glass {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 2px 16px -6px rgba(0, 0, 0, 0.42);
+    0 -2px 18px -6px rgba(0, 0, 0, 0.45);
+}
+
+html.dark [role="menu"].pf-liquid-glass,
+html.dark [role="dialog"].pf-liquid-glass {
+  background-color: rgba(15, 20, 32, 0.88);
+  background-color: color-mix(in srgb, var(--pf-card, #111827) 88%, transparent);
 }
 
 /* Always-dark Liquid Glass variant for FocusRoomLiveStage floating control dock */
