@@ -56,6 +56,12 @@ describe('LandingPage & AuthScreen V12 brand upgrade & truthful copy guard', () 
     expect(landingSrc).toContain("id: 'timeline'");
     expect(landingSrc).toContain("id: 'studio'");
     expect(landingSrc).toContain("id: 'focus'");
+    // PR interactive demo controls
+    expect(landingSrc).toContain('hero-room-vibe-');
+    expect(landingSrc).toContain('hero-cheer-btn');
+    expect(landingSrc).toContain('preview-sm2-');
+    expect(landingSrc).toContain('preview-story-916-card');
+    expect(landingSrc).toContain('pathflower.vercel.app/@tenban');
   });
 
   it('keeps AuthScreen full-screen split-screen mood SVG, restored Google login, <main> landmark, a11y labels, and Guest shortcut', () => {

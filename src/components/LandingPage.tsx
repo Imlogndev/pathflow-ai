@@ -277,7 +277,11 @@ const MiniClock24hSvg: React.FC<{
   </svg>
 );
 
-const MiniIslandArtSvg: React.FC<{ className?: string }> = ({ className = 'w-full h-auto' }) => (
+const MiniIslandArtSvg: React.FC<{
+  className?: string;
+  treeColor?: string;
+  ornament?: 'star' | 'lantern' | 'butterfly';
+}> = ({ className = 'w-full h-auto', treeColor = '#F472B6', ornament = 'star' }) => (
   <svg viewBox="0 0 240 130" className={className} aria-hidden="true">
     <defs>
       <linearGradient id="bentoMeadow" x1="0" y1="0" x2="1" y2="1">
@@ -288,13 +292,33 @@ const MiniIslandArtSvg: React.FC<{ className?: string }> = ({ className = 'w-ful
     <path d="M 38 86 Q 120 104 202 86 L 176 116 Q 120 128 64 116 Z" fill="#3B4F43" />
     <ellipse cx="120" cy="84" rx="86" ry="18" fill="url(#bentoMeadow)" />
     <ellipse cx="120" cy="88" rx="18" ry="5" fill="#67B7A6" opacity="0.82" />
-    {/* Custom Sakura Tree */}
+    {/* Customizable Focal Tree */}
     <g transform="translate(80, 79)">
       <path d="M -2.5 2 Q -1 -12 -3 -24 L 3 -24 Q 2 -12 2.5 2 Z" fill="#78350F" />
-      <circle cx="0" cy="-32" r="14" fill="#F472B6" />
-      <circle cx="-10" cy="-26" r="9.5" fill="#F9A8D4" />
-      <circle cx="10" cy="-25" r="9.5" fill="#EC4899" />
-      <circle cx="-4" cy="-36" r="3" fill="#FFF" opacity="0.7" />
+      <circle cx="0" cy="-32" r="14" fill={treeColor} />
+      <circle cx="-10" cy="-26" r="9.5" fill={treeColor} opacity="0.85" />
+      <circle cx="10" cy="-25" r="9.5" fill={treeColor} opacity="0.92" />
+      <circle cx="-4" cy="-36" r="3" fill="#FFF" opacity="0.55" />
+      {ornament === 'star' && (
+        <polygon
+          points="0,-54 2.6,-48.2 9,-47.5 4.2,-43.4 5.5,-37 0,-40.2 -5.5,-37 -4.2,-43.4 -9,-47.5 -2.6,-48.2"
+          fill="#FDE047"
+        />
+      )}
+      {ornament === 'lantern' && (
+        <g transform="translate(15, -24)">
+          <line x1="-5" y1="-2" x2="0" y2="-2" stroke="#FCD34D" strokeWidth="1.5" />
+          <circle cx="0" cy="4" r="7" fill="rgba(251,191,36,0.28)" />
+          <rect x="-3" y="0" width="6" height="8" rx="2.5" fill="#F59E0B" />
+        </g>
+      )}
+      {ornament === 'butterfly' && (
+        <g transform="translate(17, -40)">
+          <ellipse cx="-3.5" cy="0" rx="4" ry="2.6" fill="#67E8F9" transform="rotate(-24 -3.5 0)" />
+          <ellipse cx="3.5" cy="0" rx="4" ry="2.6" fill="#A5F3FC" transform="rotate(24 3.5 0)" />
+          <circle cx="0" cy="0" r="1.2" fill="#FFF" />
+        </g>
+      )}
     </g>
     {/* Pine Tree */}
     <g transform="translate(162, 80)">
@@ -369,21 +393,51 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   incomingReferralCode,
 }) => {
   const [vibeId, setVibeId] = useState<ExternalVibeId>(() => loadExternalVibe());
+  const [heroRoomVibeId, setHeroRoomVibeId] = useState<'rain-cafe' | 'midnight-genz' | 'snow-cabin'>('rain-cafe');
+  const [heroCheers, setHeroCheers] = useState<{ id: number; emoji: string; leftPct: number }[]>([]);
+  const [heroCheerCount, setHeroCheerCount] = useState(0);
   const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>('timeline');
   const [scenario, setScenario] = useState<DemoScenarioId>('balanced');
   const [bentoFlipped, setBentoFlipped] = useState(false);
   const [previewFlipped, setPreviewFlipped] = useState(false);
+  const [sm2Rating, setSm2Rating] = useState<'again' | 'hard' | 'good' | null>(null);
   const [previewVibeId, setPreviewVibeId] = useState<StudyRoomThemeId>('rain-cafe');
+  const [demoTreeColor, setDemoTreeColor] = useState<string>('#2F7A50');
+  const [demoOrnament, setDemoOrnament] = useState<'star' | 'lantern' | 'butterfly'>('star');
   const [selectedCat, setSelectedCat] = useState<string>('Tất cả');
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const vibe = EXTERNAL_VIBES[vibeId];
   const curScenario = DEMO_SCENARIOS[scenario];
+  const activeHeroRoom = useMemo(
+    () => STUDY_ROOM_VIBE_LIST.find((v) => v.id === heroRoomVibeId) ?? STUDY_ROOM_VIBE_LIST[0],
+    [heroRoomVibeId]
+  );
   const activeRoomVibe = useMemo(
     () => STUDY_ROOM_VIBE_LIST.find((v) => v.id === previewVibeId) ?? STUDY_ROOM_VIBE_LIST[0],
     [previewVibeId]
   );
+
+  const triggerHeroCheer = () => {
+    const base = Date.now();
+    const burst = [
+      { id: base + 1, emoji: '🔥', leftPct: 30 + (heroCheerCount % 3) * 8 },
+      { id: base + 2, emoji: '✨', leftPct: 50 + (heroCheerCount % 2) * 10 },
+      { id: base + 3, emoji: '👏', leftPct: 68 - (heroCheerCount % 3) * 6 },
+    ];
+    setHeroCheerCount((c) => c + 1);
+    setHeroCheers((prev) => [...prev.slice(-6), ...burst]);
+    window.setTimeout(() => {
+      const ids = new Set(burst.map((b) => b.id));
+      setHeroCheers((prev) => prev.filter((item) => !ids.has(item.id)));
+    }, 2150);
+  };
+
+  const jumpToDemoTab = (tab: ShowcaseTab) => {
+    setShowcaseTab(tab);
+    scrollToSection('system');
+  };
 
   const handleSelectExternalVibe = (next: ExternalVibeId) => {
     setVibeId(next);
@@ -727,10 +781,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Layered Visual Showcase (Forest Night Rain Cafe + 24h Clock + Island & Mascot) */}
+            {/* RIGHT COLUMN: Interactive Visual Showcase (3-Vibe Room + Cheer + Clickable 24h Clock & Island) */}
             <div data-testid="landing-hero-visual" className="lg:col-span-6 relative">
-              <div className="relative pt-3 pb-6 sm:pt-4 sm:pb-8 sm:px-3">
-                {/* Main Hero Card: Cà phê mưa 24/7 Live Stage */}
+              <div className="relative pt-3 pb-6 sm:pt-4 sm:pb-10 sm:px-3">
+                {/* Main Hero Card: Interactive 24/7 Study Room Stage */}
                 <div
                   className="relative rounded-3xl overflow-hidden border shadow-2xl aspect-[16/11]"
                   style={{
@@ -739,19 +793,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   }}
                 >
                   <StudyRoomBackdropSvg
-                    themeId="rain-cafe"
+                    themeId={activeHeroRoom.id}
                     phase="focus"
-                    className="w-full h-full object-cover opacity-95"
+                    className="w-full h-full object-cover opacity-95 transition-opacity duration-200"
                   />
                   <div
                     className="absolute inset-0"
                     style={{
-                      background: `linear-gradient(to top, ${vibe.darkPanel}E6 0%, transparent 45%, ${vibe.darkPanel}75 100%)`,
+                      background: `linear-gradient(to top, ${vibe.darkPanel}EB 0%, transparent 45%, ${vibe.darkPanel}78 100%)`,
                     }}
                   />
 
-                  {/* Top-Left Live Room Pill & Title (zero overlap with bottom-left Island card) */}
-                  <div className="absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
+                  {/* Floating Emoji Cheers (respects prefers-reduced-motion via .pf-cheer-float) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 overflow-hidden z-20"
+                  >
+                    {heroCheers.map((c) => (
+                      <span
+                        key={c.id}
+                        className="pf-cheer-float absolute bottom-14 text-2xl drop-shadow-md select-none"
+                        style={{ left: `${c.leftPct}%` }}
+                      >
+                        {c.emoji}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Top-Left Live Room Pill & Active Vibe Title */}
+                  <div className="absolute top-3.5 left-3.5 right-3.5 z-10 flex items-start justify-between gap-2">
                     <div className="space-y-1.5">
                       <span
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border text-emerald-300 backdrop-blur-md"
@@ -761,49 +831,81 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         42:18 · Đang tập trung
                       </span>
                       <div
+                        data-testid="hero-active-room-label"
                         className="px-2.5 py-1 rounded-xl border backdrop-blur-md w-fit"
-                        style={{ backgroundColor: `${vibe.darkPanel}B8`, borderColor: vibe.darkBorder }}
+                        style={{ backgroundColor: `${vibe.darkPanel}C2`, borderColor: vibe.darkBorder }}
                       >
                         <p className="text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                          Phòng học 24/7
+                          Phòng học 24/7 · {activeHeroRoom.conceptTag}
                         </p>
                         <p className="text-sm font-bold text-white leading-tight">
-                          🌧️ Cà phê mưa
+                          {activeHeroRoom.emoji} {activeHeroRoom.label}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Bottom-Right Member Stack & On-Demand Badge */}
-                  <div className="absolute bottom-3.5 right-3.5 flex items-center gap-2">
-                    <span
-                      className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold border text-zinc-100 backdrop-blur-md"
-                      style={{ backgroundColor: `${vibe.darkPanel}CC`, borderColor: vibe.darkBorder }}
+                  {/* Bottom Interactive Controls inside Hero Card: 3 Vibe Pills + 🔥 Thử cổ vũ */}
+                  <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2">
+                    <div
+                      role="group"
+                      aria-label="Đổi nhanh không gian phòng học"
+                      className="inline-flex items-center gap-1 p-1 rounded-full border backdrop-blur-md"
+                      style={{ backgroundColor: `${vibe.darkPanel}D4`, borderColor: vibe.darkBorder }}
                     >
-                      <Video className="w-3 h-3 text-amber-300" />
-                      0p LiveKit
-                    </span>
-                    <div className="flex items-center -space-x-2 shrink-0">
-                      {[
-                        { label: 'MA', bg: '#2F7A50' },
-                        { label: 'HL', bg: '#D97706' },
-                        { label: 'KP', bg: '#C2593E' },
-                      ].map((u) => (
-                        <span
-                          key={u.label}
-                          className="w-7 h-7 rounded-full text-[10px] font-bold text-white ring-2 flex items-center justify-center"
-                          style={{ backgroundColor: u.bg, ['--tw-ring-color' as string]: vibe.darkPanel }}
-                        >
-                          {u.label}
-                        </span>
-                      ))}
+                      {(
+                        [
+                          { id: 'rain-cafe', label: '🌧️ Cà phê mưa', short: '🌧️ Mưa' },
+                          { id: 'midnight-genz', label: '⚡ Midnight Cram', short: '⚡ GenZ' },
+                          { id: 'snow-cabin', label: '❄️ Phòng tuyết', short: '❄️ Tuyết' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = heroRoomVibeId === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            data-testid={`hero-room-vibe-${opt.id}`}
+                            onClick={() => setHeroRoomVibeId(opt.id)}
+                            className={`min-h-[30px] px-2 sm:px-2.5 py-1 rounded-full text-[10px] font-bold transition-all whitespace-nowrap ${
+                              active
+                                ? 'bg-white text-[#102119] shadow-xs'
+                                : 'text-zinc-200 hover:bg-white/12'
+                            }`}
+                          >
+                            <span className="sm:hidden">{opt.short}</span>
+                            <span className="hidden sm:inline">{opt.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
+
+                    <button
+                      type="button"
+                      data-testid="hero-cheer-btn"
+                      onClick={triggerHeroCheer}
+                      className="min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-[#102119] shadow-md transition-transform active:scale-95 inline-flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <span>🔥 Thử cổ vũ</span>
+                      {heroCheerCount > 0 && (
+                        <span
+                          data-testid="hero-cheer-count"
+                          className="px-1.5 py-0.5 rounded-full bg-[#102119]/15 text-[10px] tabular-nums"
+                        >
+                          +{heroCheerCount}
+                        </span>
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                {/* Floating Card 1 (Top-Right): Mini 24h Day Clock */}
-                <div
-                  className="mt-3 sm:mt-0 sm:absolute sm:-top-2 sm:right-0 rounded-2xl border backdrop-blur-xl shadow-lg p-3 flex items-center gap-3"
+                {/* Floating Card 1 (Top-Right): Clickable Mini 24h Day Clock -> scrolls to Tab 1 */}
+                <button
+                  type="button"
+                  data-testid="hero-floating-clock-btn"
+                  onClick={() => jumpToDemoTab('timeline')}
+                  className="mt-3 sm:mt-0 w-full sm:w-auto text-left sm:absolute sm:-top-2 sm:right-0 rounded-2xl border backdrop-blur-xl shadow-lg p-3 flex items-center gap-3 transition-transform hover:-translate-y-0.5 cursor-pointer"
                   style={{
                     backgroundColor: vibe.card,
                     borderColor: vibe.border,
@@ -816,39 +918,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       className="text-[10px] font-bold uppercase tracking-wider"
                       style={{ color: vibe.accent }}
                     >
-                      Đồng hồ 24h
+                      Đồng hồ 24h →
                     </p>
                     <p className="text-xs font-bold">Cân bằng 4 trụ cột</p>
                     <p className="text-[11px]" style={{ color: vibe.muted }}>
                       Học · Làm · Chơi · Nghỉ
                     </p>
                   </div>
-                </div>
+                </button>
 
-                {/* Floating Card 2 (Bottom-Left): Forest Night Bespoke Island + Mascot + Streak */}
-                <div
-                  className="mt-3 sm:mt-0 sm:absolute sm:bottom-0 sm:left-0 rounded-2xl border backdrop-blur-xl shadow-2xl p-3 flex items-center gap-3 text-white max-w-full sm:max-w-[270px]"
+                {/* Floating Card 2 (Bottom-Left): Clickable Bespoke Island -> scrolls to Tab 3 (zero truncation!) */}
+                <button
+                  type="button"
+                  data-testid="hero-floating-island-btn"
+                  onClick={() => jumpToDemoTab('focus')}
+                  className="mt-3 sm:mt-0 w-full sm:w-auto text-left sm:absolute sm:-bottom-1 sm:left-0 rounded-2xl border backdrop-blur-xl shadow-2xl p-3 flex items-center gap-3 text-white transition-transform hover:-translate-y-0.5 cursor-pointer"
                   style={{
-                    backgroundColor: `${vibe.darkPanel}F2`,
+                    backgroundColor: `${vibe.darkPanel}F5`,
                     borderColor: vibe.darkBorder,
                   }}
                 >
                   <div className="w-16 shrink-0 rounded-xl bg-white/[0.07] border border-white/12 p-1">
-                    <MiniIslandArtSvg className="w-full h-auto" />
+                    <MiniIslandArtSvg className="w-full h-auto" treeColor={demoTreeColor} ornament={demoOrnament} />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 pr-1">
                     <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
-                      <Flame className="w-3 h-3" />
-                      <span>Chuỗi 7 ngày · Đảo Cây</span>
+                      <Flame className="w-3 h-3 shrink-0" />
+                      <span>Chuỗi 7 ngày · Đảo Cây →</span>
                     </div>
-                    <p className="text-xs font-bold text-white truncate">
+                    <p className="text-xs font-bold text-white whitespace-nowrap">
                       Cáo Matcha &amp; 12 cây độc bản
                     </p>
-                    <p className="text-[10px] truncate" style={{ color: vibe.darkMuted }}>
-                      Nở cây sau mỗi phiên tập trung thật
+                    <p className="text-[10px]" style={{ color: vibe.darkMuted }}>
+                      Bấm để thử thiết kế cây ngay
                     </p>
                   </div>
-                </div>
+                </button>
               </div>
             </div>
           </div>
@@ -1147,7 +1252,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     },
                     {
                       id: 'focus',
-                      label: '3. Phòng học chung 24/7 & Đảo Cây',
+                      label: '3. Phòng học 24/7 & Custom Cây Độc Bản',
                       icon: Trees,
                     },
                   ] as const
@@ -1470,7 +1575,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           Layer) là gì?
                         </p>
                       ) : (
-                        <div className="space-y-2 py-1">
+                        <div className="space-y-2.5 py-1">
                           <p className="text-xs sm:text-sm leading-relaxed">
                             <strong>TCP</strong> hướng kết nối (bắt tay 3 bước SYN → SYN-ACK → ACK),
                             đảm bảo thứ tự gói tin. <strong>UDP</strong> không kết nối, header 8
@@ -1488,25 +1593,100 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             “TCP guarantees reliable in-order delivery via 3-way handshake; UDP
                             prioritizes low latency.”
                           </p>
+
+                          {/* Interactive SM-2 Rating Demo */}
+                          <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-semibold" style={{ color: vibe.muted }}>
+                              Thử đánh giá SM-2:
+                            </span>
+                            {(
+                              [
+                                { id: 'again', label: 'Quên (Hôm nay)' },
+                                { id: 'hard', label: 'Khó (+1 ngày)' },
+                                { id: 'good', label: 'Nhớ tốt (+3 ngày)' },
+                              ] as const
+                            ).map((r) => {
+                              const active = sm2Rating === r.id;
+                              return (
+                                <button
+                                  key={r.id}
+                                  type="button"
+                                  data-testid={`preview-sm2-${r.id}-btn`}
+                                  onClick={() => setSm2Rating(r.id)}
+                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all"
+                                  style={
+                                    active
+                                      ? {
+                                          backgroundColor: vibe.accent,
+                                          borderColor: vibe.accent,
+                                          color: vibe.accentFg,
+                                        }
+                                      : {
+                                          backgroundColor: vibe.card,
+                                          borderColor: vibe.border,
+                                          color: vibe.text,
+                                        }
+                                  }
+                                >
+                                  {r.label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {[
-                        { day: 'Hôm nay', slot: '20:00 · 30p', note: '12 thẻ mới (Trang 1–6)' },
-                        { day: '+2 ngày', slot: '13:30 · 25p', note: 'Ôn SM-2 + Trang 7–11' },
-                        { day: 'Trước thi 1N', slot: '09:00 · 40p', note: 'Tổng ôn thẻ hay quên' },
-                      ].map((s) => (
+                    <div
+                      data-testid="preview-sm2-schedule"
+                      className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+                    >
+                      {(sm2Rating === 'good'
+                        ? [
+                            { day: 'Hôm nay', slot: '20:00 · 25p', note: '11 thẻ còn lại (Trang 1–6)', highlight: false },
+                            { day: '+3 ngày · SM-2', slot: '13:30 · 20p', note: 'Đã đẩy thẻ TCP/UDP (+3 ngày) ✓', highlight: true },
+                            { day: 'Trước thi 1N', slot: '09:00 · 40p', note: 'Tổng ôn thẻ hay quên', highlight: false },
+                          ]
+                        : sm2Rating === 'hard'
+                        ? [
+                            { day: 'Hôm nay', slot: '20:00 · 30p', note: '11 thẻ mới (Trang 1–6)', highlight: false },
+                            { day: '+1 ngày · SM-2', slot: '13:30 · 25p', note: 'Ôn lại sớm thẻ TCP/UDP (+1 ngày)', highlight: true },
+                            { day: 'Trước thi 1N', slot: '09:00 · 40p', note: 'Tổng ôn thẻ hay quên', highlight: false },
+                          ]
+                        : sm2Rating === 'again'
+                        ? [
+                            { day: 'Hôm nay · SM-2', slot: '20:00 · 35p', note: 'Lặp lại ngay thẻ TCP/UDP tối nay', highlight: true },
+                            { day: '+2 ngày', slot: '13:30 · 25p', note: 'Ôn SM-2 + Trang 7–11', highlight: false },
+                            { day: 'Trước thi 1N', slot: '09:00 · 40p', note: 'Tổng ôn thẻ hay quên', highlight: false },
+                          ]
+                        : [
+                            { day: 'Hôm nay', slot: '20:00 · 30p', note: '12 thẻ mới (Trang 1–6)', highlight: false },
+                            { day: '+2 ngày', slot: '13:30 · 25p', note: 'Ôn SM-2 + Trang 7–11', highlight: false },
+                            { day: 'Trước thi 1N', slot: '09:00 · 40p', note: 'Tổng ôn thẻ hay quên', highlight: false },
+                          ]
+                      ).map((s) => (
                         <div
                           key={s.day}
-                          className="p-3 rounded-xl border space-y-1"
-                          style={{ backgroundColor: vibe.cardMuted, borderColor: vibe.border }}
+                          className="p-3 rounded-xl border space-y-1 transition-all"
+                          style={
+                            s.highlight
+                              ? {
+                                  backgroundColor: vibe.accentSoft,
+                                  borderColor: vibe.accent,
+                                }
+                              : {
+                                  backgroundColor: vibe.cardMuted,
+                                  borderColor: vibe.border,
+                                }
+                          }
                         >
                           <p className="text-[11px] font-bold" style={{ color: vibe.accent }}>
                             {s.day} · {s.slot}
                           </p>
-                          <p className="text-xs" style={{ color: vibe.muted }}>
+                          <p
+                            className="text-xs font-medium"
+                            style={{ color: s.highlight ? vibe.text : vibe.muted }}
+                          >
                             {s.note}
                           </p>
                         </div>
@@ -1516,27 +1696,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               )}
 
-              {/* TAB 3 */}
+              {/* TAB 3: 24/7 ROOM VIBES + INTERACTIVE CUSTOM TREE + MINI 9:16 STORY CARD */}
               {showcaseTab === 'focus' && (
                 <div
-                  className="pf-view-enter p-5 sm:p-7 text-white grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+                  className="pf-view-enter p-5 sm:p-7 text-white grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
                   style={{ backgroundColor: vibe.darkPanel }}
                 >
+                  {/* Left: 6 Room Vibes + Live StudyRoomBackdropSvg */}
                   <div className="lg:col-span-6 space-y-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-emerald-300">
                         <Video className="w-3.5 h-3.5" />
                         LiveKit On-Demand · Cam/Mic bật khi cần
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/25 text-[11px] font-semibold text-amber-200">
-                        <Clock className="w-3 h-3" />
-                        Đồng hồ ngày 24h
-                      </span>
                     </div>
 
-                    <h3 className="text-xl sm:text-2xl font-bold leading-snug">
-                      6 vibe Phòng học chung 24/7 — học yên tĩnh hoặc mở Cam, lưu Note Cloud &amp;
-                      nuôi Đảo Cây độc bản.
+                    <h3 className="text-lg sm:text-xl font-bold leading-snug">
+                      Chọn 6 vibe Phòng học 24/7 &amp; Custom Cây Độc Bản
                     </h3>
 
                     <div className="flex flex-wrap gap-1.5">
@@ -1547,7 +1723,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             key={item.id}
                             type="button"
                             onClick={() => setPreviewVibeId(item.id)}
-                            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                            className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold border transition-all ${
                               selected
                                 ? 'bg-white text-[#102119] border-white shadow-sm'
                                 : 'bg-white/[0.06] text-zinc-200 border-white/15 hover:bg-white/12'
@@ -1559,39 +1735,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       })}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-xs text-zinc-100 pt-1">
-                      <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/12 flex items-center gap-2">
-                        <Video className="w-4 h-4 text-emerald-300 shrink-0" />
-                        <span>Cam/Mic tắt mặc định</span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/12 flex items-center gap-2">
-                        <MessageSquare className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span>Chat &amp; Cổ vũ realtime</span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/12 flex items-center gap-2">
-                        <StickyNote className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span>Ghi chú tự lưu Cloud</span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/12 flex items-center gap-2">
-                        <Trees className="w-4 h-4 text-emerald-300 shrink-0" />
-                        <span>Trồng Đảo Cây độc bản</span>
-                      </div>
-                    </div>
-
-                    {onStartGuestWizard && (
-                      <button
-                        type="button"
-                        onClick={onStartGuestWizard}
-                        className="h-12 px-5 rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-lg hover:brightness-95"
-                        style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        <span>Vào sảnh 6 Phòng học 24/7 ngay</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="lg:col-span-6">
                     <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl aspect-[16/10] bg-[#102119]">
                       <StudyRoomBackdropSvg
                         themeId={activeRoomVibe.id}
@@ -1625,8 +1768,168 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           </p>
                         </div>
                         <span className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-[10px] font-semibold text-white shrink-0">
-                          24/7
+                          Chat · Note Cloud
                         </span>
+                      </div>
+                    </div>
+
+                    {onStartGuestWizard && (
+                      <button
+                        type="button"
+                        onClick={onStartGuestWizard}
+                        className="h-12 px-5 rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-lg hover:brightness-95"
+                        style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Vào sảnh 6 Phòng học 24/7 ngay</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Right: Live Custom Tree Controls + Mini 9:16 Story / TikTok Card Preview */}
+                  <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                    <div className="sm:col-span-6 space-y-3.5">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                          Thử Custom Cây ngay
+                        </p>
+                        <p className="text-xs mt-0.5" style={{ color: vibe.darkMuted }}>
+                          Đổi màu tán &amp; phụ kiện — xem cập nhật trực tiếp lên thẻ 9:16:
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-semibold text-zinc-200 block">
+                          Màu tán cây
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { hex: '#2F7A50', name: 'Matcha' },
+                            { hex: '#EC4899', name: 'Anh đào' },
+                            { hex: '#D97706', name: 'Thu vàng' },
+                            { hex: '#38BDF8', name: 'Pha lê' },
+                          ].map((sw) => {
+                            const active = demoTreeColor === sw.hex;
+                            return (
+                              <button
+                                key={sw.hex}
+                                type="button"
+                                aria-label={`Màu tán ${sw.name}`}
+                                aria-pressed={active}
+                                data-testid={`preview-tree-color-${sw.name}`}
+                                onClick={() => setDemoTreeColor(sw.hex)}
+                                className={`min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-semibold border inline-flex items-center gap-1.5 transition-all ${
+                                  active
+                                    ? 'bg-white text-[#102119] border-white'
+                                    : 'bg-white/[0.06] text-zinc-200 border-white/15 hover:bg-white/12'
+                                }`}
+                              >
+                                <span
+                                  className="w-3 h-3 rounded-full shrink-0"
+                                  style={{ backgroundColor: sw.hex }}
+                                />
+                                <span>{sw.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-semibold text-zinc-200 block">
+                          Phụ kiện trang trí
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              { id: 'star', label: '✨ Sao đỉnh' },
+                              { id: 'lantern', label: '🏮 Đèn lồng' },
+                              { id: 'butterfly', label: '🦋 Bướm sáng' },
+                            ] as const
+                          ).map((orn) => {
+                            const active = demoOrnament === orn.id;
+                            return (
+                              <button
+                                key={orn.id}
+                                type="button"
+                                aria-pressed={active}
+                                data-testid={`preview-tree-ornament-${orn.id}`}
+                                onClick={() => setDemoOrnament(orn.id)}
+                                className={`min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-all ${
+                                  active
+                                    ? 'bg-amber-400 text-[#102119] border-amber-300'
+                                    : 'bg-white/[0.06] text-zinc-200 border-white/15 hover:bg-white/12'
+                                }`}
+                              >
+                                {orn.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px] text-zinc-200 pt-1">
+                        <span className="px-2 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 inline-flex items-center gap-1">
+                          <MessageSquare className="w-3 h-3 text-amber-300 shrink-0" />
+                          Chat &amp; Cổ vũ
+                        </span>
+                        <span className="px-2 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 inline-flex items-center gap-1">
+                          <StickyNote className="w-3 h-3 text-emerald-300 shrink-0" />
+                          Note Cloud
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Mini 9:16 Story / TikTok Achievement Card */}
+                    <div className="sm:col-span-6 flex justify-center">
+                      <div
+                        data-testid="preview-story-916-card"
+                        className="w-full max-w-[210px] rounded-2xl border border-white/20 p-3.5 flex flex-col justify-between gap-2.5 shadow-2xl"
+                        style={{
+                          aspectRatio: '9 / 15',
+                          background: `linear-gradient(160deg, ${vibe.darkPanelAlt} 0%, #0D1B14 60%, #152E22 100%)`,
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-white">
+                            <PathFlowLogo size={16} />
+                            PathFlow
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                            Story 9:16
+                          </span>
+                        </div>
+
+                        <div className="rounded-xl bg-black/25 border border-white/10 p-2">
+                          <MiniIslandArtSvg
+                            className="w-full h-auto"
+                            treeColor={demoTreeColor}
+                            ornament={demoOrnament}
+                          />
+                        </div>
+
+                        <div className="space-y-1.5 text-center">
+                          <p className="text-[11px] font-bold text-white">
+                            Tuần tập trung của bạn
+                          </p>
+                          <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                            <div className="rounded-lg bg-white/10 py-1.5 px-1">
+                              <p className="font-bold text-emerald-300">14.5 giờ</p>
+                              <p className="text-[9px] text-zinc-300">Học sâu</p>
+                            </div>
+                            <div className="rounded-lg bg-white/10 py-1.5 px-1">
+                              <p className="font-bold text-amber-300">32 thẻ</p>
+                              <p className="text-[9px] text-zinc-300">Đã thuộc</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-1.5 border-t border-white/12 text-center">
+                          <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-200">
+                            <Link2 className="w-2.5 h-2.5" />
+                            pathflower.vercel.app/@tenban
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>

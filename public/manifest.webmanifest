@@ -1,11 +1,11 @@
 {
-  "name": "PathFlow AI — Lộ trình & Timeline chuẩn khoa học",
+  "name": "PathFlow AI — Học sâu, đi làm gọn, vẫn trọn giờ đi chơi",
   "short_name": "PathFlow AI",
-  "description": "Lập lộ trình học tập, quản lý lịch làm việc & cân bằng 4 trụ cột cuộc sống theo phương pháp khoa học.",
+  "description": "Phòng học chung 24/7, Ôn thi AI từ PDF ra Flashcard SM-2, xếp lịch thông minh và Đảo Cây độc bản.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#4f46e5",
+  "background_color": "#E7EFE2",
+  "theme_color": "#2F7A50",
   "orientation": "portrait-primary",
   "icons": [
     {
