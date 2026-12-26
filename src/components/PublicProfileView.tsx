@@ -14,9 +14,11 @@ import {
 import {
   buildPublicProfileUrl,
   loadLocalPublicProfile,
+  normalizePublicHandle,
   PublicProfileSnapshot,
   PublicRoadmapItem,
 } from '../utils/publicProfile';
+import { supabase } from '../services/supabaseClient';
 import { PathFlowLogo } from './PathFlowLogo';
 import { TreeArtworkSvg } from './TreeCustomizerStudio';
 import { UserAvatar } from './UserAvatar';
@@ -59,10 +61,26 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
 
       try {
         const res = await fetch(`/api/public-profile?username=${encodeURIComponent(username)}`);
-        if (res.ok) {
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
           const json = (await res.json()) as { ok?: boolean; profile?: PublicProfileSnapshot };
           if (active && json.ok && json.profile) {
             setProfile(json.profile);
+            setLoading(false);
+            return;
+          }
+        }
+        // Direct Supabase read fallback (public_profiles RLS allows public SELECT where is_public = true)
+        if (supabase) {
+          const handle = normalizePublicHandle(username);
+          const { data: row } = await supabase
+            .from('public_profiles')
+            .select('payload')
+            .eq('username', handle)
+            .eq('is_public', true)
+            .maybeSingle<{ payload?: PublicProfileSnapshot }>();
+          if (active && row?.payload) {
+            setProfile(row.payload);
             setLoading(false);
             return;
           }
