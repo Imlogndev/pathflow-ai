@@ -1258,6 +1258,32 @@ export function App() {
           clearGuestCarryoverPending();
           setAuthGateView('landing');
         }}
+        onOpenLegalPage={(slug) => navigateLegalPage(slug)}
+        onEnterGuestMode={() => {
+          guestCarryoverDataRef.current = null;
+          clearGuestCarryoverPending();
+          const existingGuest = loadGuestSession();
+          if (existingGuest) {
+            setActiveAccount(existingGuest.account);
+            setData(existingGuest.data);
+            setSelectedRoadmapId(existingGuest.data.roadmaps[0]?.id ?? null);
+            setActiveTab('timeline');
+            showToast('Đã mở lại không gian Trải nghiệm trên máy của bạn!');
+            return;
+          }
+          const built = buildGuestWorkspaceFromWizard({
+            displayName: 'Bạn mới',
+            userMode: 'student',
+            chronotype: 'day-balanced',
+            busyPreset: 'morning-classes',
+          });
+          saveGuestSession(built.account, built.data);
+          setActiveAccount(built.account);
+          setData(built.data);
+          setSelectedRoadmapId(built.data.roadmaps[0]?.id ?? null);
+          setActiveTab('overview');
+          showToast('Đã vào Chế độ Khách — bạn có thể trải nghiệm ngay không cần tài khoản!');
+        }}
         onAuthenticated={handleAuthenticated}
       />
     );
