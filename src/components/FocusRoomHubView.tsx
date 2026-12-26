@@ -1076,7 +1076,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               type="button"
               data-testid="open-create-room-btn"
               onClick={() => setCreateModalOpen(true)}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shadow-lg shadow-violet-600/30 inline-flex items-center gap-1.5 transition-all"
+              className="pf-cta-lift pf-pressable min-h-[44px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shadow-lg shadow-violet-600/30 inline-flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>Tạo phòng mới</span>
@@ -1170,7 +1170,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                   data-testid={room.isOfficial ? `study-room-card-${room.vibeId}` : `study-room-card-${room.code}`}
                   data-room-code={room.code}
                   onClick={() => enterRoom(room)}
-                  className={`group text-left p-[1.5px] rounded-2xl bg-gradient-to-br ${vibe.accentGradient} transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-violet-400`}
+                  className={`pf-card-lift pf-pressable group text-left p-[1.5px] rounded-2xl bg-gradient-to-br ${vibe.accentGradient} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400`}
                   style={{ boxShadow: `0 12px 34px -16px ${vibe.glowColor}` }}
                 >
                   <div className="relative w-full min-h-[176px] rounded-[15px] overflow-hidden bg-[#10141f] flex flex-col justify-between p-4">

@@ -199,4 +199,53 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     expect(cssSrc).toContain('.pf-task-pop');
     expect(cssSrc).toContain('@media (prefers-reduced-motion: reduce)');
   });
+
+  it('applies Selective Liquid Glass strictly to the 4 floating surfaces, isolates hover to @media (hover: hover), disables scale/translate under reduced-motion, and never touches FocusSanctuaryModal header', () => {
+    const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    expect(cssSrc).toContain('.pf-liquid-glass');
+    expect(cssSrc).toContain('blur(14px) saturate(155%)');
+    expect(cssSrc).toContain('inset 0 1px 0 rgba(255, 255, 255, 0.45)');
+    expect(cssSrc).toContain('inset 0 1px 0 rgba(255, 255, 255, 0.16)');
+    expect(cssSrc).toContain('@media (hover: hover)');
+    expect(cssSrc).toContain('transform: translateY(-1px)');
+    expect(cssSrc).toContain('transform: scale(0.97)');
+    expect(cssSrc).toContain('transition-duration: 90ms');
+    expect(cssSrc).toContain('button:focus-visible');
+
+    // Reduced-motion section must cancel scale/translate transforms cleanly
+    const reducedBlock = cssSrc.slice(cssSrc.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reducedBlock).toContain('.pf-pressable:active');
+    expect(reducedBlock).toContain('transform: none !important');
+
+    // Exact 4 floating surfaces use .pf-liquid-glass
+    const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    expect(appSrc).toContain('pf-app-topbar pf-liquid-glass');
+    expect(appSrc).toContain('pf-bottom-nav pf-liquid-glass');
+
+    const topBarSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/TopRightAccountBar.tsx'),
+      'utf8'
+    );
+    expect(topBarSrc).toContain('pf-menu-enter pf-liquid-glass');
+
+    const notifSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/NotificationCenterPopover.tsx'),
+      'utf8'
+    );
+    expect(notifSrc).toContain('pf-menu-enter pf-liquid-glass');
+
+    const stageSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/FocusRoomLiveStage.tsx'),
+      'utf8'
+    );
+    expect(stageSrc).toContain('pf-liquid-glass pf-liquid-glass-dark');
+
+    // FocusSanctuaryModal dark header MUST NEVER receive .pf-liquid-glass or .pf-app-topbar
+    const sanctuarySrc = readFileSync(
+      resolve(process.cwd(), 'src/components/FocusSanctuaryModal.tsx'),
+      'utf8'
+    );
+    expect(sanctuarySrc).not.toContain('pf-liquid-glass');
+    expect(sanctuarySrc).not.toContain('pf-app-topbar');
+  });
 });

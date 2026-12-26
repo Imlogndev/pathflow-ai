@@ -24,23 +24,33 @@
   .pf-btn-primary {
     background-color: var(--pf-primary);
     color: var(--pf-primary-fg);
-    transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
-  }
-  .pf-btn-primary:hover:not(:disabled) {
-    background-color: var(--pf-primary-hover);
-  }
-  .pf-btn-primary:active:not(:disabled) {
-    transform: scale(0.98);
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 160ms ease,
+      opacity 150ms ease;
   }
   .pf-btn-outline {
     background-color: transparent;
     border-width: 1px;
     border-style: solid;
     border-color: rgba(161, 161, 170, 0.45);
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 160ms ease;
   }
-  .pf-btn-outline:hover:not(:disabled) {
-    border-color: var(--pf-primary);
+
+  /* Clear keyboard focus ring across interactive controls (never flashes on mouse click) */
+  button:focus-visible,
+  a:focus-visible,
+  [role="menuitem"]:focus-visible,
+  [role="menuitemradio"]:focus-visible {
+    outline: 2px solid var(--pf-accent, var(--pf-primary, #4f46e5));
+    outline-offset: 2px;
   }
 
   /* Custom subtle scrollbars */
@@ -207,16 +217,16 @@ html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"])
   border-color: var(--pf-border) !important;
 }
 
-/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes (preserves Tailwind hover/focus states!) */
-html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white:not(.pf-keep-dark):not(:hover):not(:focus) {
+/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes (preserves Tailwind hover/focus states & selective liquid glass!) */
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white:not(.pf-keep-dark):not(.pf-liquid-glass):not(:hover):not(:focus) {
   background-color: var(--pf-card);
 }
 
 /* Elevated Cards & Surfaces — Dark themes (Lo-Fi Cafe, Cyber Neon, Dark Custom) */
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900:not(:hover):not(:focus),
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/60:not(:hover):not(:focus),
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/70:not(:hover):not(:focus),
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/80:not(:hover):not(:focus) {
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900:not(.pf-liquid-glass):not(:hover):not(:focus),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/60:not(.pf-liquid-glass):not(:hover):not(:focus),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/70:not(.pf-liquid-glass):not(:hover):not(:focus),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/80:not(.pf-liquid-glass):not(:hover):not(:focus) {
   background-color: var(--pf-card);
 }
 
@@ -400,6 +410,133 @@ html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900
 html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar {
   background-color: var(--pf-sidebar-glass, var(--pf-sidebar)) !important;
   border-color: var(--pf-border) !important;
+}
+
+/* ==========================================================================
+   SELECTIVE LIQUID GLASS (4 floating surfaces only — GPU-light, WCAG >= 4.5:1)
+   1. Main App Topbar (.pf-app-topbar)
+   2. Mobile Bottom Nav (.pf-bottom-nav)
+   3. Floating Dropdowns (Avatar Menu & Notification Center Popover)
+   4. FocusRoomLiveStage Floating Control Dock (.pf-liquid-glass-dark)
+   NEVER applied to FocusSanctuaryModal header or main content cards!
+   ========================================================================== */
+.pf-liquid-glass {
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  background-color: rgba(255, 255, 255, 0.84);
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 84%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 12px 32px -14px rgba(15, 23, 42, 0.16);
+}
+
+.pf-app-topbar.pf-liquid-glass,
+.pf-bottom-nav.pf-liquid-glass {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 2px 14px -6px rgba(15, 23, 42, 0.1);
+}
+
+html.dark .pf-liquid-glass {
+  background-color: rgba(15, 20, 32, 0.8);
+  background-color: color-mix(in srgb, var(--pf-card, #111827) 82%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 36px -14px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .pf-app-topbar.pf-liquid-glass,
+html.dark .pf-bottom-nav.pf-liquid-glass {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 16px -6px rgba(0, 0, 0, 0.42);
+}
+
+/* Always-dark Liquid Glass variant for FocusRoomLiveStage floating control dock */
+.pf-liquid-glass.pf-liquid-glass-dark {
+  background-color: rgba(17, 23, 38, 0.78);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 10px 28px -12px rgba(2, 6, 23, 0.65);
+}
+
+/* ==========================================================================
+   TACTILE HOVER & PRESS FEEDBACK (Desktop hover isolated via @media hover)
+   Press: scale(0.97) in 90ms; release bounces smoothly in 160ms
+   ========================================================================== */
+.pf-pressable,
+.pf-cta-lift,
+.pf-card-lift {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 160ms ease,
+    color 150ms ease,
+    box-shadow 160ms ease;
+}
+
+.pf-nav-item,
+.pf-topbar-btn {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+/* Subtle tactile press across workspace buttons (skips absolute-positioned icon buttons & switches) */
+.pf-workspace-shell button:not(:disabled):not(.absolute):not([role="switch"]):not([data-no-press]) {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 160ms ease,
+    opacity 150ms ease;
+}
+
+/* Desktop-only hover lift & border highlight — never sticks on touch screens */
+@media (hover: hover) {
+  .pf-btn-primary:hover:not(:disabled) {
+    background-color: var(--pf-primary-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--pf-primary, #4f46e5) 48%, transparent);
+  }
+
+  .pf-btn-outline:hover:not(:disabled) {
+    border-color: var(--pf-accent, var(--pf-primary));
+  }
+
+  .pf-cta-lift:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--pf-accent, var(--pf-primary, #4f46e5)) 44%, transparent);
+  }
+
+  .pf-card-lift:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--pf-accent, var(--pf-primary, #4f46e5)) 48%, transparent);
+    box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.2);
+  }
+
+  html.dark .pf-card-lift:hover:not(:disabled) {
+    box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+  }
+
+  .pf-topbar-btn:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--pf-accent, var(--pf-primary, #4f46e5)) 35%, var(--pf-border, rgba(161, 161, 170, 0.45)));
+  }
+}
+
+/* Press-down tactile squeeze (90ms) — declared after hover so press always wins cleanly */
+.pf-pressable:active:not(:disabled),
+.pf-btn-primary:active:not(:disabled),
+.pf-btn-outline:active:not(:disabled),
+.pf-cta-lift:active:not(:disabled),
+.pf-card-lift:active:not(:disabled),
+.pf-workspace-shell button:not(:disabled):not(.absolute):not([role="switch"]):not([data-no-press]):active {
+  transform: scale(0.97);
+  transition-duration: 90ms;
 }
 
 /* Safe-Area Helpers for Capacitor Android 15 Edge-to-Edge & iOS PWA */
@@ -610,6 +747,20 @@ html {
   }
   .pf-reveal {
     opacity: 1 !important;
+    transform: none !important;
+  }
+  .pf-pressable:hover,
+  .pf-pressable:active,
+  .pf-btn-primary:hover,
+  .pf-btn-primary:active,
+  .pf-btn-outline:hover,
+  .pf-btn-outline:active,
+  .pf-cta-lift:hover,
+  .pf-cta-lift:active,
+  .pf-card-lift:hover,
+  .pf-card-lift:active,
+  .pf-workspace-shell button:hover,
+  .pf-workspace-shell button:active {
     transform: none !important;
   }
   *,

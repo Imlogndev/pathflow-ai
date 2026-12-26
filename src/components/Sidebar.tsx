@@ -143,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onCloseMobile();
         }}
         aria-current={active ? 'page' : undefined}
-        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-all min-w-0 ${
+        className={`pf-nav-item pf-pressable w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] font-medium min-w-0 ${
           active
             ? 'pf-nav-active bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-2xs'
             : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -257,7 +257,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onChangeTab('roadmaps');
                       onCloseMobile();
                     }}
-                    className={`w-full px-2.5 py-2 rounded-xl border text-left transition-colors space-y-1.5 ${
+                    className={`pf-card-lift pf-pressable w-full px-2.5 py-2 rounded-xl border text-left space-y-1.5 ${
                       isSelected
                         ? 'border-indigo-300/90 dark:border-indigo-500/50 bg-indigo-50/70 dark:bg-indigo-500/15 text-zinc-900 dark:text-zinc-50'
                         : 'border-zinc-200/70 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/45 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 text-zinc-700 dark:text-zinc-300'

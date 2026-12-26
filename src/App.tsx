@@ -2712,12 +2712,12 @@ export function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Unified sticky topbar (Mobile + Desktop) — no transform so Avatar Menu right-0 never clips */}
-        <header className="pf-app-topbar sticky top-0 z-30 pf-safe-top min-h-14 px-3 sm:px-6 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur flex items-center justify-between gap-2">
+        <header className="pf-app-topbar pf-liquid-glass sticky top-0 z-30 pf-safe-top min-h-14 px-3 sm:px-6 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden min-w-[44px] min-h-[44px] -ml-1.5 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="pf-topbar-btn pf-pressable lg:hidden min-w-[44px] min-h-[44px] -ml-1.5 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100/80 dark:hover:bg-zinc-800"
               aria-label="Mở menu"
             >
               <Menu className="w-5 h-5" />
@@ -3571,7 +3571,7 @@ export function App() {
         {/* Mobile Bottom Navigation Bar — Clean 4-item Navigation (Hôm nay · Lịch · Ôn tập · Tôi) */}
         <nav
           aria-label="Điều hướng nhanh"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 pf-safe-bottom border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur px-2 py-1 grid grid-cols-4 gap-1"
+          className="pf-bottom-nav pf-liquid-glass lg:hidden fixed bottom-0 inset-x-0 z-30 pf-safe-bottom border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 py-1 grid grid-cols-4 gap-1"
         >
           {(
             [
@@ -3609,7 +3609,7 @@ export function App() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold transition-colors ${
+                className={`pf-pressable min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold ${
                   active
                     ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-500/15'
                     : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'

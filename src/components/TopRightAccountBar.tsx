@@ -121,7 +121,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
           onClick={onOpenFeedback}
           aria-label="Góp ý & Báo lỗi"
           title="Góp ý & Báo lỗi cho đội ngũ PathFlow"
-          className="hidden sm:inline-flex relative min-h-[38px] px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors"
+          className="pf-topbar-btn pf-pressable hidden sm:inline-flex relative min-h-[38px] px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-zinc-900/90 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 items-center justify-center gap-1.5 text-xs font-semibold"
         >
           <MessageSquarePlus className="w-4 h-4 shrink-0 text-amber-500" />
           <span className="whitespace-nowrap">Góp ý</span>
@@ -156,7 +156,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
             ? 'Bạn bè (Chế độ Khách không nối kênh trực tuyến)'
             : `${onlineFriendsCount} bạn bè đang trực tuyến · Tổng ${totalFriendsCount}`
         }
-        className="relative min-w-[44px] min-h-[44px] sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors"
+        className="pf-topbar-btn pf-pressable relative min-w-[44px] min-h-[44px] sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-zinc-900/90 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
       >
         <Users className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <span className="hidden sm:inline whitespace-nowrap">Bạn bè</span>
@@ -180,7 +180,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         aria-label={`Menu tài khoản ${account.displayName} (${statusMeta.label})`}
-        className="relative min-w-[44px] min-h-[44px] sm:min-h-[38px] p-1 sm:pr-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 inline-flex items-center justify-center gap-2 transition-colors"
+        className="pf-topbar-btn pf-pressable relative min-w-[44px] min-h-[44px] sm:min-h-[38px] p-1 sm:pr-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-zinc-900/90 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 inline-flex items-center justify-center gap-2"
       >
         <span className="relative inline-flex shrink-0">
           <UserAvatar
@@ -210,7 +210,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
         <div
           role="menu"
           data-testid="avatar-dropdown-menu"
-          className="pf-menu-enter absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl z-50 overflow-hidden"
+          className="pf-menu-enter pf-liquid-glass absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 z-50 overflow-hidden"
         >
           {/* Account summary header */}
           <div className="px-3.5 py-3 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">

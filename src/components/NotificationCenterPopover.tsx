@@ -94,7 +94,7 @@ export const NotificationCenterPopover: React.FC<NotificationCenterPopoverProps>
           unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Trung tâm thông báo'
         }
         title="Trung tâm Thông báo"
-        className="relative min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] px-2 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center transition-colors"
+        className="pf-topbar-btn pf-pressable relative min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] px-2 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-zinc-900/90 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center"
       >
         <Bell className="w-4 h-4 shrink-0" />
         {unreadCount > 0 && (
@@ -112,7 +112,7 @@ export const NotificationCenterPopover: React.FC<NotificationCenterPopoverProps>
           role="dialog"
           aria-label="Trung tâm thông báo"
           data-testid="notification-center-popover"
-          className="pf-menu-enter fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl z-50 overflow-hidden"
+          className="pf-menu-enter pf-liquid-glass fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 z-50 overflow-hidden"
         >
           {/* Header */}
           <div className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 flex items-center justify-between gap-2">

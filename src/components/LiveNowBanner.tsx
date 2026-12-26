@@ -170,7 +170,7 @@ export const LiveNowBanner: React.FC<LiveNowBannerProps> = ({
                 activeBlock?.durationMinutes || nextBlock?.durationMinutes || 50
               )
             }
-            className="px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-md shadow-indigo-500/30 inline-flex items-center gap-1.5 transition-colors"
+            className="pf-cta-lift pf-pressable px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-md shadow-indigo-500/30 inline-flex items-center gap-1.5"
           >
             <Play className="w-3.5 h-3.5" />
             <span>Phòng Focus Đắm Chìm</span>
@@ -178,7 +178,7 @@ export const LiveNowBanner: React.FC<LiveNowBannerProps> = ({
           <button
             type="button"
             onClick={onOpenVoiceReplanner}
-            className="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15 text-white inline-flex items-center gap-1.5 transition-colors"
+            className="pf-pressable px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/15 text-white inline-flex items-center gap-1.5"
           >
             <Mic className="w-3.5 h-3.5 text-amber-300" />
             <span>AI Đổi lịch (Giọng nói)</span>

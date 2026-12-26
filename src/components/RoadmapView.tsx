@@ -475,7 +475,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <button
             type="button"
             onClick={openCreateRoadmap}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+            className="pf-cta-lift pf-pressable inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
           >
             <Plus className="w-4 h-4" />
             <span>Tạo lộ trình mới</span>
@@ -495,7 +495,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 key={rm.id}
                 type="button"
                 onClick={() => onSelectRoadmap(rm.id)}
-                className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-all ${
+                className={`pf-card-lift pf-pressable shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium ${
                   selected
                     ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm'
                     : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'

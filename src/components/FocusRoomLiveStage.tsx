@@ -648,8 +648,11 @@ export const FocusRoomLiveStage: React.FC<FocusRoomLiveStageProps> = ({
         </div>
       </div>
 
-      {/* Zoom-style Bottom Control Dock: Cam, Mic + 5 Quick Emoji Cheers */}
-      <div className="rounded-2xl border border-white/10 bg-[#131826] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      {/* Zoom-style Bottom Control Dock: Selective Liquid Glass (dark) + Cam, Mic + 5 Quick Emoji Cheers */}
+      <div
+        data-testid="focus-room-control-dock"
+        className="pf-liquid-glass pf-liquid-glass-dark rounded-2xl border border-white/15 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+      >
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -657,7 +660,7 @@ export const FocusRoomLiveStage: React.FC<FocusRoomLiveStageProps> = ({
             aria-pressed={camOn}
             disabled={lkState === 'connecting'}
             onClick={handleToggleCamera}
-            className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+            className={`pf-pressable min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
               camOn
                 ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
                 : 'bg-white/6 hover:bg-white/12 border-white/12 text-zinc-200'
@@ -679,7 +682,7 @@ export const FocusRoomLiveStage: React.FC<FocusRoomLiveStageProps> = ({
             aria-pressed={micOn}
             disabled={lkState === 'connecting'}
             onClick={handleToggleMic}
-            className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+            className={`pf-pressable min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
               micOn
                 ? 'bg-sky-500/20 border-sky-400/50 text-sky-100'
                 : 'bg-white/6 hover:bg-white/12 border-white/12 text-zinc-200'
@@ -704,7 +707,7 @@ export const FocusRoomLiveStage: React.FC<FocusRoomLiveStageProps> = ({
               onClick={() => onSendCheer(item.emoji)}
               aria-label={`Gửi cổ vũ ${item.label}`}
               title={item.label}
-              className="min-h-[44px] min-w-[44px] rounded-xl bg-white/6 hover:bg-violet-500/25 active:scale-95 border border-white/10 text-lg flex items-center justify-center transition-all"
+              className="pf-pressable min-h-[44px] min-w-[44px] rounded-xl bg-white/6 hover:bg-violet-500/25 border border-white/10 text-lg flex items-center justify-center"
             >
               {item.emoji}
             </button>
