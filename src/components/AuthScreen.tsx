@@ -118,6 +118,8 @@ const GoogleLogoMark: React.FC<{ className?: string }> = ({ className = 'w-5 h-5
   </svg>
 );
 
+const GOOGLE_LOGIN_MAINTENANCE = true;
+
 interface AuthScreenProps {
   accounts: UserAccount[];
   onAuthenticated: (
@@ -312,6 +314,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const handleGoogleLogin = async () => {
     setError('');
     setInfoMessage('');
+    if (GOOGLE_LOGIN_MAINTENANCE) {
+      setInfoMessage(
+        'Đăng nhập bằng Google đang tạm bảo trì — bạn vui lòng đăng nhập bằng Email/Mật khẩu hoặc bấm Dùng thử không cần tài khoản bên dưới.'
+      );
+      return;
+    }
     if (!isCloud) {
       setError(
         'Đăng nhập bằng Google cần kết nối Cloud — bạn có thể đăng nhập trực tiếp bằng tài khoản bên dưới hoặc chọn Dùng thử ngay.'
@@ -672,7 +680,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </h2>
               <p className="text-xs sm:text-[13px] mt-1" style={{ color: vibe.muted }}>
                 {mode === 'login'
-                  ? 'Tiếp tục nhanh bằng Google hoặc đăng nhập bằng tài khoản của bạn.'
+                  ? GOOGLE_LOGIN_MAINTENANCE
+                    ? 'Đăng nhập bằng tài khoản của bạn hoặc dùng thử nhanh trên máy.'
+                    : 'Tiếp tục nhanh bằng Google hoặc đăng nhập bằng tài khoản của bạn.'
                   : 'Miễn phí khởi tạo lộ trình và đồng bộ dữ liệu trên mọi thiết bị.'}
               </p>
             </div>
@@ -711,15 +721,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
           )}
 
-          {/* Restored Google OAuth Sign-In Button (48px, official 4-color icon) */}
+          {/* Google OAuth Sign-In Button (48px, official 4-color icon) */}
           {mode !== 'forgot' && (
             <div className="mb-5">
               <button
                 type="button"
                 data-testid="auth-google-btn"
                 onClick={handleGoogleLogin}
-                disabled={oauthLoading || submitting}
-                className="w-full h-12 px-4 rounded-xl border shadow-2xs transition-all flex items-center justify-center gap-3 disabled:opacity-60 hover:brightness-95"
+                disabled={GOOGLE_LOGIN_MAINTENANCE || oauthLoading || submitting}
+                aria-disabled={GOOGLE_LOGIN_MAINTENANCE}
+                title={
+                  GOOGLE_LOGIN_MAINTENANCE
+                    ? 'Đăng nhập bằng Google đang tạm bảo trì'
+                    : 'Tiếp tục với Google'
+                }
+                className="w-full h-12 px-4 rounded-xl border shadow-2xs transition-all flex items-center justify-center gap-2.5 disabled:opacity-65 disabled:cursor-not-allowed hover:brightness-95"
                 style={{
                   backgroundColor: vibe.card,
                   borderColor: vibe.border,
@@ -734,6 +750,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <span className="text-sm font-semibold">
                   {oauthLoading ? 'Đang kết nối Google...' : 'Tiếp tục với Google'}
                 </span>
+                {GOOGLE_LOGIN_MAINTENANCE && (
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                    style={{
+                      backgroundColor: vibe.cardMuted,
+                      borderColor: vibe.border,
+                      color: vibe.muted,
+                    }}
+                  >
+                    Tạm bảo trì
+                  </span>
+                )}
               </button>
 
               <div className="relative my-5 text-center">
