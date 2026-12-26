@@ -24,6 +24,13 @@ import { AppData, FocusStyle, UserAccount, UserMode } from '../types';
 import { PathFlowLogo } from './PathFlowLogo';
 import { StudyRoomBackdropSvg } from './StudyRoomBackdropSvg';
 import {
+  EXTERNAL_VIBE_LIST,
+  EXTERNAL_VIBES,
+  loadExternalVibe,
+  saveExternalVibe,
+  type ExternalVibeId,
+} from '../utils/externalVibe';
+import {
   loginWithCredentials,
   registerNewAccount,
   setActiveSession,
@@ -139,6 +146,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onTryTemplateAsGuest,
 }) => {
   const isCloud = isSupabaseConfigured;
+  const [vibeId, setVibeId] = useState<ExternalVibeId>(() => loadExternalVibe());
+  const vibe = EXTERNAL_VIBES[vibeId];
+
+  const handleSelectExternalVibe = (next: ExternalVibeId) => {
+    setVibeId(next);
+    saveExternalVibe(next);
+  };
+
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
@@ -339,13 +354,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full bg-white dark:bg-[#090D16] text-zinc-900 dark:text-zinc-100 flex flex-col lg:flex-row overflow-x-clip">
+    <div
+      data-external-vibe={vibe.id}
+      className="min-h-screen w-full flex flex-col lg:flex-row overflow-x-clip transition-colors duration-200"
+      style={{
+        backgroundColor: vibe.bg,
+        backgroundImage: vibe.bgPattern,
+        backgroundSize: '100% 100%, 100% 100%, 22px 22px',
+        color: vibe.text,
+      }}
+    >
       {/* =================================================================
-          MOBILE TOP MOOD BANNER (140px vivid Rain Cafe, edge-to-edge)
+          MOBILE TOP MOOD BANNER (140px vivid Rain Cafe, Deep Forest Night blend)
           ================================================================= */}
       <div
         data-testid="auth-mobile-mood-banner"
-        className="lg:hidden relative w-full h-[140px] bg-[#0B1220] overflow-hidden shrink-0"
+        className="lg:hidden relative w-full h-[140px] overflow-hidden shrink-0"
+        style={{ backgroundColor: vibe.darkPanel }}
       >
         <StudyRoomBackdropSvg
           themeId="rain-cafe"
@@ -354,7 +379,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-[#0B1220]/50 via-transparent via-58% to-white dark:to-[#090D16]"
+          className="absolute inset-0"
+          style={{
+            background: `linear-gradient(to bottom, ${vibe.darkPanel}80 0%, transparent 56%, ${vibe.bg} 100%)`,
+          }}
         />
         <div className="relative z-10 h-full px-4 pt-3 pb-4 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
@@ -368,7 +396,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <button
                 type="button"
                 onClick={onBackToLanding}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white bg-[#0B1220]/65 hover:bg-[#0B1220]/85 border border-white/20 backdrop-blur-md transition-colors"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white border border-white/20 backdrop-blur-md transition-colors"
+                style={{ backgroundColor: `${vibe.darkPanel}B8` }}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Trang giới thiệu</span>
@@ -377,7 +406,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#0B1220]/80 border border-white/20 text-emerald-300 shadow-xs backdrop-blur-sm">
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-white/20 text-emerald-300 shadow-xs backdrop-blur-sm"
+              style={{ backgroundColor: `${vibe.darkPanel}CC` }}
+            >
               <Cloud className="w-3 h-3" />
               {isCloud ? 'Đồng bộ Cloud an toàn' : 'Chế độ cục bộ'}
             </span>
@@ -386,33 +418,49 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </div>
 
       {/* =================================================================
-          DESKTOP LEFT VISUAL STAGE (55% width, full height, bright vivid art)
+          DESKTOP LEFT VISUAL STAGE (55% width, Deep Forest Night + Rain Cafe)
           ================================================================= */}
       <aside
         aria-label="Không gian Cà phê mưa PathFlow AI"
         data-testid="auth-desktop-mood-panel"
-        className="hidden lg:flex lg:w-[55%] min-h-screen relative overflow-hidden bg-[#0B1220] text-white flex-col justify-between p-10 xl:p-12 shrink-0"
+        className="hidden lg:flex lg:w-[55%] min-h-screen relative overflow-hidden text-white flex-col justify-between p-10 xl:p-12 shrink-0"
+        style={{ backgroundColor: vibe.darkPanel }}
       >
-        {/* Bright, Unobstructed Rain Cafe Illustration */}
         <StudyRoomBackdropSvg
           themeId="rain-cafe"
           phase="focus"
           className="absolute inset-0 w-full h-full object-cover opacity-95"
         />
 
-        {/* Light top & bottom vignettes ONLY — keep the middle window & lamp vividly visible */}
+        {/* Warm Forest Night subtle tint & edge vignettes (middle artwork stays crisp & bright) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#0B1220]/70 via-[#0B1220]/25 to-transparent"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `linear-gradient(135deg, ${vibe.darkPanel}50 0%, transparent 45%, ${vibe.darkPanelAlt}55 100%)`,
+          }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#0B1220]/92 via-[#0B1220]/45 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-36"
+          style={{
+            background: `linear-gradient(to bottom, ${vibe.darkPanel}BA 0%, ${vibe.darkPanel}40 60%, transparent 100%)`,
+          }}
         />
-        {/* Soft melt along the right edge into the light/dark form column */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-r from-transparent to-white dark:to-[#090D16]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-64"
+          style={{
+            background: `linear-gradient(to top, ${vibe.darkPanel}F0 0%, ${vibe.darkPanel}78 55%, transparent 100%)`,
+          }}
+        />
+        {/* Smooth right-edge fade into the active Matcha / Sakura / Lo-Fi canvas */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-24"
+          style={{
+            background: `linear-gradient(to right, transparent 0%, ${vibe.bg} 100%)`,
+          }}
         />
 
         {/* Top-Left Brand Lockup */}
@@ -431,26 +479,33 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
         </div>
 
-        {/* Bottom-Left Compact 2-Line Slogan + 3 Minimal Frosted Pills (Zero artwork clutter) */}
+        {/* Bottom-Left Compact 2-Line Slogan + 3 Minimal Frosted Pills */}
         <div className="relative z-10 max-w-xl space-y-4 pr-10">
           <h1 className="text-[28px] xl:text-[32px] font-bold tracking-tight leading-[1.2] text-white drop-shadow-sm">
             Học sâu, đi làm gọn —
-            <span className="block bg-gradient-to-r from-[#818CF8] via-[#2DD4BF] to-[#34D399] bg-clip-text text-transparent">
-              vẫn trọn khoảng thở mỗi ngày.
-            </span>
+            <span className="block text-emerald-300">vẫn trọn khoảng thở mỗi ngày.</span>
           </h1>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#0B1220]/70 border border-white/18 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-white/18 text-white backdrop-blur-md"
+              style={{ backgroundColor: `${vibe.darkPanel}B8` }}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               Phòng học 24/7
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#0B1220]/70 border border-white/18 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-              <BookOpen className="w-3.5 h-3.5 text-teal-300" />
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-white/18 text-white backdrop-blur-md"
+              style={{ backgroundColor: `${vibe.darkPanel}B8` }}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-emerald-300" />
               Ôn thi PDF · SM-2
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#0B1220]/70 border border-white/18 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-              <Trees className="w-3.5 h-3.5 text-emerald-300" />
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-white/18 text-white backdrop-blur-md"
+              style={{ backgroundColor: `${vibe.darkPanel}B8` }}
+            >
+              <Trees className="w-3.5 h-3.5 text-amber-300" />
               Đảo Cây &amp; Đồng hồ 24h
             </span>
           </div>
@@ -458,7 +513,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {!isCloud && accounts.length > 0 && (
             <div className="pt-3 border-t border-white/15 space-y-2">
               <p className="text-[11px] font-semibold text-zinc-200 inline-flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-teal-300" />
+                <Users className="w-3.5 h-3.5 text-emerald-300" />
                 Vào nhanh tài khoản trên máy ({accounts.length})
               </p>
               <div className="flex flex-wrap gap-2">
@@ -469,7 +524,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       key={acc.id}
                       type="button"
                       onClick={() => handleQuickEnter(acc)}
-                      className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0B1220]/75 hover:bg-[#0B1220]/95 border border-white/18 text-xs font-semibold text-white transition-colors backdrop-blur-md"
+                      className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-white/18 text-xs font-semibold text-white transition-colors backdrop-blur-md hover:bg-white/15"
+                      style={{ backgroundColor: `${vibe.darkPanel}C8` }}
                     >
                       <span
                         className={`w-6 h-6 rounded-lg ${st.dot} text-white text-[10px] font-bold flex items-center justify-center`}
@@ -487,16 +543,50 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </aside>
 
       {/* =================================================================
-          RIGHT AUTH COLUMN (45% Desktop, full width Mobile)
+          RIGHT AUTH COLUMN (45% Desktop, full width Mobile — Matcha/Sakura/Lo-Fi)
           ================================================================= */}
-      <div className="w-full lg:w-[45%] flex-1 flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-4 sm:py-6 lg:py-8 bg-white dark:bg-[#090D16]">
-        {/* Desktop Top-Right Back Pill */}
-        <div className="hidden lg:flex items-center justify-end">
+      <div className="w-full lg:w-[45%] flex-1 flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-4 sm:py-6 lg:py-8">
+        {/* Desktop Top-Right Vibe Switcher + Back Pill */}
+        <div className="hidden lg:flex items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Đổi giao diện"
+            className="inline-flex items-center p-1 rounded-full border gap-0.5"
+            style={{ backgroundColor: vibe.card, borderColor: vibe.border }}
+          >
+            {EXTERNAL_VIBE_LIST.map((item) => {
+              const active = item.id === vibeId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`Giao diện ${item.label}`}
+                  aria-pressed={active}
+                  onClick={() => handleSelectExternalVibe(item.id)}
+                  className="min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-all"
+                  style={
+                    active
+                      ? { backgroundColor: vibe.accent, color: vibe.accentFg }
+                      : { color: vibe.muted }
+                  }
+                >
+                  <span aria-hidden="true">{item.emoji}</span>
+                  <span>{item.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+
           {onBackToLanding && (
             <button
               type="button"
               onClick={onBackToLanding}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white bg-zinc-100/80 dark:bg-white/[0.06] hover:bg-zinc-200/70 dark:hover:bg-white/12 transition-colors"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors hover:brightness-95"
+              style={{
+                backgroundColor: vibe.card,
+                borderColor: vibe.border,
+                color: vibe.text,
+              }}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Trang giới thiệu</span>
@@ -508,7 +598,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <main className="w-full max-w-md mx-auto my-auto py-2 lg:py-6 pf-view-enter">
           {/* Segmented Mode Switcher */}
           <div className="flex items-center justify-between gap-3 mb-5">
-            <div className="inline-flex rounded-xl border border-zinc-200 dark:border-white/12 bg-zinc-100/90 dark:bg-[#0F1624] p-1">
+            <div
+              className="inline-flex rounded-xl border p-1"
+              style={{ backgroundColor: vibe.cardMuted, borderColor: vibe.border }}
+            >
               <button
                 type="button"
                 data-testid="auth-mode-login"
@@ -517,11 +610,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   setError('');
                   setInfoMessage('');
                 }}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                style={
                   mode === 'login'
-                    ? 'bg-white dark:bg-white/12 text-zinc-950 dark:text-white shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
+                    ? { backgroundColor: vibe.card, color: vibe.text, boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }
+                    : { color: vibe.muted }
+                }
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Đăng nhập</span>
@@ -534,11 +628,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   setError('');
                   setInfoMessage('');
                 }}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                style={
                   mode === 'register'
-                    ? 'bg-white dark:bg-white/12 text-zinc-950 dark:text-white shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
+                    ? { backgroundColor: vibe.card, color: vibe.text, boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }
+                    : { color: vibe.muted }
+                }
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Tạo tài khoản</span>
@@ -547,8 +642,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
 
           {incomingReferralCode && mode === 'register' && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50/80 dark:bg-teal-500/10 text-xs text-teal-900 dark:text-teal-200 flex items-center gap-2">
-              <Gift className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+            <div
+              className="mb-4 px-3.5 py-2.5 rounded-xl border text-xs flex items-center gap-2"
+              style={{
+                backgroundColor: vibe.accentSoft,
+                borderColor: vibe.border,
+                color: vibe.text,
+              }}
+            >
+              <Gift className="w-4 h-4 shrink-0" style={{ color: vibe.accent }} />
               <span>
                 Mã giới thiệu <strong>{incomingReferralCode}</strong> đang được ghi nhận — tạo tài
                 khoản miễn phí để đồng bộ lộ trình &amp; học cùng bạn bè!
@@ -559,10 +661,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {/* Heading */}
           {mode !== 'forgot' && (
             <div className="mb-5">
-              <h2 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-white">
+              <h2 className="text-2xl font-bold tracking-tight">
                 {mode === 'login' ? 'Chào mừng trở lại' : 'Tạo không gian PathFlow'}
               </h2>
-              <p className="text-xs sm:text-[13px] text-zinc-600 dark:text-zinc-400 mt-1">
+              <p className="text-xs sm:text-[13px] mt-1" style={{ color: vibe.muted }}>
                 {mode === 'login'
                   ? 'Tiếp tục nhanh bằng Google hoặc đăng nhập bằng tài khoản của bạn.'
                   : 'Miễn phí khởi tạo lộ trình và đồng bộ dữ liệu trên mọi thiết bị.'}
@@ -574,9 +676,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {pendingTemplateTitle && mode !== 'forgot' && (
             <div
               data-testid="auth-pending-template-banner"
-              className="mb-4 rounded-xl border border-teal-200 dark:border-teal-500/40 bg-teal-50/70 dark:bg-teal-950/30 p-3.5 space-y-2.5"
+              className="mb-4 rounded-xl border p-3.5 space-y-2.5"
+              style={{
+                backgroundColor: vibe.accentSoft,
+                borderColor: vibe.border,
+                color: vibe.text,
+              }}
             >
-              <div className="text-xs text-teal-950 dark:text-teal-100 leading-relaxed">
+              <div className="text-xs leading-relaxed">
                 Đang chọn mẫu: <strong>{pendingTemplateTitle}</strong>. Đăng ký hoặc đăng nhập để
                 thêm ngay vào tài khoản của bạn.
               </div>
@@ -585,7 +692,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   type="button"
                   data-testid="auth-try-template-guest-btn"
                   onClick={onTryTemplateAsGuest}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold border border-teal-300 dark:border-teal-500/50 bg-white dark:bg-[#0B1220] text-teal-800 dark:text-teal-200 hover:bg-teal-50 dark:hover:bg-teal-500/15 transition-colors"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold border transition-colors hover:brightness-95"
+                  style={{
+                    backgroundColor: vibe.card,
+                    borderColor: vibe.border,
+                    color: vibe.accent,
+                  }}
                 >
                   Dùng thử ngay ở Chế độ Khách (không ghi đè lịch hiện có)
                 </button>
@@ -593,7 +705,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
           )}
 
-          {/* Restored Google OAuth Sign-In Button (48px, official colors) */}
+          {/* Restored Google OAuth Sign-In Button (48px, official 4-color icon) */}
           {mode !== 'forgot' && (
             <div className="mb-5">
               <button
@@ -601,27 +713,31 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 data-testid="auth-google-btn"
                 onClick={handleGoogleLogin}
                 disabled={oauthLoading || submitting}
-                className="w-full h-12 px-4 rounded-xl border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] hover:bg-zinc-50 dark:hover:bg-white/[0.08] hover:border-zinc-400 dark:hover:border-white/25 shadow-2xs transition-all flex items-center justify-center gap-3 disabled:opacity-60"
+                className="w-full h-12 px-4 rounded-xl border shadow-2xs transition-all flex items-center justify-center gap-3 disabled:opacity-60 hover:brightness-95"
+                style={{
+                  backgroundColor: vibe.card,
+                  borderColor: vibe.border,
+                  color: vibe.text,
+                }}
               >
                 {oauthLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
+                  <Loader2 className="w-5 h-5 animate-spin" style={{ color: vibe.accent }} />
                 ) : (
                   <GoogleLogoMark className="w-5 h-5 shrink-0" />
                 )}
-                <span className="text-sm font-semibold text-zinc-900 dark:text-white">
-                  {oauthLoading
-                    ? 'Đang kết nối Google...'
-                    : mode === 'register'
-                    ? 'Tiếp tục với Google'
-                    : 'Tiếp tục với Google'}
+                <span className="text-sm font-semibold">
+                  {oauthLoading ? 'Đang kết nối Google...' : 'Tiếp tục với Google'}
                 </span>
               </button>
 
               <div className="relative my-5 text-center">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-zinc-200 dark:border-white/12" />
+                  <div className="w-full border-t" style={{ borderColor: vibe.border }} />
                 </div>
-                <span className="relative bg-white dark:bg-[#090D16] px-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <span
+                  className="relative px-3 text-[11px] font-bold uppercase tracking-wider"
+                  style={{ backgroundColor: vibe.bg, color: vibe.muted }}
+                >
                   HOẶC
                 </span>
               </div>
@@ -632,7 +748,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <div
               role="alert"
               data-testid="auth-error-alert"
-              className="mb-4 px-3.5 py-3 rounded-xl border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2"
+              className="mb-4 px-3.5 py-3 rounded-xl border border-rose-300 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/15 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
@@ -642,9 +758,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {infoMessage && (
             <div
               role="status"
-              className="mb-4 px-3.5 py-3 rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/10 text-xs text-emerald-800 dark:text-emerald-200 flex items-start gap-2"
+              className="mb-4 px-3.5 py-3 rounded-xl border text-xs flex items-start gap-2"
+              style={{
+                backgroundColor: vibe.accentSoft,
+                borderColor: vibe.border,
+                color: vibe.text,
+              }}
             >
-              <MailCheck className="w-4 h-4 shrink-0 mt-0.5" />
+              <MailCheck className="w-4 h-4 shrink-0 mt-0.5" style={{ color: vibe.accent }} />
               <span>{infoMessage}</span>
             </div>
           )}
@@ -652,24 +773,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {mode === 'forgot' ? (
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
-                <h2 className="text-lg font-bold text-zinc-950 dark:text-white flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <h2 className="text-lg font-bold flex items-center gap-2">
+                  <KeyRound className="w-4 h-4" style={{ color: vibe.accent }} />
                   Đặt lại mật khẩu qua Email
                 </h2>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                <p className="text-xs mt-1" style={{ color: vibe.muted }}>
                   Nhập địa chỉ Email đã đăng ký. Hệ thống sẽ gửi liên kết xác minh để bạn tự tạo
                   mật khẩu mới.
                 </p>
               </div>
               <div>
-                <label
-                  htmlFor="pf-forgot-email"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5"
-                >
+                <label htmlFor="pf-forgot-email" className="block text-xs font-semibold mb-1.5">
                   Email của bạn
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Mail
+                    className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ color: vibe.muted }}
+                  />
                   <input
                     id="pf-forgot-email"
                     type="email"
@@ -677,7 +798,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
                     placeholder="ban@example.com"
-                    className="w-full h-12 pl-10 pr-3.5 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full h-12 pl-10 pr-3.5 rounded-xl text-sm border focus:outline-none"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   />
                 </div>
               </div>
@@ -685,7 +811,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 h-12 rounded-xl bg-gradient-to-r from-[#4F46E5] via-[#0D9488] to-[#059669] hover:brightness-105 text-white text-xs font-bold transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="flex-1 h-12 rounded-xl text-xs font-bold transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60 hover:brightness-95"
+                  style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   Gửi liên kết đặt lại mật khẩu
@@ -696,7 +823,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     setMode('login');
                     setError('');
                   }}
-                  className="h-12 px-4 rounded-xl border border-zinc-300 dark:border-white/15 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-white/10"
+                  className="h-12 px-4 rounded-xl border text-xs font-semibold"
+                  style={{
+                    backgroundColor: vibe.card,
+                    borderColor: vibe.border,
+                    color: vibe.text,
+                  }}
                 >
                   Quay lại
                 </button>
@@ -705,14 +837,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           ) : mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label
-                  htmlFor="pf-login-identifier"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5"
-                >
+                <label htmlFor="pf-login-identifier" className="block text-xs font-semibold mb-1.5">
                   Email hoặc Tên đăng nhập
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Mail
+                    className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ color: vibe.muted }}
+                  />
                   <input
                     id="pf-login-identifier"
                     data-testid="auth-login-identifier"
@@ -722,17 +854,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={loginIdentifier}
                     onChange={(e) => setLoginIdentifier(e.target.value)}
                     placeholder="vd: email@example.com hoặc ten_dang_nhap"
-                    className="w-full h-12 pl-10 pr-3.5 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 transition-colors"
+                    className="w-full h-12 pl-10 pr-3.5 rounded-xl text-sm border focus:outline-none transition-colors"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="pf-login-password"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                  >
+                  <label htmlFor="pf-login-password" className="block text-xs font-semibold">
                     Mật khẩu
                   </label>
                   {isCloud && (
@@ -746,14 +880,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                           setForgotEmail(loginIdentifier);
                         }
                       }}
-                      className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:underline py-1"
+                      className="text-xs font-semibold hover:underline py-1"
+                      style={{ color: vibe.accent }}
                     >
                       Quên mật khẩu?
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock
+                    className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ color: vibe.muted }}
+                  />
                   <input
                     id="pf-login-password"
                     data-testid="auth-login-password"
@@ -763,13 +901,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={loginPass}
                     onChange={(e) => setLoginPass(e.target.value)}
                     placeholder="Nhập mật khẩu của bạn"
-                    className="w-full h-12 pl-10 pr-12 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 transition-colors"
+                    className="w-full h-12 pl-10 pr-12 rounded-xl text-sm border focus:outline-none transition-colors"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   />
                   <button
                     type="button"
                     onClick={() => setShowLoginPass((v) => !v)}
                     aria-label={showLoginPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white rounded-lg"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg"
+                    style={{ color: vibe.muted }}
                   >
                     {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -780,7 +924,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="submit"
                 data-testid="auth-login-submit"
                 disabled={submitting}
-                className="w-full h-12 rounded-xl text-sm font-bold bg-gradient-to-r from-[#4F46E5] via-[#0D9488] to-[#059669] hover:brightness-105 text-white shadow-md shadow-teal-600/20 disabled:opacity-60 transition-all flex items-center justify-center gap-2"
+                className="w-full h-12 rounded-xl text-sm font-bold shadow-md disabled:opacity-60 transition-all flex items-center justify-center gap-2 hover:brightness-95"
+                style={{
+                  backgroundColor: vibe.accent,
+                  color: vibe.accentFg,
+                  boxShadow: `0 10px 24px -10px ${vibe.pillRing}`,
+                }}
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Đăng nhập vào không gian</span>
@@ -791,10 +940,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label
-                    htmlFor="pf-reg-name"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
-                  >
+                  <label htmlFor="pf-reg-name" className="block text-xs font-semibold mb-1">
                     Họ tên hiển thị *
                   </label>
                   <input
@@ -805,21 +951,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={regDisplayName}
                     onChange={(e) => setRegDisplayName(e.target.value)}
                     placeholder="VD: Minh Anh"
-                    className="w-full h-12 px-3.5 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full h-12 px-3.5 rounded-xl text-sm border focus:outline-none"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   />
                 </div>
                 <div>
-                  <label
-                    htmlFor="pf-reg-profession"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
-                  >
+                  <label htmlFor="pf-reg-profession" className="block text-xs font-semibold mb-1">
                     Nghề nghiệp / Vai trò
                   </label>
                   <select
                     id="pf-reg-profession"
                     value={regProfessionSelect}
                     onChange={(e) => handleSelectProfession(e.target.value)}
-                    className="w-full h-12 px-3 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full h-12 px-3 rounded-xl text-sm border focus:outline-none"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   >
                     {PROFESSION_GROUPS.map((grp) => (
                       <optgroup key={grp.group} label={grp.group}>
@@ -837,10 +990,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               {regProfessionSelect === '__other__' && (
                 <div>
-                  <label
-                    htmlFor="pf-reg-custom-prof"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
-                  >
+                  <label htmlFor="pf-reg-custom-prof" className="block text-xs font-semibold mb-1">
                     Nhập nghề nghiệp / lĩnh vực của bạn
                   </label>
                   <input
@@ -850,17 +1000,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={regCustomProfession}
                     onChange={(e) => setRegCustomProfession(e.target.value)}
                     placeholder="VD: Chuyên viên Logistics, Kiến trúc sư nội thất..."
-                    className="w-full h-12 px-3.5 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full h-12 px-3.5 rounded-xl text-sm border focus:outline-none"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   />
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label
-                    htmlFor="pf-reg-identifier"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
-                  >
+                  <label htmlFor="pf-reg-identifier" className="block text-xs font-semibold mb-1">
                     Email hoặc Tên đăng nhập *
                   </label>
                   <input
@@ -872,14 +1024,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={regIdentifier}
                     onChange={(e) => setRegIdentifier(e.target.value)}
                     placeholder="vd: email hoặc ten_dang_nhap"
-                    className="w-full h-12 px-3.5 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full h-12 px-3.5 rounded-xl text-sm border focus:outline-none"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   />
                 </div>
                 <div>
-                  <label
-                    htmlFor="pf-reg-password"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
-                  >
+                  <label htmlFor="pf-reg-password" className="block text-xs font-semibold mb-1">
                     {isCloud ? 'Mật khẩu (tối thiểu 6 ký tự) *' : 'Mật khẩu (tối thiểu 4 ký tự) *'}
                   </label>
                   <div className="relative">
@@ -893,13 +1047,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
                       placeholder="••••••"
-                      className="w-full h-12 pl-3.5 pr-12 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                      className="w-full h-12 pl-3.5 pr-12 rounded-xl text-sm border focus:outline-none"
+                      style={{
+                        backgroundColor: vibe.card,
+                        borderColor: vibe.border,
+                        color: vibe.text,
+                      }}
                     />
                     <button
                       type="button"
                       onClick={() => setShowRegPass((v) => !v)}
                       aria-label={showRegPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white rounded-lg"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg"
+                      style={{ color: vibe.muted }}
                     >
                       {showRegPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -908,7 +1068,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold mb-1.5">
                   Chế độ lịch trình phù hợp
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -920,22 +1080,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         key={m}
                         type="button"
                         onClick={() => setRegUserMode(m)}
-                        className={`min-h-[44px] p-2.5 rounded-xl border text-left transition-all ${
+                        className="min-h-[44px] p-2.5 rounded-xl border text-left transition-all"
+                        style={
                           selected
-                            ? 'border-teal-600 dark:border-teal-400 bg-teal-50/80 dark:bg-teal-500/15'
-                            : 'border-zinc-200 dark:border-white/12 bg-white dark:bg-[#0F1624] hover:border-zinc-300 dark:hover:border-white/25'
-                        }`}
+                            ? { backgroundColor: vibe.accentSoft, borderColor: vibe.accent }
+                            : { backgroundColor: vibe.card, borderColor: vibe.border }
+                        }
                       >
                         <p
-                          className={`text-xs font-semibold ${
-                            selected
-                              ? 'text-teal-800 dark:text-teal-200'
-                              : 'text-zinc-900 dark:text-zinc-100'
-                          }`}
+                          className="text-xs font-semibold"
+                          style={{ color: selected ? vibe.accent : vibe.text }}
                         >
                           {meta.label}
                         </p>
-                        <p className="text-[10px] mt-0.5 text-zinc-600 dark:text-zinc-400">
+                        <p className="text-[10px] mt-0.5" style={{ color: vibe.muted }}>
                           {meta.badge}
                         </p>
                       </button>
@@ -945,7 +1103,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold mb-1.5">
                   Phong cách cân bằng cuộc sống
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -962,16 +1120,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             style === 'study-first' ? 3 : style === 'balanced' ? 4 : 6
                           );
                         }}
-                        className={`min-h-[44px] p-2.5 rounded-xl border text-left transition-all ${
+                        className="min-h-[44px] p-2.5 rounded-xl border text-left transition-all"
+                        style={
                           selected
-                            ? 'border-teal-600 dark:border-teal-400 bg-teal-50/80 dark:bg-teal-500/15'
-                            : 'border-zinc-200 dark:border-white/12 bg-white dark:bg-[#0F1624] hover:border-zinc-300 dark:hover:border-white/25'
-                        }`}
+                            ? { backgroundColor: vibe.accentSoft, borderColor: vibe.accent }
+                            : { backgroundColor: vibe.card, borderColor: vibe.border }
+                        }
                       >
-                        <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                          {meta.label}
-                        </p>
-                        <p className="text-[10px] text-zinc-600 dark:text-zinc-400 mt-0.5">
+                        <p className="text-xs font-semibold">{meta.label}</p>
+                        <p className="text-[10px] mt-0.5" style={{ color: vibe.muted }}>
                           {meta.recommendedShifts}
                         </p>
                       </button>
@@ -983,7 +1140,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               {regUserMode !== 'student' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold mb-1">
                       Khung giờ làm việc chính
                     </label>
                     <select
@@ -993,7 +1150,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         setRegWorkStart(s);
                         setRegWorkEnd(en);
                       }}
-                      className="w-full h-12 px-3 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624]"
+                      className="w-full h-12 px-3 rounded-xl text-sm border"
+                      style={{
+                        backgroundColor: vibe.card,
+                        borderColor: vibe.border,
+                        color: vibe.text,
+                      }}
                     >
                       <option value={`${8 * 60}-${17 * 60}`}>08:00 – 17:00 (Hành chính sớm)</option>
                       <option value={`${8 * 60 + 30}-${17 * 60 + 30}`}>
@@ -1003,7 +1165,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold mb-1">
                       Ngày làm việc trong tuần
                     </label>
                     <select
@@ -1013,7 +1175,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                           e.target.value === 'mon-sat' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5]
                         )
                       }
-                      className="w-full h-12 px-3 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624]"
+                      className="w-full h-12 px-3 rounded-xl text-sm border"
+                      style={{
+                        backgroundColor: vibe.card,
+                        borderColor: vibe.border,
+                        color: vibe.text,
+                      }}
                     >
                       <option value="mon-fri">Thứ 2 – Thứ 6 (Nghỉ T7 &amp; CN)</option>
                       <option value="mon-sat">Thứ 2 – Thứ 7 (Nghỉ Chủ nhật)</option>
@@ -1024,10 +1191,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className={regUserMode === 'student' ? 'sm:col-span-2' : 'sm:col-span-3'}>
-                  <label
-                    htmlFor="pf-reg-goal"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
-                  >
+                  <label htmlFor="pf-reg-goal" className="block text-xs font-semibold mb-1">
                     {regUserMode === 'student'
                       ? 'Mục tiêu lộ trình học đầu tiên'
                       : 'Dự án trọng tâm / Mục tiêu phát triển'}
@@ -1042,15 +1206,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         ? 'VD: IELTS 7.0, Học kỳ CNTT, Thiết kế UI/UX...'
                         : 'VD: Hoàn thành KPI, Học AI ứng dụng, Lên Senior...'
                     }
-                    className="w-full h-12 px-3.5 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full h-12 px-3.5 rounded-xl text-sm border focus:outline-none"
+                    style={{
+                      backgroundColor: vibe.card,
+                      borderColor: vibe.border,
+                      color: vibe.text,
+                    }}
                   />
                 </div>
                 {regUserMode === 'student' && (
                   <div>
-                    <label
-                      htmlFor="pf-reg-shifts"
-                      className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1"
-                    >
+                    <label htmlFor="pf-reg-shifts" className="block text-xs font-semibold mb-1">
                       Số ca làm/tuần
                     </label>
                     <input
@@ -1060,7 +1226,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       max={10}
                       value={regShifts}
                       onChange={(e) => setRegShifts(Number(e.target.value))}
-                      className="w-full h-12 px-3.5 rounded-xl text-sm border border-zinc-300 dark:border-white/15 bg-white dark:bg-[#0F1624] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                      className="w-full h-12 px-3.5 rounded-xl text-sm border focus:outline-none"
+                      style={{
+                        backgroundColor: vibe.card,
+                        borderColor: vibe.border,
+                        color: vibe.text,
+                      }}
                     />
                   </div>
                 )}
@@ -1070,7 +1241,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="submit"
                 data-testid="auth-reg-submit"
                 disabled={submitting}
-                className="w-full h-12 rounded-xl text-sm font-bold bg-gradient-to-r from-[#4F46E5] via-[#0D9488] to-[#059669] hover:brightness-105 text-white shadow-md shadow-teal-600/20 disabled:opacity-60 transition-all flex items-center justify-center gap-2"
+                className="w-full h-12 rounded-xl text-sm font-bold shadow-md disabled:opacity-60 transition-all flex items-center justify-center gap-2 hover:brightness-95"
+                style={{
+                  backgroundColor: vibe.accent,
+                  color: vibe.accentFg,
+                  boxShadow: `0 10px 24px -10px ${vibe.pillRing}`,
+                }}
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Tạo tài khoản &amp; Khởi tạo lộ trình</span>
@@ -1081,20 +1257,25 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
           {/* Direct Guest Mode Shortcut */}
           {onEnterGuestMode && (
-            <div className="mt-4 pt-4 border-t border-zinc-200/80 dark:border-white/10">
+            <div className="mt-4 pt-4 border-t" style={{ borderColor: vibe.border }}>
               <button
                 type="button"
                 data-testid="auth-guest-mode-btn"
                 onClick={onEnterGuestMode}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-white/12 bg-zinc-50 hover:bg-zinc-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-xs font-semibold text-zinc-800 dark:text-zinc-100 inline-flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all hover:brightness-95"
+                style={{
+                  backgroundColor: vibe.card,
+                  borderColor: vibe.border,
+                  color: vibe.text,
+                }}
               >
-                <Zap className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                <Zap className="w-3.5 h-3.5" style={{ color: vibe.warmAccent }} />
                 <span>Dùng thử không cần tài khoản →</span>
               </button>
             </div>
           )}
 
-          <p className="mt-4 text-center text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+          <p className="mt-4 text-center text-[11px] leading-relaxed" style={{ color: vibe.muted }}>
             Dữ liệu riêng tư · Không quảng cáo. Tiếp tục đồng nghĩa đồng ý với{' '}
             <a
               href="/terms"
@@ -1104,7 +1285,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   onOpenLegalPage('terms');
                 }
               }}
-              className="underline hover:text-zinc-800 dark:hover:text-zinc-200"
+              className="underline"
             >
               Điều khoản sử dụng
             </a>{' '}
@@ -1117,7 +1298,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   onOpenLegalPage('privacy');
                 }
               }}
-              className="underline hover:text-zinc-800 dark:hover:text-zinc-200"
+              className="underline"
             >
               Chính sách bảo mật
             </a>

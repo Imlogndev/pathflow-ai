@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  EXTERNAL_VIBES,
+  EXTERNAL_VIBE_STORAGE_KEY,
+  loadExternalVibe,
+  saveExternalVibe,
+} from '../externalVibe';
 
 describe('LandingPage & AuthScreen V12 brand upgrade & truthful copy guard', () => {
   const landingSrc = readFileSync(
@@ -66,5 +72,49 @@ describe('LandingPage & AuthScreen V12 brand upgrade & truthful copy guard', () 
     expect(authSrc).toContain('auth-guest-mode-btn');
     expect(authSrc).toContain("aria-label={showLoginPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}");
     expect(authSrc).toContain("aria-label={showRegPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}");
+  });
+
+  it('defaults external pages to Matcha palette, persists 3 vibes in sessionStorage, and removes generic purple AI gradients', () => {
+    expect(EXTERNAL_VIBES.matcha.bg).toBe('#E7EFE2');
+    expect(EXTERNAL_VIBES.matcha.card).toBe('#F6FAF2');
+    expect(EXTERNAL_VIBES.matcha.border).toBe('#C7D9BF');
+    expect(EXTERNAL_VIBES.matcha.text).toBe('#16261D');
+    expect(EXTERNAL_VIBES.matcha.muted).toBe('#4A6151');
+    expect(EXTERNAL_VIBES.matcha.accent).toBe('#2F7A50');
+    expect(EXTERNAL_VIBES.matcha.darkPanel).toBe('#102119');
+
+    // No generic purple-indigo AI gradients left on LandingPage or AuthScreen
+    expect(landingSrc).not.toContain('from-[#4F46E5]');
+    expect(landingSrc).not.toContain('from-[#6366F1]');
+    expect(authSrc).not.toContain('from-[#4F46E5]');
+    expect(authSrc).not.toContain('from-[#6366F1]');
+
+    // Verify 3-vibe switcher + sessionStorage persistence
+    expect(landingSrc).toContain('landing-vibe-switcher-desktop');
+    expect(landingSrc).toContain('landing-vibe-switcher-mobile');
+
+    const store = new Map<string, string>();
+    const prevWin = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      sessionStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    };
+    try {
+      expect(loadExternalVibe()).toBe('matcha');
+      saveExternalVibe('sakura');
+      expect(store.get(EXTERNAL_VIBE_STORAGE_KEY)).toBe('sakura');
+      expect(loadExternalVibe()).toBe('sakura');
+      saveExternalVibe('lofi-night');
+      expect(loadExternalVibe()).toBe('lofi-night');
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWin;
+    }
   });
 });
