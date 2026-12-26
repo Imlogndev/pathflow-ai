@@ -556,7 +556,13 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
   const doneCheckCount = checklist.filter((c) => c.done).length;
 
   return (
-    <div className="pf-modal-enter fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-950 text-white flex flex-col overflow-y-auto overflow-x-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Không gian Tập trung Sâu"
+      data-testid="focus-sanctuary-modal"
+      className="pf-keep-dark pf-modal-enter fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-zinc-950 text-white flex flex-col overflow-y-auto overflow-x-hidden"
+    >
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
           className={`absolute -top-24 left-1/2 -translate-x-1/2 w-[540px] h-[540px] rounded-full blur-3xl transition-opacity duration-1000 ${
@@ -566,7 +572,10 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
       </div>
 
       {/* Top Bar */}
-      <header className="relative z-10 w-full px-4 sm:px-6 h-15 flex items-center justify-between gap-3 border-b border-white/10 shrink-0">
+      <header
+        data-testid="focus-sanctuary-header"
+        className="pf-keep-dark relative z-10 w-full px-4 sm:px-6 h-15 flex items-center justify-between gap-3 bg-slate-950/60 backdrop-blur-md text-white border-b border-white/10 shrink-0"
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
             <Trees className="w-4 h-4 text-emerald-300" />

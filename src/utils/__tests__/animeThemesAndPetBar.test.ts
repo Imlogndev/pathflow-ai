@@ -1,51 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { BUILT_IN_THEMES, resolveThemeById } from '../themeEngine';
 import {
-  BUILT_IN_THEMES,
-  getContrastRatio,
-  rememberThemePairPreference,
-  resolveThemeById,
-  resolveToggledTheme,
-} from '../themeEngine';
-import { isAnimeSilhouetteTheme } from '../../components/AnimeSilhouetteOverlay';
-import { isValidWallpaperDataUrl } from '../wallpaperUpload';
+  CUSTOM_WALLPAPER_STORAGE_KEY,
+  isValidWallpaperDataUrl,
+  loadCustomWallpaperDataUrl,
+  saveCustomWallpaperDataUrl,
+} from '../wallpaperUpload';
 
-const NEW_ANIME_THEMES = [
-  { id: 'anime-leaf', isDark: false, file: 'anime-leaf.jpg' },
-  { id: 'anime-cursed', isDark: true, file: 'anime-cursed.jpg' },
-  { id: 'anime-scout', isDark: false, file: 'anime-scout.jpg' },
-  { id: 'anime-dragon', isDark: true, file: 'anime-dragon.svg' },
-  { id: 'anime-reaper', isDark: true, file: 'anime-reaper.svg' },
-] as const;
-
-describe('V15.1 — 5 Anime Wallpaper Themes, Silhouettes & WCAG Contrast', () => {
-  it('registers all 5 new Anime themes under anime-lofi with real public/themes assets and overlays', () => {
-    for (const spec of NEW_ANIME_THEMES) {
-      const theme = BUILT_IN_THEMES.find((t) => t.id === spec.id);
-      expect(theme).toBeDefined();
-      expect(theme?.category).toBe('anime-lofi');
-      expect(theme?.isDark).toBe(spec.isDark);
-      expect(theme?.backgroundImage).toBe(`/themes/${spec.file}`);
-      expect(theme?.backgroundOverlay).toBeTruthy();
-      expect(isAnimeSilhouetteTheme(spec.id)).toBe(true);
-
-      const assetPath = resolve(process.cwd(), 'public', 'themes', spec.file);
-      expect(existsSync(assetPath)).toBe(true);
+describe('Mèo Cam Full-Width Bar, Custom Wallpaper Upload & Modal Header Protection', () => {
+  it('safely falls back any retired anime theme ID to matcha without breaking saved preferences', () => {
+    for (const retiredId of [
+      'anime-leaf',
+      'anime-cursed',
+      'anime-scout',
+      'anime-dragon',
+      'anime-reaper',
+    ]) {
+      expect(BUILT_IN_THEMES.some((t) => t.id === retiredId)).toBe(false);
+      expect(resolveThemeById(retiredId).id).toBe('matcha');
     }
   });
 
-  it('guarantees WCAG AA >= 4.5:1 contrast for both text and muted colors on bg and card across all 5 Anime themes', () => {
-    for (const spec of NEW_ANIME_THEMES) {
-      const theme = resolveThemeById(spec.id);
-      expect(getContrastRatio(theme.colors.text, theme.colors.bg)).toBeGreaterThanOrEqual(4.5);
-      expect(getContrastRatio(theme.colors.text, theme.colors.card)).toBeGreaterThanOrEqual(4.5);
-      expect(getContrastRatio(theme.colors.muted, theme.colors.bg)).toBeGreaterThanOrEqual(4.5);
-      expect(getContrastRatio(theme.colors.muted, theme.colors.card)).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+  it('validates and persists custom wallpaper data URLs safely in localStorage', () => {
+    expect(isValidWallpaperDataUrl('data:image/webp;base64,AAAA')).toBe(true);
+    expect(isValidWallpaperDataUrl('data:image/jpeg;base64,BBBB')).toBe(true);
+    expect(isValidWallpaperDataUrl('data:image/png;base64,CCCC')).toBe(true);
+    expect(isValidWallpaperDataUrl('javascript:alert(1)')).toBe(false);
+    expect(isValidWallpaperDataUrl('https://evil.example/x.jpg')).toBe(false);
+    expect(isValidWallpaperDataUrl(null)).toBe(false);
 
-  it('preserves Light <-> Dark remembered theme pairs when toggling between Anime Light & Anime Dark themes', () => {
     const store = new Map<string, string>();
     const prevLS = (globalThis as { localStorage?: unknown }).localStorage;
     (globalThis as { localStorage?: unknown }).localStorage = {
@@ -58,25 +43,29 @@ describe('V15.1 — 5 Anime Wallpaper Themes, Silhouettes & WCAG Contrast', () =
       },
     };
     try {
-      const leaf = resolveThemeById('anime-leaf');
-      const cursed = resolveThemeById('anime-cursed');
-      rememberThemePairPreference(leaf);
-      rememberThemePairPreference(cursed);
+      expect(saveCustomWallpaperDataUrl('data:image/webp;base64,TEST123')).toBe(true);
+      expect(store.get(CUSTOM_WALLPAPER_STORAGE_KEY)).toBe('data:image/webp;base64,TEST123');
+      expect(loadCustomWallpaperDataUrl()).toBe('data:image/webp;base64,TEST123');
 
-      // Dark -> Light returns to anime-leaf; Light -> Dark returns to anime-cursed
-      expect(resolveToggledTheme(cursed).id).toBe('anime-leaf');
-      expect(resolveToggledTheme(leaf).id).toBe('anime-cursed');
+      expect(saveCustomWallpaperDataUrl(null)).toBe(true);
+      expect(loadCustomWallpaperDataUrl()).toBeNull();
     } finally {
       (globalThis as { localStorage?: unknown }).localStorage = prevLS;
     }
   });
 
-  it('validates custom character wallpaper data URLs safely', () => {
-    expect(isValidWallpaperDataUrl('data:image/webp;base64,AAAA')).toBe(true);
-    expect(isValidWallpaperDataUrl('data:image/jpeg;base64,BBBB')).toBe(true);
-    expect(isValidWallpaperDataUrl('data:image/png;base64,CCCC')).toBe(true);
-    expect(isValidWallpaperDataUrl('javascript:alert(1)')).toBe(false);
-    expect(isValidWallpaperDataUrl('https://evil.example/x.jpg')).toBe(false);
-    expect(isValidWallpaperDataUrl(null)).toBe(false);
+  it('keeps full-width Mèo Cam bar layout in OverviewView and scopes wallpaper header CSS strictly to .pf-app-topbar', () => {
+    const overviewSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/OverviewView.tsx'),
+      'utf8'
+    );
+    expect(overviewSrc).toContain('data-testid="overview-pet-strip"');
+    expect(overviewSrc).toContain('Lời nhắn hôm nay');
+    expect(overviewSrc).toContain('text-sm sm:text-base font-medium');
+
+    const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    // Must NEVER use broad `.pf-workspace-shell > div > header` that overrides FocusSanctuaryModal's dark header
+    expect(cssSrc).not.toContain('.pf-workspace-shell > div > header');
+    expect(cssSrc).toContain('.pf-app-topbar');
   });
 });

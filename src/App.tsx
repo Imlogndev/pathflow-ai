@@ -194,7 +194,6 @@ import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { TopRightAccountBar } from './components/TopRightAccountBar';
 import { AmbientEffectOverlay } from './components/AmbientEffectOverlay';
-import { AnimeSilhouetteOverlay } from './components/AnimeSilhouetteOverlay';
 import { PathFlowLogo } from './components/PathFlowLogo';
 import { countOnlineFriends } from './utils/presenceStatus';
 import {
@@ -2676,7 +2675,6 @@ export function App() {
   return (
     <div className="pf-workspace-shell min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <AmbientEffectOverlay mode={ambientOverlayMode} />
-      <AnimeSilhouetteOverlay themeId={activeTheme.id} />
       <Sidebar
         account={activeAccount}
         appData={data}
@@ -2714,7 +2712,7 @@ export function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Unified sticky topbar (Mobile + Desktop) — no transform so Avatar Menu right-0 never clips */}
-        <header className="sticky top-0 z-30 pf-safe-top min-h-14 px-3 sm:px-6 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur flex items-center justify-between gap-2">
+        <header className="pf-app-topbar sticky top-0 z-30 pf-safe-top min-h-14 px-3 sm:px-6 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"

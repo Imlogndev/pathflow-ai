@@ -362,7 +362,8 @@ html[data-pattern="aurora"].dark:not([data-mood="lofi-cafe"]) body {
 }
 
 /* ==========================================================================
-   ANIME & CUSTOM WALLPAPER BACKDROP + FROSTED HIGH-CONTRAST GLASS SURFACES
+   CUSTOM WALLPAPER BACKDROP + FROSTED HIGH-CONTRAST GLASS SURFACES
+   Scoped strictly to workspace surfaces & .pf-app-topbar (NEVER touches dark modals!)
    ========================================================================== */
 html[data-theme-active="1"][data-has-wallpaper="1"] body {
   background-image: var(--pf-wallpaper-bg) !important;
@@ -378,25 +379,25 @@ html[data-theme-active="1"][data-has-wallpaper="1"] .pf-main-sidebar {
   -webkit-backdrop-filter: blur(12px);
 }
 
-html[data-theme-active="1"][data-has-wallpaper="1"]:not(.dark) .bg-white:not(.pf-keep-dark):not(:hover):not(:focus) {
+html[data-theme-active="1"][data-has-wallpaper="1"]:not(.dark) main .bg-white:not(.pf-keep-dark):not(:hover):not(:focus) {
   background-color: var(--pf-card-glass, var(--pf-card));
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/60:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/70:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/80:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/90:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/95:not(:hover):not(:focus) {
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/60:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/70:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/80:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/90:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/95:not(:hover):not(:focus) {
   background-color: var(--pf-card-glass, var(--pf-card));
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
-/* Harmonize main workspace header bar over wallpapers */
-html[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > header {
+/* Harmonize ONLY the main app topbar over custom wallpapers (never dark FocusSanctuaryModal header!) */
+html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar {
   background-color: var(--pf-sidebar-glass, var(--pf-sidebar)) !important;
   border-color: var(--pf-border) !important;
 }

@@ -6,11 +6,6 @@ export type BuiltInThemeId =
   | 'lavender'
   | 'matcha'
   | 'anime-sakura'
-  | 'anime-leaf'
-  | 'anime-cursed'
-  | 'anime-scout'
-  | 'anime-dragon'
-  | 'anime-reaper'
   | 'lofi-cafe'
   | 'vintage'
   | 'light'
@@ -173,141 +168,6 @@ export const BUILT_IN_THEMES: AppThemeDefinition[] = [
       accentSoft: '#FCE3EE',
       text: '#311725',
       muted: '#704459',
-    },
-  },
-  {
-    id: 'anime-leaf',
-    name: 'Làng Lá Hỏa Chí',
-    emoji: '🍥',
-    category: 'anime-lofi',
-    description: 'Tranh nền Làng Lá nắng chiều ấm, sắc cam hỏa chí & xanh lá cùng bóng ninja',
-    isDark: false,
-    moodKey: 'anime-leaf',
-    pattern: 'none',
-    cardStyle: 'glass',
-    iconShape: 'bubbly',
-    fontStyle: 'rounded',
-    mascot: 'matcha-fox',
-    backgroundImage: '/themes/anime-leaf.jpg',
-    backgroundOverlay:
-      'linear-gradient(135deg, rgba(253, 244, 231, 0.72), rgba(255, 251, 245, 0.78))',
-    colors: {
-      bg: '#FDF4E7',
-      sidebar: '#F8EBD8',
-      card: '#FFFBF5',
-      border: '#E8CFB0',
-      accent: '#D9531E',
-      accentSoft: '#FDE8D4',
-      text: '#23170E',
-      muted: '#5C4332',
-    },
-  },
-  {
-    id: 'anime-cursed',
-    name: 'Chú Lực Đêm Sâu',
-    emoji: '🌀',
-    category: 'anime-lofi',
-    description: 'Tranh nền đêm chú lực xanh băng & đỏ thẫm, thẻ kính tối tương phản cao',
-    isDark: true,
-    moodKey: 'anime-cursed',
-    pattern: 'none',
-    cardStyle: 'glass',
-    iconShape: 'rounded',
-    fontStyle: 'sans',
-    mascot: 'lofi-owl',
-    backgroundImage: '/themes/anime-cursed.jpg',
-    backgroundOverlay:
-      'linear-gradient(135deg, rgba(11, 13, 24, 0.72), rgba(18, 22, 41, 0.80))',
-    colors: {
-      bg: '#0B0D18',
-      sidebar: '#0F1324',
-      card: '#121629',
-      border: '#252E4D',
-      accent: '#38BDF8',
-      accentSoft: '#162447',
-      text: '#F1F5F9',
-      muted: '#94A3B8',
-    },
-  },
-  {
-    id: 'anime-scout',
-    name: 'Đôi Cánh Trinh Sát',
-    emoji: '🛡️',
-    category: 'anime-lofi',
-    description: 'Tranh nền tường thành xanh rêu cổ điển, sắc giấy kem & nâu da ấm áp',
-    isDark: false,
-    moodKey: 'anime-scout',
-    pattern: 'none',
-    cardStyle: 'glass',
-    iconShape: 'sharp',
-    fontStyle: 'serif',
-    mascot: 'none',
-    backgroundImage: '/themes/anime-scout.jpg',
-    backgroundOverlay:
-      'linear-gradient(135deg, rgba(242, 239, 230, 0.74), rgba(250, 248, 242, 0.80))',
-    colors: {
-      bg: '#F2EFE6',
-      sidebar: '#E8E3D5',
-      card: '#FAF8F2',
-      border: '#CFC7B4',
-      accent: '#2E5339',
-      accentSoft: '#DFEBE2',
-      text: '#1E241E',
-      muted: '#4C564C',
-    },
-  },
-  {
-    id: 'anime-dragon',
-    name: 'Chiến Binh Rồng',
-    emoji: '🐉',
-    category: 'anime-lofi',
-    description: 'Đỉnh núi chạng vạng & mây hào quang vàng cam bùng năng lượng tập trung sâu',
-    isDark: true,
-    moodKey: 'anime-dragon',
-    pattern: 'none',
-    cardStyle: 'glass',
-    iconShape: 'rounded',
-    fontStyle: 'sans',
-    mascot: 'none',
-    backgroundImage: '/themes/anime-dragon.svg',
-    backgroundOverlay:
-      'linear-gradient(135deg, rgba(13, 19, 36, 0.62), rgba(20, 29, 53, 0.72))',
-    colors: {
-      bg: '#0D1324',
-      sidebar: '#111A30',
-      card: '#141D35',
-      border: '#28385C',
-      accent: '#F97316',
-      accentSoft: '#2E1E16',
-      text: '#F8FAFC',
-      muted: '#9EB0CE',
-    },
-  },
-  {
-    id: 'anime-reaper',
-    name: 'Mực Đêm Tử Thần',
-    emoji: '⚔️',
-    category: 'anime-lofi',
-    description: 'Trăng tròn bạc, cổng Torii mực tàu & đốm linh hồn đỏ thắm/xanh băng cực sắc nét',
-    isDark: true,
-    moodKey: 'anime-reaper',
-    pattern: 'none',
-    cardStyle: 'glass',
-    iconShape: 'sharp',
-    fontStyle: 'sans',
-    mascot: 'lofi-owl',
-    backgroundImage: '/themes/anime-reaper.svg',
-    backgroundOverlay:
-      'linear-gradient(135deg, rgba(10, 10, 15, 0.62), rgba(20, 20, 29, 0.72))',
-    colors: {
-      bg: '#0A0A0F',
-      sidebar: '#101018',
-      card: '#14141D',
-      border: '#2B2B3D',
-      accent: '#E11D48',
-      accentSoft: '#2D1420',
-      text: '#F8FAFC',
-      muted: '#A3A3B8',
     },
   },
   {
@@ -613,8 +473,20 @@ export function getSavedActiveThemeId(): string {
   return 'scrapbook';
 }
 
+const RETIRED_ANIME_THEME_IDS = new Set([
+  'anime-leaf',
+  'anime-cursed',
+  'anime-scout',
+  'anime-dragon',
+  'anime-reaper',
+]);
+
 export function resolveThemeById(themeId: string): AppThemeDefinition {
   const all = getAllThemes();
+  // Graceful fallback to Matcha if a user had previously saved one of the retired anime theme IDs
+  if (RETIRED_ANIME_THEME_IDS.has(themeId)) {
+    return all.find((t) => t.id === 'matcha') ?? BUILT_IN_THEMES[0];
+  }
   // Backward compatibility if old 'sakura' id was saved
   if (themeId === 'sakura') {
     return all.find((t) => t.id === 'anime-sakura') ?? BUILT_IN_THEMES[0];
