@@ -286,6 +286,19 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
           </div>
         </form>
       )}
+
+      <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+        Cần hỗ trợ trực tiếp?{' '}
+        <a
+          href="https://web.facebook.com/im.logn2202"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="feedback-fb-admin-link"
+          className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+        >
+          Nhắn Facebook Admin →
+        </a>
+      </div>
     </Modal>
   );
 };

@@ -2333,6 +2333,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 💬 Góp ý &amp; Báo lỗi
               </button>
             )}
+            <a
+              href="https://web.facebook.com/im.logn2202"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="landing-footer-fb-link"
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center font-medium hover:underline"
+              style={{ color: vibe.text }}
+            >
+              Facebook hỗ trợ
+            </a>
             <button
               type="button"
               onClick={() => onOpenLegalPage?.('privacy')}

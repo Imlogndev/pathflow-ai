@@ -97,6 +97,21 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
 
   return (
     <div ref={containerRef} className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
+      {/* Quick Feedback Button — compact 44x44 icon on mobile, icon + "Góp ý" on sm+ */}
+      {onOpenFeedback && (
+        <button
+          type="button"
+          data-testid="topbar-feedback-btn"
+          onClick={onOpenFeedback}
+          aria-label="Góp ý & Báo lỗi"
+          title="Góp ý & Báo lỗi cho đội ngũ PathFlow"
+          className="relative min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors"
+        >
+          <MessageSquarePlus className="w-4 h-4 shrink-0 text-amber-500" />
+          <span className="hidden sm:inline whitespace-nowrap">Góp ý</span>
+        </button>
+      )}
+
       {/* Friends Button — icon + badge only on mobile (390px), full label on sm+ */}
       <button
         type="button"

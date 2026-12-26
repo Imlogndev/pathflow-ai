@@ -356,7 +356,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   return (
     <div
       data-external-vibe={vibe.id}
-      className="min-h-screen w-full flex flex-col lg:flex-row overflow-x-clip transition-colors duration-200"
+      className="min-h-screen lg:h-screen lg:overflow-hidden w-full flex flex-col lg:flex-row overflow-x-clip transition-colors duration-200"
       style={{
         backgroundColor: vibe.bg,
         backgroundImage: vibe.bgPattern,
@@ -423,7 +423,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <aside
         aria-label="Không gian Cà phê mưa PathFlow AI"
         data-testid="auth-desktop-mood-panel"
-        className="hidden lg:flex lg:w-[55%] min-h-screen relative overflow-hidden text-white flex-col justify-between p-10 xl:p-12 shrink-0"
+        className="hidden lg:flex lg:w-[55%] lg:h-full relative overflow-hidden text-white flex-col justify-between p-10 xl:p-12 shrink-0"
         style={{ backgroundColor: vibe.darkPanel }}
       >
         <StudyRoomBackdropSvg
@@ -545,9 +545,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {/* =================================================================
           RIGHT AUTH COLUMN (45% Desktop, full width Mobile — Matcha/Sakura/Lo-Fi)
           ================================================================= */}
-      <div className="w-full lg:w-[45%] flex-1 flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-4 sm:py-6 lg:py-8">
+      <div
+        data-testid="auth-right-column"
+        className="w-full lg:w-[45%] lg:h-full lg:overflow-y-auto flex-1 flex flex-col justify-start px-5 sm:px-8 lg:px-12 py-4 sm:py-6"
+      >
         {/* Desktop Top-Right Vibe Switcher + Back Pill */}
-        <div className="hidden lg:flex items-center justify-between gap-2">
+        <div
+          data-testid="auth-desktop-topbar"
+          className="hidden lg:flex items-center justify-between gap-2 shrink-0 pb-2"
+        >
           <div
             role="group"
             aria-label="Đổi giao diện"
@@ -594,8 +600,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           )}
         </div>
 
-        {/* Centered Spacious Form Column */}
-        <main className="w-full max-w-md mx-auto my-auto py-2 lg:py-6 pf-view-enter">
+        {/* Centered Spacious Form Column (my-auto keeps top bar unclipped on short viewports) */}
+        <main className="w-full max-w-md mx-auto my-auto py-3 lg:py-6 pf-view-enter">
           {/* Segmented Mode Switcher */}
           <div className="flex items-center justify-between gap-3 mb-5">
             <div
