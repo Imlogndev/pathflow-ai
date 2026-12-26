@@ -362,7 +362,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
                     setMenuOpen(false);
                     onOpenFeedback();
                   }}
-                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
                 >
                   <MessageSquarePlus className="w-4 h-4 text-amber-500 shrink-0" />
                   <span>Góp ý &amp; Báo lỗi</span>

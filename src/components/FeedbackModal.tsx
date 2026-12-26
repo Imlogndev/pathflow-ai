@@ -146,7 +146,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                     <span className="text-base leading-none shrink-0" aria-hidden="true">
                       {item.emoji}
                     </span>
-                    <span className="truncate">{item.label}</span>
+                    <span className="leading-tight">{item.label}</span>
                   </button>
                 );
               })}
