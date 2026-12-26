@@ -284,3 +284,54 @@ export function createCustomUserWorkspaceData(
     theme: 'light',
   };
 }
+
+/**
+ * Clean slate workspace for brand-new Cloud accounts (Email or Google):
+ * zero fake timetables, zero sample tasks, zero mock roadmaps.
+ */
+export function createCleanNewCloudWorkspaceData(
+  config: NewUserOnboardingConfig
+): AppData {
+  const userMode: UserMode = config.userMode ?? 'student';
+  const workStart = config.workStartMinute ?? (userMode === 'professional' ? 8 * 60 + 30 : 9 * 60);
+  const workEnd = config.workEndMinute ?? 17 * 60 + 30;
+  const workingDays = config.workingDays ?? [1, 2, 3, 4, 5];
+
+  const profile: UserLifestyleProfile = {
+    userMode,
+    focusStyle: config.focusStyle ?? 'balanced',
+    targetShiftsPerWeek: config.targetShiftsPerWeek ?? 0,
+    workStartMinute: workStart,
+    workEndMinute: workEnd,
+    workingDays,
+    wakeTimeMinute: 6 * 60 + 30,
+    sleepTimeMinute: 23 * 60,
+    commuteMinutes: 20,
+    studyHoursPerDayGoal: userMode === 'professional' ? 1 : 2,
+    lifeNote: '',
+    workShifts: createDefaultWorkShifts(),
+    fixedWeeklyEvents: [],
+    monthlyEvents: [],
+  };
+
+  return {
+    version: 2,
+    profile,
+    roadmaps: [],
+    timelineBlocks: [],
+    aiSettings: {
+      geminiApiKey: '',
+      model: 'gemini-3.8-flash',
+    },
+    aiMessages: [
+      {
+        id: createId('msg'),
+        role: 'assistant',
+        engine: 'offline',
+        createdAt: new Date().toISOString(),
+        content: `Chào **${config.displayName}**! Không gian PathFlow mới của bạn đã sẵn sàng — bạn có thể quét ảnh TKB/PDF, tạo lịch nhanh qua 3 câu hỏi hoặc tự thêm việc đầu tiên bất cứ lúc nào.`,
+      },
+    ],
+    theme: 'light',
+  };
+}

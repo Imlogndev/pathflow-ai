@@ -9,6 +9,28 @@ export interface FriendConnection {
   avatarColor: AccentColor;
   avatarUrl?: string;
   addedAt: string;
+  /** Present for accepted Cloud 2-way friendships (used to unfriend both sides) */
+  requestId?: string;
+  peerUserId?: string;
+}
+
+export interface FriendRequestRecord {
+  requestId: string;
+  peerUserId: string;
+  peerUsername: string;
+  peerDisplayName: string;
+  peerAvatarColor: AccentColor;
+  peerAvatarUrl?: string;
+  direction: 'incoming' | 'outgoing';
+  status: 'pending' | 'accepted';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FriendGraphSnapshot {
+  accepted: FriendConnection[];
+  incomingPending: FriendRequestRecord[];
+  outgoingPending: FriendRequestRecord[];
 }
 
 export interface OnlinePresencePeer {
@@ -130,6 +152,181 @@ export function removeFriendConnection(userId: string, username: string): Friend
   const next = loadFriendsList(userId).filter((f) => f.username !== clean);
   saveFriendsList(userId, next);
   return next;
+}
+
+function normalizeFriendColor(raw: unknown): AccentColor {
+  const allowed: AccentColor[] = ['indigo', 'emerald', 'sky', 'violet', 'amber', 'rose'];
+  return allowed.includes(raw as AccentColor) ? (raw as AccentColor) : 'indigo';
+}
+
+/**
+ * Pure helper: ONLY `status === 'accepted'` rows count as real mutual friends.
+ * Pending rows are split cleanly into incoming (to accept/decline) and outgoing (waiting).
+ */
+export function partitionFriendConnections(
+  rows: FriendRequestRecord[]
+): FriendGraphSnapshot {
+  const accepted: FriendConnection[] = [];
+  const incomingPending: FriendRequestRecord[] = [];
+  const outgoingPending: FriendRequestRecord[] = [];
+
+  for (const row of rows) {
+    if (row.status === 'accepted') {
+      accepted.push({
+        requestId: row.requestId,
+        peerUserId: row.peerUserId,
+        username: normalizeFriendUsername(row.peerUsername),
+        displayName: row.peerDisplayName || row.peerUsername,
+        avatarColor: normalizeFriendColor(row.peerAvatarColor),
+        avatarUrl: isValidAvatarDataUrl(row.peerAvatarUrl) ? row.peerAvatarUrl : undefined,
+        addedAt: row.updatedAt || row.createdAt,
+      });
+    } else if (row.status === 'pending') {
+      if (row.direction === 'incoming') incomingPending.push(row);
+      else outgoingPending.push(row);
+    }
+  }
+
+  return { accepted, incomingPending, outgoingPending };
+}
+
+export async function fetchCloudFriendGraph(): Promise<FriendGraphSnapshot | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('list_my_friend_connections');
+  if (error || !Array.isArray(data)) {
+    return null;
+  }
+
+  const normalized: FriendRequestRecord[] = (data as Record<string, unknown>[]).map((r) => ({
+    requestId: String(r.request_id ?? ''),
+    peerUserId: String(r.peer_user_id ?? ''),
+    peerUsername: normalizeFriendUsername(String(r.peer_username ?? '')),
+    peerDisplayName: String(r.peer_display_name ?? r.peer_username ?? 'Thành viên'),
+    peerAvatarColor: normalizeFriendColor(r.peer_avatar_color),
+    peerAvatarUrl: isValidAvatarDataUrl(r.peer_avatar_url as string | undefined)
+      ? String(r.peer_avatar_url)
+      : undefined,
+    direction: r.direction === 'incoming' ? 'incoming' : 'outgoing',
+    status: r.status === 'accepted' ? 'accepted' : 'pending',
+    createdAt: String(r.created_at ?? new Date().toISOString()),
+    updatedAt: String(r.updated_at ?? r.created_at ?? new Date().toISOString()),
+  }));
+
+  return partitionFriendConnections(normalized);
+}
+
+export async function sendCloudFriendRequest(
+  myUserId: string,
+  myUsername: string,
+  input: string
+): Promise<
+  | { ok: true; peerUsername: string; peerDisplayName: string }
+  | { ok: false; error: string }
+> {
+  const clean = normalizeFriendUsername(input);
+  if (clean.length < 2) {
+    return { ok: false, error: 'Tên @username hoặc link kết bạn chưa hợp lệ.' };
+  }
+  if (clean === normalizeFriendUsername(myUsername)) {
+    return { ok: false, error: 'Bạn không thể tự gửi lời mời kết bạn cho chính mình.' };
+  }
+  if (!supabase) {
+    return { ok: false, error: 'Cần đăng nhập tài khoản Cloud để gửi lời mời kết bạn.' };
+  }
+
+  const { data: foundRows, error: lookupErr } = await supabase.rpc('find_user_by_username', {
+    p_username: clean,
+  });
+
+  if (lookupErr) {
+    return { ok: false, error: 'Không tìm được người dùng lúc này. Vui lòng thử lại sau.' };
+  }
+
+  const target = Array.isArray(foundRows)
+    ? (foundRows[0] as {
+        user_id?: string;
+        username?: string;
+        display_name?: string;
+      } | undefined)
+    : undefined;
+
+  if (!target?.user_id) {
+    return { ok: false, error: `Không tìm thấy tài khoản @${clean} trên PathFlow.` };
+  }
+  if (target.user_id === myUserId) {
+    return { ok: false, error: 'Bạn không thể tự gửi lời mời kết bạn cho chính mình.' };
+  }
+
+  const { error: insertErr } = await supabase.from('friend_requests').insert({
+    requester_id: myUserId,
+    addressee_id: target.user_id,
+    status: 'pending',
+  });
+
+  if (insertErr) {
+    if (insertErr.code === '23505') {
+      return {
+        ok: false,
+        error: `Đã có lời mời đang chờ hoặc đã là bạn bè với @${target.username || clean}.`,
+      };
+    }
+    return { ok: false, error: 'Không thể gửi lời mời kết bạn lúc này.' };
+  }
+
+  return {
+    ok: true,
+    peerUsername: normalizeFriendUsername(target.username || clean),
+    peerDisplayName: target.display_name || target.username || clean,
+  };
+}
+
+export async function acceptCloudFriendRequest(
+  requestId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !requestId) {
+    return { ok: false, error: 'Không tìm thấy lời mời kết bạn.' };
+  }
+  const { data, error } = await supabase
+    .from('friend_requests')
+    .update({ status: 'accepted' })
+    .eq('id', requestId)
+    .eq('status', 'pending')
+    .select('id');
+
+  if (error || !Array.isArray(data) || data.length === 0) {
+    return { ok: false, error: 'Không thể chấp nhận lời mời (có thể đã bị hủy hoặc không hợp lệ).' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Per user requirement: declining deletes the pending row so either side
+ * can re-send a friend request later without hitting the unique pair index.
+ */
+export async function declineCloudFriendRequest(
+  requestId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !requestId) {
+    return { ok: false, error: 'Không tìm thấy lời mời kết bạn.' };
+  }
+  const { error } = await supabase.from('friend_requests').delete().eq('id', requestId);
+  if (error) {
+    return { ok: false, error: 'Không thể từ chối lời mời lúc này.' };
+  }
+  return { ok: true };
+}
+
+export async function cancelOrUnfriendCloud(
+  requestId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !requestId) {
+    return { ok: false, error: 'Không tìm thấy kết nối bạn bè.' };
+  }
+  const { error } = await supabase.from('friend_requests').delete().eq('id', requestId);
+  if (error) {
+    return { ok: false, error: 'Không thể hủy kết nối lúc này.' };
+  }
+  return { ok: true };
 }
 
 export interface GlobalPresenceHandle {

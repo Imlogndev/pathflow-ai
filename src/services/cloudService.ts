@@ -9,7 +9,10 @@ import {
   UserAccount,
   UserMode,
 } from '../types';
-import { createCustomUserWorkspaceData } from '../data/seedData';
+import {
+  createCleanNewCloudWorkspaceData,
+  createCustomUserWorkspaceData,
+} from '../data/seedData';
 import { getPublicAppOrigin } from '../config/appConfig';
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
 import { saveConflictBackup } from '../utils/cloudConflictBackup';
@@ -369,15 +372,15 @@ async function fetchActiveCloudSessionInternal(): Promise<{
     };
   }
 
-  const starterData = createCustomUserWorkspaceData({
+  const starterData = createCleanNewCloudWorkspaceData({
     displayName: account.displayName,
     roleTitle: account.roleTitle,
     userMode: (meta.user_mode as UserMode) || 'professional',
     focusStyle: (meta.focus_style as FocusStyle) || 'balanced',
-    targetShiftsPerWeek: Number(meta.target_shifts) || 4,
+    targetShiftsPerWeek: Number(meta.target_shifts) || 0,
     workStartMinute: Number(meta.work_start) || 8 * 60 + 30,
     workEndMinute: Number(meta.work_end) || 17 * 60 + 30,
-    initialGoalTitle: meta.initial_goal || 'Kế hoạch Công việc & Phát triển cá nhân',
+    initialGoalTitle: meta.initial_goal || '',
     initialGoalCategory: meta.user_mode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
   });
 
@@ -783,7 +786,7 @@ export async function signUpCloudAccount(
     avatar_color: avatarColor,
   });
 
-  const starterData = createCustomUserWorkspaceData({
+  const starterData = createCleanNewCloudWorkspaceData({
     displayName: account.displayName,
     roleTitle: account.roleTitle,
     userMode: payload.userMode,
@@ -792,8 +795,7 @@ export async function signUpCloudAccount(
     workStartMinute: payload.workStartMinute,
     workEndMinute: payload.workEndMinute,
     workingDays: payload.workingDays,
-    initialGoalTitle:
-      payload.initialGoalTitle || 'Kế hoạch Công việc & Phát triển cá nhân',
+    initialGoalTitle: payload.initialGoalTitle || '',
     initialGoalCategory:
       payload.userMode === 'student' ? 'Học tập' : 'Công việc & Sự nghiệp',
   });

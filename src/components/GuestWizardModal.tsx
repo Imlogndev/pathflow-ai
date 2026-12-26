@@ -26,6 +26,9 @@ interface GuestWizardModalProps {
   open: boolean;
   onClose: () => void;
   onCompleteGuest: (account: UserAccount, data: AppData, summaryText: string) => void;
+  /** Optional: when opened for an already logged-in clean Cloud account, merges onto targetData without touching Guest session */
+  targetAccount?: UserAccount | null;
+  targetData?: AppData | null;
 }
 
 const QUICK_TEMPLATES = COMMUNITY_ROADMAP_TEMPLATES.slice(0, 4);
@@ -34,6 +37,8 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
   open,
   onClose,
   onCompleteGuest,
+  targetAccount = null,
+  targetData = null,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [displayName, setDisplayName] = useState('');
@@ -60,6 +65,12 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
   };
 
   const getExistingGuestWithSchedule = () => {
+    if (targetAccount && targetData) {
+      if (targetData.timelineBlocks.length > 0 || targetData.roadmaps.length > 0) {
+        return { account: targetAccount, data: targetData };
+      }
+      return null;
+    }
     const existing = loadGuestSession();
     if (
       existing &&
@@ -84,6 +95,30 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
         return;
       }
       setExistingConfirmOpen(true);
+      return;
+    }
+
+    if (targetAccount && targetData) {
+      const merged = mergeOnboardingIntoExistingWorkspace(
+        targetData,
+        {
+          displayName: displayName.trim() || targetAccount.displayName,
+          userMode,
+          chronotype,
+          busyPreset,
+          dailyStudyBudget,
+          templateId,
+          customGoalTitle,
+        },
+        'add-to-free-slots'
+      );
+      onCompleteGuest(
+        targetAccount,
+        merged.data,
+        `Đã tạo nhanh ${merged.addedBlocksCount} khung giờ tuần này cho "${merged.addedRoadmapTitle || 'lộ trình mới'}"!`
+      );
+      setStep(1);
+      onClose();
       return;
     }
 
@@ -128,7 +163,9 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
       },
       strategy
     );
-    saveGuestSession(existing.account, merged.data);
+    if (!targetAccount) {
+      saveGuestSession(existing.account, merged.data);
+    }
     onCompleteGuest(
       existing.account,
       merged.data,

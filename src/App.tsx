@@ -167,6 +167,17 @@ import {
   saveAllRoomNotes,
 } from './services/focusRoomsService';
 import { addFriendConnection } from './services/friendsService';
+import {
+  buildNotificationItems,
+  loadReadNotificationIds,
+  markAllNotificationsRead,
+  NotificationAction,
+  saveReadNotificationIds,
+} from './utils/notificationCenter';
+import {
+  isWelcomeSpotlightDismissed,
+  markWelcomeSpotlightDismissed,
+} from './components/WelcomeSpotlightModal';
 import type { ProfileTabId } from './utils/avatarUpload';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
 import { CloudConflictModal } from './components/CloudConflictModal';
@@ -278,6 +289,11 @@ const UpgradeModal = lazy(() =>
 );
 const FeedbackModal = lazy(() =>
   import('./components/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
+);
+const WelcomeSpotlightModal = lazy(() =>
+  import('./components/WelcomeSpotlightModal').then((m) => ({
+    default: m.WelcomeSpotlightModal,
+  }))
 );
 const WeeklyWrappedModal = lazy(() =>
   import('./components/WeeklyWrappedModal').then((m) => ({
@@ -428,6 +444,9 @@ export function App() {
   const [termPlannerOpen, setTermPlannerOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [inAppWizardOpen, setInAppWizardOpen] = useState(false);
+  const [welcomeDismissTick, setWelcomeDismissTick] = useState(0);
+  const [readNotifIds, setReadNotifIds] = useState<Set<string>>(() => new Set());
   const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
   const [srsReviewOpen, setSrsReviewOpen] = useState(false);
   const [batchCourseOpen, setBatchCourseOpen] = useState(false);
@@ -586,6 +605,13 @@ export function App() {
     setPinnedThemeIds,
     friends,
     setFriends,
+    incomingFriendRequests,
+    outgoingFriendRequests,
+    refreshFriendGraph,
+    handleSendFriendRequest,
+    handleAcceptFriendRequest,
+    handleDeclineFriendRequest,
+    handleCancelOrUnfriend,
     onlinePeers,
     presenceStatus,
     handleChangePresenceStatus,
@@ -618,6 +644,15 @@ export function App() {
       setSrsReviewOpen(true);
     },
   });
+
+  // Sync read notification IDs per account
+  useEffect(() => {
+    if (!activeAccount?.id) {
+      setReadNotifIds(new Set());
+      return;
+    }
+    setReadNotifIds(loadReadNotificationIds(activeAccount.id));
+  }, [activeAccount?.id]);
 
   // Track app_opened + D1/D7 anonymous retention milestones once per session
   useEffect(() => {
@@ -2799,6 +2834,54 @@ export function App() {
               onToggleThemeMode={handleToggleTheme}
               onOpenBackup={handleOpenBackupFromMenu}
               onOpenFeedback={() => setFeedbackModalOpen(true)}
+              notifications={buildNotificationItems({
+                incomingRequests: incomingFriendRequests,
+                announcement,
+                blocks: data.timelineBlocks,
+                roadmaps: data.roadmaps,
+                readIds: readNotifIds,
+              })}
+              onMarkAllNotificationsRead={() => {
+                const currentItems = buildNotificationItems({
+                  incomingRequests: incomingFriendRequests,
+                  announcement,
+                  blocks: data.timelineBlocks,
+                  roadmaps: data.roadmaps,
+                  readIds: readNotifIds,
+                });
+                setReadNotifIds(markAllNotificationsRead(activeAccount.id, currentItems));
+              }}
+              onMarkNotificationRead={(notifId) => {
+                const next = new Set(readNotifIds);
+                next.add(notifId);
+                saveReadNotificationIds(activeAccount.id, next);
+                setReadNotifIds(next);
+              }}
+              onNotificationAction={(action: NotificationAction) => {
+                if (action.type === 'open_timeline') {
+                  setActiveTab('timeline');
+                  if (action.blockId) {
+                    const target = data.timelineBlocks.find((b) => b.id === action.blockId);
+                    if (target) setSelectedDate(target.date);
+                  }
+                } else if (action.type === 'open_focus') {
+                  setSanctuaryTarget({
+                    open: true,
+                    taskTitle: action.title,
+                    minutes: action.durationMinutes,
+                  });
+                } else if (action.type === 'open_roadmaps') {
+                  if (action.roadmapId) setSelectedRoadmapId(action.roadmapId);
+                  setActiveTab('roadmaps');
+                } else if (action.type === 'open_srs') {
+                  setSrsReviewOpen(true);
+                } else if (action.type === 'open_friends') {
+                  setFriendsModalOpen(true);
+                }
+              }}
+              onAcceptFriendRequest={handleAcceptFriendRequest}
+              onDeclineFriendRequest={handleDeclineFriendRequest}
+              onRefreshNotifications={() => void refreshFriendGraph()}
               onGuestSignIn={handleGuestSignInPrompt}
               onLogout={handleLogout}
             />
@@ -3014,6 +3097,17 @@ export function App() {
                 )
               }
               onFeedCompanionPet={handleFeedCompanionPet}
+              onOpenQuickWizard={() => setInAppWizardOpen(true)}
+              onOpenAddBlock={() =>
+                setBlockDraft({
+                  date: getTodayKey(),
+                  title: '',
+                  category: 'study',
+                  startMinute: Math.min(22 * 60, Math.max(8 * 60, new Date().getHours() * 60 + 30)),
+                  durationMinutes: 45,
+                  priority: 'medium',
+                })
+              }
             />
           )}
 
@@ -3038,6 +3132,18 @@ export function App() {
               onToggleLessonComplete={handleToggleLessonComplete}
               onToggleBlockComplete={handleToggleBlockComplete}
               onQuickAddFriend={(peer) => {
+                if (shouldUseCloudSync(isCloud, activeAccount)) {
+                  void handleSendFriendRequest(peer.username).then((res) => {
+                    if (!res.ok) {
+                      showToast(res.error || 'Không gửi được lời mời kết bạn.', 'error');
+                      return;
+                    }
+                    showToast(
+                      `Đã gửi lời mời kết bạn tới ${peer.displayName} (@${res.peerUsername})!`
+                    );
+                  });
+                  return;
+                }
                 const res = addFriendConnection(
                   activeAccount.id,
                   activeAccount.username,
@@ -3690,9 +3796,16 @@ export function App() {
             open={friendsModalOpen}
             onClose={() => setFriendsModalOpen(false)}
             account={activeAccount}
+            isCloudMode={shouldUseCloudSync(isCloud, activeAccount)}
             friends={friends}
+            incomingRequests={incomingFriendRequests}
+            outgoingRequests={outgoingFriendRequests}
             onlinePeers={onlinePeers}
             onFriendsChanged={setFriends}
+            onSendFriendRequest={handleSendFriendRequest}
+            onAcceptFriendRequest={handleAcceptFriendRequest}
+            onDeclineFriendRequest={handleDeclineFriendRequest}
+            onCancelOrUnfriend={handleCancelOrUnfriend}
             onJoinFriendRoom={(roomCode) => {
               setInitialPodCode(roomCode);
               setActiveTab('focus-rooms');
@@ -3703,6 +3816,55 @@ export function App() {
               setScrollToGardenToken((t) => t + 1);
             }}
             onNotify={showToast}
+          />
+        )}
+
+        {/* First-time Clean Start Spotlight for brand-new Cloud accounts (never for Guest or users with schedules) */}
+        {!isGuestAccount(activeAccount) &&
+          isCloud &&
+          !pendingGuestCarryover &&
+          data.roadmaps.length === 0 &&
+          data.timelineBlocks.length === 0 &&
+          welcomeDismissTick >= 0 &&
+          !isWelcomeSpotlightDismissed(activeAccount.id) && (
+            <WelcomeSpotlightModal
+              open
+              displayName={activeAccount.displayName}
+              onClose={() => {
+                markWelcomeSpotlightDismissed(activeAccount.id);
+                setWelcomeDismissTick((v) => v + 1);
+              }}
+              onScanImport={() => setActiveTab('import')}
+              onQuickWizard={() => setInAppWizardOpen(true)}
+              onAddManualTask={() =>
+                setBlockDraft({
+                  date: getTodayKey(),
+                  title: '',
+                  category: 'study',
+                  startMinute: Math.min(22 * 60, Math.max(8 * 60, new Date().getHours() * 60 + 30)),
+                  durationMinutes: 45,
+                  priority: 'medium',
+                })
+              }
+              onExploreRooms={() => setActiveTab('focus-rooms')}
+            />
+          )}
+
+        {inAppWizardOpen && (
+          <GuestWizardModal
+            open={inAppWizardOpen}
+            onClose={() => setInAppWizardOpen(false)}
+            targetAccount={activeAccount}
+            targetData={data}
+            onCompleteGuest={(_acc, nextData, summaryText) => {
+              trackFunnelEvent('wizard_complete');
+              trackFunnelOnce('schedule_created', { source: 'wizard' });
+              setData(nextData);
+              setSelectedRoadmapId(nextData.roadmaps[0]?.id ?? null);
+              setActiveTab('timeline');
+              setSelectedDate(getTodayKey());
+              showToast(summaryText);
+            }}
           />
         )}
 

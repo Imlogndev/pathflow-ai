@@ -13,15 +13,22 @@ import {
   resolveToggledTheme,
 } from '../utils/themeEngine';
 import {
+  acceptCloudFriendRequest,
   addFriendConnection,
+  cancelOrUnfriendCloud,
   clearPendingFriendInvite,
+  declineCloudFriendRequest,
   extractFriendInviteFromWindow,
+  fetchCloudFriendGraph,
   FriendConnection,
+  FriendRequestRecord,
   GlobalPresenceHandle,
   loadFriendsList,
   OnlinePresencePeer,
+  sendCloudFriendRequest,
   subscribeGlobalPresence,
 } from '../services/friendsService';
+import { isGuestAccount } from '../utils/guestMode';
 import {
   loadUserPresenceStatus,
   saveUserPresenceStatus,
@@ -70,6 +77,8 @@ export function usePresenceAndTheme(params: {
   );
   const [pinnedThemeIds, setPinnedThemeIds] = useState<string[]>(() => loadPinnedThemeIds());
   const [friends, setFriends] = useState<FriendConnection[]>([]);
+  const [incomingFriendRequests, setIncomingFriendRequests] = useState<FriendRequestRecord[]>([]);
+  const [outgoingFriendRequests, setOutgoingFriendRequests] = useState<FriendRequestRecord[]>([]);
   const [onlinePeers, setOnlinePeers] = useState<OnlinePresencePeer[]>([]);
   const [presenceStatus, setPresenceStatus] = useState<UserPresenceStatus>(() =>
     loadUserPresenceStatus(activeAccount?.id)
@@ -123,30 +132,130 @@ export function usePresenceAndTheme(params: {
     });
   }, [activeAccount?.id]);
 
+  const refreshFriendGraph = useCallback(async () => {
+    if (!activeAccount || !isCloud || isGuestAccount(activeAccount)) return;
+    const graph = await fetchCloudFriendGraph();
+    if (!graph) return;
+    setFriends(graph.accepted);
+    setIncomingFriendRequests(graph.incomingPending);
+    setOutgoingFriendRequests(graph.outgoingPending);
+  }, [activeAccount, isCloud]);
+
+  const handleSendFriendRequest = useCallback(
+    async (input: string) => {
+      if (!activeAccount || isGuestAccount(activeAccount)) {
+        return { ok: false, error: 'Hãy đăng nhập tài khoản miễn phí để kết bạn 2 chiều.' };
+      }
+      if (!isCloud) {
+        const res = addFriendConnection(activeAccount.id, activeAccount.username, input);
+        if (!res.ok) return { ok: false, error: res.error };
+        setFriends(res.friends);
+        return {
+          ok: true,
+          peerUsername: res.added.username,
+          peerDisplayName: res.added.displayName,
+        };
+      }
+      const res = await sendCloudFriendRequest(activeAccount.id, activeAccount.username, input);
+      if (res.ok) {
+        await refreshFriendGraph();
+      }
+      return res;
+    },
+    [activeAccount, isCloud, refreshFriendGraph]
+  );
+
+  const handleAcceptFriendRequest = useCallback(
+    async (requestId: string) => {
+      const res = await acceptCloudFriendRequest(requestId);
+      if (!res.ok) {
+        showToast(res.error || 'Không chấp nhận được lời mời.', 'error');
+        return;
+      }
+      await refreshFriendGraph();
+      showToast('Đã chấp nhận lời mời kết bạn! Hai bạn đã kết nối với nhau.');
+    },
+    [refreshFriendGraph, showToast]
+  );
+
+  const handleDeclineFriendRequest = useCallback(
+    async (requestId: string) => {
+      const res = await declineCloudFriendRequest(requestId);
+      if (!res.ok) {
+        showToast(res.error || 'Không từ chối được lời mời.', 'error');
+        return;
+      }
+      await refreshFriendGraph();
+      showToast('Đã từ chối lời mời kết bạn.');
+    },
+    [refreshFriendGraph, showToast]
+  );
+
+  const handleCancelOrUnfriend = useCallback(
+    async (requestId: string, username: string) => {
+      const res = await cancelOrUnfriendCloud(requestId);
+      if (!res.ok) {
+        showToast(res.error || 'Không thể hủy kết nối lúc này.', 'error');
+        return;
+      }
+      await refreshFriendGraph();
+      showToast(`Đã gỡ kết nối với @${username}.`);
+    },
+    [refreshFriendGraph, showToast]
+  );
+
   // Sync Friends list & subscribe to global presence (scoped to stable account primitives)
   useEffect(() => {
     if (!activeAccount) {
       setFriends([]);
+      setIncomingFriendRequests([]);
+      setOutgoingFriendRequests([]);
       setOnlinePeers([]);
       presenceHandleRef.current = null;
       return;
     }
-    setFriends(loadFriendsList(activeAccount.id));
+
+    const isGuest = isGuestAccount(activeAccount);
+    if (isCloud && !isGuest) {
+      void refreshFriendGraph();
+    } else {
+      setFriends(isGuest ? [] : loadFriendsList(activeAccount.id));
+      setIncomingFriendRequests([]);
+      setOutgoingFriendRequests([]);
+    }
 
     const pendingFriend = extractFriendInviteFromWindow();
-    if (pendingFriend) {
+    if (pendingFriend && !isGuest) {
       clearPendingFriendInvite();
-      const res = addFriendConnection(activeAccount.id, activeAccount.username, pendingFriend);
-      if (res.ok) {
-        setFriends(res.friends);
-        showToast(`Đã tự động kết bạn với @${res.added.username} qua link mời!`);
+      if (isCloud) {
+        void sendCloudFriendRequest(activeAccount.id, activeAccount.username, pendingFriend).then(
+          (res) => {
+            if (res.ok) {
+              void refreshFriendGraph();
+              showToast(`Đã gửi lời mời kết bạn tới @${res.peerUsername} qua link mời!`);
+            }
+          }
+        );
+      } else {
+        const res = addFriendConnection(activeAccount.id, activeAccount.username, pendingFriend);
+        if (res.ok) {
+          setFriends(res.friends);
+          showToast(`Đã tự động kết bạn với @${res.added.username} qua link mời!`);
+        }
       }
     }
+
+    const onFocusRefresh = () => {
+      if (isCloud && !isGuest) void refreshFriendGraph();
+    };
+    window.addEventListener('focus', onFocusRefresh);
 
     if (!shouldSubscribePresence(activeAccount)) {
       setOnlinePeers([]);
       presenceHandleRef.current = null;
-      return;
+      return () => {
+        window.removeEventListener('focus', onFocusRefresh);
+      };
     }
 
     const initialStatus = loadUserPresenceStatus(activeAccount.id);
@@ -158,13 +267,14 @@ export function usePresenceAndTheme(params: {
     );
     presenceHandleRef.current = handle;
     return () => {
+      window.removeEventListener('focus', onFocusRefresh);
       handle.unsubscribe();
       if (presenceHandleRef.current === handle) {
         presenceHandleRef.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeAccount?.id, activeAccount?.username]);
+  }, [activeAccount?.id, activeAccount?.username, isCloud]);
 
   // Push status or room changes to the active global presence channel immediately (triggers untrack when invisible)
   useEffect(() => {
@@ -250,6 +360,13 @@ export function usePresenceAndTheme(params: {
     setPinnedThemeIds,
     friends,
     setFriends,
+    incomingFriendRequests,
+    outgoingFriendRequests,
+    refreshFriendGraph,
+    handleSendFriendRequest,
+    handleAcceptFriendRequest,
+    handleDeclineFriendRequest,
+    handleCancelOrUnfriend,
     onlinePeers,
     presenceStatus,
     handleChangePresenceStatus,

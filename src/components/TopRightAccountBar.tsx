@@ -18,6 +18,8 @@ import type { AppThemeDefinition } from '../utils/themeEngine';
 import type { ThemeTransitionOrigin } from '../utils/motionEffects';
 import { isGuestAccount } from '../utils/guestMode';
 import { UserAvatar } from './UserAvatar';
+import { NotificationCenterPopover } from './NotificationCenterPopover';
+import type { NotificationAction, NotificationItem } from '../utils/notificationCenter';
 import {
   getPresenceStatusMeta,
   PRESENCE_STATUS_OPTIONS,
@@ -41,6 +43,13 @@ interface TopRightAccountBarProps {
   onToggleThemeMode?: (origin?: ThemeTransitionOrigin) => void;
   onOpenBackup: () => void;
   onOpenFeedback?: () => void;
+  notifications?: NotificationItem[];
+  onMarkAllNotificationsRead?: () => void;
+  onMarkNotificationRead?: (id: string) => void;
+  onNotificationAction?: (action: NotificationAction) => void;
+  onAcceptFriendRequest?: (requestId: string) => Promise<void>;
+  onDeclineFriendRequest?: (requestId: string) => Promise<void>;
+  onRefreshNotifications?: () => void;
   onGuestSignIn: () => void;
   onLogout: () => void;
 }
@@ -62,6 +71,13 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
   onToggleThemeMode,
   onOpenBackup,
   onOpenFeedback,
+  notifications = [],
+  onMarkAllNotificationsRead,
+  onMarkNotificationRead,
+  onNotificationAction,
+  onAcceptFriendRequest,
+  onDeclineFriendRequest,
+  onRefreshNotifications,
   onGuestSignIn,
   onLogout,
 }) => {
@@ -97,7 +113,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
 
   return (
     <div ref={containerRef} className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
-      {/* Quick Feedback Button — compact 44x44 icon on mobile, icon + "Góp ý" on sm+ */}
+      {/* Quick Feedback Button — visible on sm+ (on mobile 390px it lives inside Avatar Menu so Bell + Friends + Avatar never overflow) */}
       {onOpenFeedback && (
         <button
           type="button"
@@ -105,11 +121,24 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
           onClick={onOpenFeedback}
           aria-label="Góp ý & Báo lỗi"
           title="Góp ý & Báo lỗi cho đội ngũ PathFlow"
-          className="relative min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors"
+          className="hidden sm:inline-flex relative min-h-[38px] px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors"
         >
           <MessageSquarePlus className="w-4 h-4 shrink-0 text-amber-500" />
-          <span className="hidden sm:inline whitespace-nowrap">Góp ý</span>
+          <span className="whitespace-nowrap">Góp ý</span>
         </button>
+      )}
+
+      {/* Notification Center Bell Popover */}
+      {onMarkAllNotificationsRead && onMarkNotificationRead && onNotificationAction && (
+        <NotificationCenterPopover
+          items={notifications}
+          onMarkAllRead={onMarkAllNotificationsRead}
+          onMarkOneRead={onMarkNotificationRead}
+          onAction={onNotificationAction}
+          onAcceptFriendRequest={onAcceptFriendRequest}
+          onDeclineFriendRequest={onDeclineFriendRequest}
+          onOpenRefresh={onRefreshNotifications}
+        />
       )}
 
       {/* Friends Button — icon + badge only on mobile (390px), full label on sm+ */}

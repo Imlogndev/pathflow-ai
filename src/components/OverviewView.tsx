@@ -13,7 +13,11 @@ import {
   Play,
   Flame,
   RefreshCw,
+  Camera,
+  Plus,
+  Compass,
 } from 'lucide-react';
+import { isGuestAccount } from '../utils/guestMode';
 import {
   CompanionPetSettings,
   LessonItem,
@@ -114,6 +118,8 @@ interface OverviewViewProps {
   availablePoints?: number;
   onUpdateCompanionPet?: (next: CompanionPetSettings) => void;
   onFeedCompanionPet?: () => { ok: boolean; message: string };
+  onOpenQuickWizard?: () => void;
+  onOpenAddBlock?: () => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -139,6 +145,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   availablePoints = 0,
   onUpdateCompanionPet,
   onFeedCompanionPet,
+  onOpenQuickWizard,
+  onOpenAddBlock,
 }) => {
   const [petModalOpen, setPetModalOpen] = useState(false);
   const [feedNotice, setFeedNotice] = useState<string | null>(null);
@@ -508,79 +516,141 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {displayMode === 'standard' && (
       <>
-      {/* Shared Island Companion Pet & Daily Quote Strip */}
-      <div className="flex items-center justify-between gap-2.5 px-0.5">
-        {/* Speech Bubble (mobile + desktop unified, click or Enter/Space to cycle quote locally) */}
-        {petSettings.showBubble ? (
-          <button
-            type="button"
-            data-testid="pet-quote-bubble-desktop"
-            onClick={handleCyclePetQuote}
-            aria-disabled={!canCycleQuote}
-            aria-label={
-              canCycleQuote
-                ? 'Đổi sang câu động lực khác'
-                : `Lời nhắn từ ${petSettings.customName}`
-            }
-            title={
-              canCycleQuote
-                ? 'Bấm để đổi sang câu động lực khác'
-                : 'Chỉ có 1 câu trong danh sách hiện tại'
-            }
-            className={`group flex items-center gap-2 flex-1 min-w-0 px-3.5 py-2 rounded-2xl rounded-br-sm border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
-              canCycleQuote
-                ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/50'
-                : 'cursor-default'
-            }`}
-          >
-            <p className="text-[11.5px] sm:text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 flex-1 min-w-0">
-              <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
-                {petSettings.customName}:
-              </span>
-              {activePetQuoteText}
-            </p>
-            {canCycleQuote && (
-              <RefreshCw
-                aria-hidden="true"
-                className="w-3 h-3 shrink-0 text-zinc-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors"
-              />
-            )}
-          </button>
-        ) : (
-          <div className="flex-1" />
-        )}
-
-        <div className="flex items-center gap-2 shrink-0">
-          {dueFlashcardsCount > 0 && (
-            <button
-              type="button"
-              onClick={onOpenSrsReview}
-              className="hidden sm:inline-flex shrink-0 pf-btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
-            >
-              Ôn {dueFlashcardsCount} thẻ SM-2
-            </button>
-          )}
-
-          {/* Shared Island Pet Button (56px mobile, 72px desktop — vector drawing scales inside) */}
+      {/* Shared Island Companion Pet & Daily Quote — compact content-hugging chip (avatar left, cycle icon right) */}
+      <div
+        data-testid="overview-pet-strip"
+        className="flex flex-wrap items-center justify-between gap-2 px-0.5"
+      >
+        <div className="inline-flex items-center gap-2 w-fit max-w-full sm:max-w-2xl px-2 py-1.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs">
+          {/* Compact Pet Avatar on the LEFT of the speech text */}
           <button
             type="button"
             data-testid="overview-pet-btn"
             onClick={() => setPetModalOpen(true)}
             aria-label={`Tùy chỉnh thú đồng hành ${petSettings.customName}`}
             title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
-            className={`w-14 h-14 sm:w-[72px] sm:h-[72px] p-1 sm:p-1.5 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+            className={`w-10 h-10 sm:w-11 sm:h-11 p-1 rounded-xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
               petBouncing ? 'pf-pet-bounce' : ''
             }`}
           >
             <IslandPetAvatar
               petId={petSettings.petId}
               stage={petGrowth.stage}
-              size={64}
+              size={40}
               className="w-full h-full"
             />
           </button>
+
+          {petSettings.showBubble ? (
+            <button
+              type="button"
+              data-testid="pet-quote-bubble-desktop"
+              onClick={handleCyclePetQuote}
+              aria-disabled={!canCycleQuote}
+              aria-label={
+                canCycleQuote
+                  ? 'Đổi sang câu động lực khác'
+                  : `Lời nhắn từ ${petSettings.customName}`
+              }
+              title={
+                canCycleQuote
+                  ? 'Bấm để đổi sang câu động lực khác'
+                  : 'Chỉ có 1 câu trong danh sách hiện tại'
+              }
+              className={`group inline-flex items-center gap-2 min-w-0 pr-1.5 py-0.5 text-left rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+                canCycleQuote ? 'cursor-pointer' : 'cursor-default'
+              }`}
+            >
+              <p className="text-[11.5px] sm:text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 min-w-0">
+                <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
+                  {petSettings.customName}:
+                </span>
+                {activePetQuoteText}
+              </p>
+              {canCycleQuote && (
+                <RefreshCw
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 shrink-0 text-zinc-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors"
+                />
+              )}
+            </button>
+          ) : (
+            <span className="pr-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+              {petSettings.customName}
+            </span>
+          )}
         </div>
+
+        {dueFlashcardsCount > 0 && (
+          <button
+            type="button"
+            onClick={onOpenSrsReview}
+            className="hidden sm:inline-flex shrink-0 pf-btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
+          >
+            Ôn {dueFlashcardsCount} thẻ SM-2
+          </button>
+        )}
       </div>
+
+      {/* Clean New Cloud Account Empty-Start Card (Zero fake schedules!) */}
+      {!isGuestAccount(account) && roadmaps.length === 0 && timelineBlocks.length === 0 && (
+        <section
+          data-testid="overview-clean-empty-state"
+          className="rounded-2xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-3"
+        >
+          <div className="space-y-1">
+            <h2 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Không gian học tập sạch sẽ đã sẵn sàng!</span>
+            </h2>
+            <p className="text-xs text-zinc-600 dark:text-zinc-300">
+              PathFlow không tự gắn thời khóa biểu hay việc mẫu ảo. Chọn 1 trong 3 cách bên dưới để bắt đầu đúng theo lịch thật của bạn:
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="empty-cta-import"
+              onClick={() => onNavigateTab('import')}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Quét ảnh TKB / PDF bằng AI</span>
+            </button>
+            {onOpenQuickWizard && (
+              <button
+                type="button"
+                data-testid="empty-cta-wizard"
+                onClick={onOpenQuickWizard}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Zap className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Tạo lịch nhanh trong 30 giây (3 câu hỏi)</span>
+              </button>
+            )}
+            {onOpenAddBlock && (
+              <button
+                type="button"
+                data-testid="empty-cta-add-block"
+                onClick={onOpenAddBlock}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tự thêm việc</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="empty-cta-rooms"
+              onClick={() => onNavigateTab('focus-rooms')}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Compass className="w-3.5 h-3.5 text-amber-500" />
+              <span>Khám phá Phòng học 24/7</span>
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* 1. FOCUS NOW + MINI TREE ISLAND (Side-by-side on Desktop; Focus Now first on Mobile) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
