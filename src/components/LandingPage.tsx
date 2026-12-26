@@ -783,75 +783,80 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             {/* RIGHT COLUMN: Interactive Visual Showcase (3-Vibe Room + Cheer + Clickable 24h Clock & Island) */}
             <div data-testid="landing-hero-visual" className="lg:col-span-6 relative">
-              <div className="relative pt-3 pb-6 sm:pt-4 sm:pb-10 sm:px-3">
-                {/* Main Hero Card: Interactive 24/7 Study Room Stage */}
+              <div className="relative pt-3 sm:pt-4 sm:px-2 space-y-3">
+                {/* Main Hero Card: Interactive 24/7 Study Room Stage + Dedicated Bottom Interactive Dock */}
                 <div
-                  className="relative rounded-3xl overflow-hidden border shadow-2xl aspect-[16/11]"
+                  className="relative rounded-3xl overflow-hidden border shadow-2xl"
                   style={{
                     backgroundColor: vibe.darkPanel,
                     borderColor: vibe.darkBorder,
                   }}
                 >
-                  <StudyRoomBackdropSvg
-                    themeId={activeHeroRoom.id}
-                    phase="focus"
-                    className="w-full h-full object-cover opacity-95 transition-opacity duration-200"
-                  />
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      background: `linear-gradient(to top, ${vibe.darkPanel}EB 0%, transparent 45%, ${vibe.darkPanel}78 100%)`,
-                    }}
-                  />
+                  <div className="relative aspect-[16/10]">
+                    <StudyRoomBackdropSvg
+                      themeId={activeHeroRoom.id}
+                      phase="focus"
+                      className="w-full h-full object-cover opacity-95 transition-opacity duration-200"
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background: `linear-gradient(to top, ${vibe.darkPanel}D9 0%, transparent 45%, ${vibe.darkPanel}78 100%)`,
+                      }}
+                    />
 
-                  {/* Floating Emoji Cheers (respects prefers-reduced-motion via .pf-cheer-float) */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 overflow-hidden z-20"
-                  >
-                    {heroCheers.map((c) => (
-                      <span
-                        key={c.id}
-                        className="pf-cheer-float absolute bottom-14 text-2xl drop-shadow-md select-none"
-                        style={{ left: `${c.leftPct}%` }}
-                      >
-                        {c.emoji}
-                      </span>
-                    ))}
-                  </div>
+                    {/* Floating Emoji Cheers (respects prefers-reduced-motion via .pf-cheer-float) */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 overflow-hidden z-20"
+                    >
+                      {heroCheers.map((c) => (
+                        <span
+                          key={c.id}
+                          className="pf-cheer-float absolute bottom-6 text-2xl drop-shadow-md select-none"
+                          style={{ left: `${c.leftPct}%` }}
+                        >
+                          {c.emoji}
+                        </span>
+                      ))}
+                    </div>
 
-                  {/* Top-Left Live Room Pill & Active Vibe Title */}
-                  <div className="absolute top-3.5 left-3.5 right-3.5 z-10 flex items-start justify-between gap-2">
-                    <div className="space-y-1.5">
-                      <span
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border text-emerald-300 backdrop-blur-md"
-                        style={{ backgroundColor: `${vibe.darkPanel}CC`, borderColor: vibe.darkBorder }}
-                      >
-                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                        42:18 · Đang tập trung
-                      </span>
-                      <div
-                        data-testid="hero-active-room-label"
-                        className="px-2.5 py-1 rounded-xl border backdrop-blur-md w-fit"
-                        style={{ backgroundColor: `${vibe.darkPanel}C2`, borderColor: vibe.darkBorder }}
-                      >
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                          Phòng học 24/7 · {activeHeroRoom.conceptTag}
-                        </p>
-                        <p className="text-sm font-bold text-white leading-tight">
-                          {activeHeroRoom.emoji} {activeHeroRoom.label}
-                        </p>
+                    {/* Top-Left Live Room Pill & Active Vibe Title */}
+                    <div className="absolute top-3.5 left-3.5 right-3.5 z-10 flex items-start justify-between gap-2">
+                      <div className="space-y-1.5">
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border text-emerald-300 backdrop-blur-md"
+                          style={{ backgroundColor: `${vibe.darkPanel}CC`, borderColor: vibe.darkBorder }}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                          42:18 · Đang tập trung
+                        </span>
+                        <div
+                          data-testid="hero-active-room-label"
+                          className="px-2.5 py-1 rounded-xl border backdrop-blur-md w-fit"
+                          style={{ backgroundColor: `${vibe.darkPanel}C2`, borderColor: vibe.darkBorder }}
+                        >
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-amber-300">
+                            Phòng học 24/7 · {activeHeroRoom.conceptTag}
+                          </p>
+                          <p className="text-sm font-bold text-white leading-tight">
+                            {activeHeroRoom.emoji} {activeHeroRoom.label}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Bottom Interactive Controls inside Hero Card: 3 Vibe Pills + 🔥 Thử cổ vũ */}
-                  <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2">
+                  {/* Dedicated Interactive Dock Bar (zero overlap with artwork or floating cards) */}
+                  <div
+                    className="px-3 py-2.5 border-t flex flex-wrap items-center justify-between gap-2"
+                    style={{ backgroundColor: vibe.darkPanelAlt, borderColor: vibe.darkBorder }}
+                  >
                     <div
                       role="group"
                       aria-label="Đổi nhanh không gian phòng học"
-                      className="inline-flex items-center gap-1 p-1 rounded-full border backdrop-blur-md"
-                      style={{ backgroundColor: `${vibe.darkPanel}D4`, borderColor: vibe.darkBorder }}
+                      className="inline-flex items-center gap-1 p-0.5 rounded-full border"
+                      style={{ backgroundColor: `${vibe.darkPanel}CC`, borderColor: vibe.darkBorder }}
                     >
                       {(
                         [
@@ -868,11 +873,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             aria-pressed={active}
                             data-testid={`hero-room-vibe-${opt.id}`}
                             onClick={() => setHeroRoomVibeId(opt.id)}
-                            className={`min-h-[30px] px-2 sm:px-2.5 py-1 rounded-full text-[10px] font-bold transition-all whitespace-nowrap ${
+                            className="min-h-[32px] px-2.5 py-1 rounded-full text-[11px] font-bold transition-all whitespace-nowrap"
+                            style={
                               active
-                                ? 'bg-white text-[#102119] shadow-xs'
-                                : 'text-zinc-200 hover:bg-white/12'
-                            }`}
+                                ? { backgroundColor: '#FFFFFF', color: '#102119' }
+                                : { color: '#E4EFE7' }
+                            }
                           >
                             <span className="sm:hidden">{opt.short}</span>
                             <span className="hidden sm:inline">{opt.label}</span>
@@ -885,7 +891,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       type="button"
                       data-testid="hero-cheer-btn"
                       onClick={triggerHeroCheer}
-                      className="min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-[#102119] shadow-md transition-transform active:scale-95 inline-flex items-center gap-1 whitespace-nowrap"
+                      className="min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400 hover:bg-amber-300 shadow-md transition-transform active:scale-95 inline-flex items-center gap-1 whitespace-nowrap"
+                      style={{ color: '#102119' }}
                     >
                       <span>🔥 Thử cổ vũ</span>
                       {heroCheerCount > 0 && (
@@ -905,7 +912,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   type="button"
                   data-testid="hero-floating-clock-btn"
                   onClick={() => jumpToDemoTab('timeline')}
-                  className="mt-3 sm:mt-0 w-full sm:w-auto text-left sm:absolute sm:-top-2 sm:right-0 rounded-2xl border backdrop-blur-xl shadow-lg p-3 flex items-center gap-3 transition-transform hover:-translate-y-0.5 cursor-pointer"
+                  className="w-full sm:w-auto text-left sm:absolute sm:-top-2 sm:right-0 z-20 rounded-2xl border backdrop-blur-xl shadow-lg p-3 flex items-center gap-3 transition-transform hover:-translate-y-0.5 cursor-pointer"
                   style={{
                     backgroundColor: vibe.card,
                     borderColor: vibe.border,
@@ -927,32 +934,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
                 </button>
 
-                {/* Floating Card 2 (Bottom-Left): Clickable Bespoke Island -> scrolls to Tab 3 (zero truncation!) */}
+                {/* Bottom Card 2: Clickable Bespoke Island -> scrolls to Tab 3 (zero overlap, zero truncation!) */}
                 <button
                   type="button"
                   data-testid="hero-floating-island-btn"
                   onClick={() => jumpToDemoTab('focus')}
-                  className="mt-3 sm:mt-0 w-full sm:w-auto text-left sm:absolute sm:-bottom-1 sm:left-0 rounded-2xl border backdrop-blur-xl shadow-2xl p-3 flex items-center gap-3 text-white transition-transform hover:-translate-y-0.5 cursor-pointer"
+                  className="w-full text-left rounded-2xl border shadow-xl p-3 flex items-center justify-between gap-3 text-white transition-transform hover:-translate-y-0.5 cursor-pointer"
                   style={{
                     backgroundColor: `${vibe.darkPanel}F5`,
                     borderColor: vibe.darkBorder,
                   }}
                 >
-                  <div className="w-16 shrink-0 rounded-xl bg-white/[0.07] border border-white/12 p-1">
-                    <MiniIslandArtSvg className="w-full h-auto" treeColor={demoTreeColor} ornament={demoOrnament} />
-                  </div>
-                  <div className="min-w-0 pr-1">
-                    <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
-                      <Flame className="w-3 h-3 shrink-0" />
-                      <span>Chuỗi 7 ngày · Đảo Cây →</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-16 shrink-0 rounded-xl bg-white/[0.07] border border-white/12 p-1">
+                      <MiniIslandArtSvg className="w-full h-auto" treeColor={demoTreeColor} ornament={demoOrnament} />
                     </div>
-                    <p className="text-xs font-bold text-white whitespace-nowrap">
-                      Cáo Matcha &amp; 12 cây độc bản
-                    </p>
-                    <p className="text-[10px]" style={{ color: vibe.darkMuted }}>
-                      Bấm để thử thiết kế cây ngay
-                    </p>
+                    <div className="min-w-0">
+                      <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
+                        <Flame className="w-3 h-3 shrink-0" />
+                        <span>Chuỗi 7 ngày · Đảo Cây</span>
+                      </div>
+                      <p className="text-xs sm:text-sm font-bold text-white">
+                        Cáo Matcha &amp; 12 cây độc bản
+                      </p>
+                      <p className="text-[11px]" style={{ color: vibe.darkMuted }}>
+                        Bấm để thử đổi màu tán cây &amp; xem thẻ Story 9:16
+                      </p>
+                    </div>
                   </div>
+                  <ArrowRight className="w-4 h-4 text-emerald-300 shrink-0" />
                 </button>
               </div>
             </div>
@@ -1723,11 +1733,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             key={item.id}
                             type="button"
                             onClick={() => setPreviewVibeId(item.id)}
-                            className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold border transition-all ${
+                            className="min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-bold border transition-all"
+                            style={
                               selected
-                                ? 'bg-white text-[#102119] border-white shadow-sm'
-                                : 'bg-white/[0.06] text-zinc-200 border-white/15 hover:bg-white/12'
-                            }`}
+                                ? { backgroundColor: '#FFFFFF', color: '#102119', borderColor: '#FFFFFF' }
+                                : { backgroundColor: 'rgba(255,255,255,0.07)', color: '#E4EFE7', borderColor: 'rgba(255,255,255,0.16)' }
+                            }
                           >
                             {item.emoji} {item.label}
                           </button>
@@ -1818,11 +1829,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 aria-pressed={active}
                                 data-testid={`preview-tree-color-${sw.name}`}
                                 onClick={() => setDemoTreeColor(sw.hex)}
-                                className={`min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-semibold border inline-flex items-center gap-1.5 transition-all ${
+                                className="min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1.5 transition-all"
+                                style={
                                   active
-                                    ? 'bg-white text-[#102119] border-white'
-                                    : 'bg-white/[0.06] text-zinc-200 border-white/15 hover:bg-white/12'
-                                }`}
+                                    ? { backgroundColor: '#FFFFFF', color: '#102119', borderColor: '#FFFFFF' }
+                                    : { backgroundColor: 'rgba(255,255,255,0.07)', color: '#E4EFE7', borderColor: 'rgba(255,255,255,0.16)' }
+                                }
                               >
                                 <span
                                   className="w-3 h-3 rounded-full shrink-0"
@@ -1855,11 +1867,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 aria-pressed={active}
                                 data-testid={`preview-tree-ornament-${orn.id}`}
                                 onClick={() => setDemoOrnament(orn.id)}
-                                className={`min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition-all ${
+                                className="min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all"
+                                style={
                                   active
-                                    ? 'bg-amber-400 text-[#102119] border-amber-300'
-                                    : 'bg-white/[0.06] text-zinc-200 border-white/15 hover:bg-white/12'
-                                }`}
+                                    ? { backgroundColor: '#FBBF24', color: '#102119', borderColor: '#FCD34D' }
+                                    : { backgroundColor: 'rgba(255,255,255,0.07)', color: '#E4EFE7', borderColor: 'rgba(255,255,255,0.16)' }
+                                }
                               >
                                 {orn.label}
                               </button>
