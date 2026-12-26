@@ -118,7 +118,7 @@ const GoogleLogoMark: React.FC<{ className?: string }> = ({ className = 'w-5 h-5
   </svg>
 );
 
-const GOOGLE_LOGIN_MAINTENANCE = true;
+const GOOGLE_LOGIN_MAINTENANCE = false;
 
 interface AuthScreenProps {
   accounts: UserAccount[];
