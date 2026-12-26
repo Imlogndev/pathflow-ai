@@ -77,6 +77,9 @@ CREATE TRIGGER trg_enforce_focus_room_limit
 
 ALTER TABLE public.focus_rooms ENABLE ROW LEVEL SECURITY;
 
+GRANT SELECT ON public.focus_rooms TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.focus_rooms TO authenticated;
+
 DROP POLICY IF EXISTS "Read public active or own focus rooms" ON public.focus_rooms;
 CREATE POLICY "Read public active or own focus rooms"
   ON public.focus_rooms FOR SELECT
