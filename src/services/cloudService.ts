@@ -15,6 +15,10 @@ import { supabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
 import { saveConflictBackup } from '../utils/cloudConflictBackup';
 import { loadAccountWorkspace } from '../utils/accounts';
 import { isValidAvatarDataUrl } from '../utils/avatarUpload';
+import {
+  buildUniqueFallbackUsername,
+  validateUsername,
+} from '../utils/usernameValidation';
 
 export function isConfirmedDeletedAuthUserError(
   err: { status?: number; message?: string } | null | undefined
@@ -844,6 +848,57 @@ export async function signOutCloudAccount(): Promise<void> {
   await supabase.auth.signOut();
 }
 
+export async function updateCloudUsername(
+  newUsername: string
+): Promise<
+  | { ok: true; username: string; unchanged: boolean; updatedAt: string | null }
+  | { ok: false; code?: string; error: string }
+> {
+  const checked = validateUsername(newUsername);
+  if (!checked.ok) {
+    return { ok: false, code: checked.code, error: checked.error };
+  }
+  if (!supabase) {
+    return { ok: false, code: 'UNCONFIGURED', error: 'Chưa kết nối máy chủ Cloud.' };
+  }
+
+  const { data, error } = await supabase.rpc('update_my_username', {
+    p_new_username: checked.username,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      code: error.code,
+      error: 'Không thể đổi tên @ lúc này. Vui lòng thử lại sau.',
+    };
+  }
+
+  const payload = (data ?? {}) as {
+    ok?: boolean;
+    username?: string;
+    unchanged?: boolean;
+    updated_at?: string | null;
+    code?: string;
+    error?: string;
+  };
+
+  if (!payload.ok || !payload.username) {
+    return {
+      ok: false,
+      code: payload.code,
+      error: payload.error || 'Tên @ không hợp lệ hoặc đã có người sử dụng.',
+    };
+  }
+
+  return {
+    ok: true,
+    username: payload.username,
+    unchanged: Boolean(payload.unchanged),
+    updatedAt: payload.updated_at ? String(payload.updated_at) : null,
+  };
+}
+
 async function fetchRemoteWorkspaceForConflict(
   account: UserAccount
 ): Promise<
@@ -991,6 +1046,19 @@ export async function saveCloudWorkspace(
     const remote = await fetchRemoteWorkspaceForConflict(account);
     if (remote) {
       return { status: 'conflict', ...remote };
+    }
+    // Username collision on brand-new user signup (e.g. two emails sharing local-part):
+    // retry once with a collision-safe suffix so Google/Email signup never fails.
+    const fallbackUsername = buildUniqueFallbackUsername(account.username, account.id);
+    if (fallbackUsername !== updatePayload.username) {
+      const { data: retryRows, error: retryErr } = await supabase
+        .from('user_workspaces')
+        .insert({ user_id: account.id, ...updatePayload, username: fallbackUsername })
+        .select('updated_at');
+      if (!retryErr && Array.isArray(retryRows) && retryRows.length === 1 && retryRows[0]?.updated_at) {
+        account.username = fallbackUsername;
+        return { status: 'saved', updatedAt: String(retryRows[0].updated_at) };
+      }
     }
   }
 

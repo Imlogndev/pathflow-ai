@@ -46,7 +46,9 @@ import {
   signOutCloudAccount,
   syncCloudPublicProfile,
   updateAccountPassword,
+  updateCloudUsername,
 } from './services/cloudService';
+import { validateUsername } from './utils/usernameValidation';
 import { exportAppDataToJson } from './utils/storage';
 import {
   feedCompanionPet,
@@ -2019,6 +2021,68 @@ export function App() {
     }
   };
 
+  const handleChangeUsername = async (
+    newUsername: string
+  ): Promise<{ ok: boolean; username?: string; error?: string }> => {
+    if (!activeAccount || isGuestAccount(activeAccount)) {
+      return { ok: false, error: 'Đăng nhập để đặt tên @ riêng.' };
+    }
+
+    const checked = validateUsername(newUsername);
+    if (!checked.ok) {
+      return { ok: false, error: checked.error };
+    }
+
+    const oldUsername = activeAccount.username;
+    let resolvedUsername = checked.username;
+
+    if (shouldUseCloudSync(isCloud, activeAccount)) {
+      const res = await updateCloudUsername(checked.username);
+      if (!res.ok) {
+        return { ok: false, error: res.error };
+      }
+      resolvedUsername = res.username;
+      if (res.updatedAt) {
+        // Align optimistic-lock baseline with RPC's updated_at so next edit never triggers a false conflict
+        setCloudUpdatedAt(res.updatedAt, activeAccount.id);
+        skipNextCloudSaveRef.current = true;
+      }
+    } else {
+      const existing = getAccounts().find(
+        (acc) =>
+          acc.id !== activeAccount.id &&
+          acc.username.trim().toLowerCase() === checked.username
+      );
+      if (existing) {
+        return { ok: false, error: 'Tên @ này đã có người sử dụng. Vui lòng chọn tên khác.' };
+      }
+    }
+
+    const nextAccount: UserAccount = { ...activeAccount, username: resolvedUsername };
+    setActiveAccount(nextAccount);
+    if (!isCloud) {
+      updateLocalAccountMeta(nextAccount);
+      setAccounts(getAccounts());
+    }
+
+    // Keep local Link-in-Bio cache aligned with the new @username (remove stale old handle key)
+    if (data) {
+      if (oldUsername.toLowerCase() !== resolvedUsername.toLowerCase()) {
+        saveLocalPublicProfile(oldUsername, null);
+      }
+      const snap = buildPublicProfilePayload(
+        nextAccount,
+        data,
+        loadFocusGarden(nextAccount.id),
+        loadCustomTreeConfig(nextAccount.id)
+      );
+      saveLocalPublicProfile(resolvedUsername, snap);
+    }
+
+    showToast(`Đã đổi tên @ thành @${resolvedUsername}!`);
+    return { ok: true, username: resolvedUsername };
+  };
+
   // --- Apply Smart Import (Image / Text / .ics / .csv / External AI JSON + Term Date Range) ---
   const handleApplySmartImport = (
     bundle: {
@@ -3338,6 +3402,7 @@ export function App() {
               timelineBlocks={data.timelineBlocks}
               requestedTab={profileTabRequest}
               onUpdateAccount={handleUpdateAccount}
+              onChangeUsername={handleChangeUsername}
               onUpdateProfile={handleUpdateProfile}
               onAutoGenerateWeek={handleAutoGenerateWeek}
               onExportJson={handleExportJson}
