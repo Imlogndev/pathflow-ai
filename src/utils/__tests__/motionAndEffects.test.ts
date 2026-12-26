@@ -204,6 +204,11 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
     expect(cssSrc).toContain('.pf-liquid-glass');
     expect(cssSrc).toContain('blur(14px) saturate(155%)');
+    // Standard backdrop-filter must come AFTER -webkit-backdrop-filter so LightningCSS keeps both
+    expect(cssSrc.indexOf('-webkit-backdrop-filter: blur(14px) saturate(155%)')).toBeLessThan(
+      cssSrc.indexOf('\n  backdrop-filter: blur(14px) saturate(155%)')
+    );
+    expect(cssSrc).toContain('.pf-app-topbar.pf-liquid-glass::before');
     expect(cssSrc).toContain('inset 0 1px 0 rgba(255, 255, 255, 0.45)');
     expect(cssSrc).toContain('inset 0 1px 0 rgba(255, 255, 255, 0.16)');
     expect(cssSrc).toContain('@media (hover: hover)');
