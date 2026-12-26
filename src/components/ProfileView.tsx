@@ -11,6 +11,7 @@ import {
   Sliders,
   UserCircle2,
   Mail,
+  MessageSquarePlus,
   Phone,
   Globe,
   ExternalLink,
@@ -97,6 +98,7 @@ interface ProfileViewProps {
   onExportCalendarIcs?: () => void;
   onGoToSmartImport?: () => void;
   onOpenLegalPage?: (slug: 'privacy' | 'terms' | 'delete-account') => void;
+  onOpenFeedback?: () => void;
   onOpenPublicProfile?: (username: string) => void;
   onSyncPublicProfile?: (nextProfile: UserLifestyleProfile) => void;
   onNotify?: (text: string, type?: 'success' | 'error') => void;
@@ -134,6 +136,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onExportCalendarIcs,
   onGoToSmartImport,
   onOpenLegalPage,
+  onOpenFeedback,
   onOpenPublicProfile,
   onSyncPublicProfile,
   onNotify,
@@ -415,14 +418,27 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onAutoGenerateWeek(false)}
-          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Áp dụng &amp; Xếp lịch cân bằng tuần này</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onOpenFeedback && (
+            <button
+              type="button"
+              data-testid="profile-feedback-btn"
+              onClick={onOpenFeedback}
+              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+            >
+              <MessageSquarePlus className="w-3.5 h-3.5 text-amber-500" />
+              <span>Góp ý &amp; Báo lỗi</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onAutoGenerateWeek(false)}
+            className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Áp dụng &amp; Xếp lịch cân bằng tuần này</span>
+          </button>
+        </div>
       </div>
 
       {/* 4-Tab Profile Navigation (2x2 clean grid on mobile >= 44px, horizontal pill bar on desktop) */}

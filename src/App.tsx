@@ -274,6 +274,9 @@ const TermPlannerModal = lazy(() =>
 const UpgradeModal = lazy(() =>
   import('./components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
 );
+const FeedbackModal = lazy(() =>
+  import('./components/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
+);
 const WeeklyWrappedModal = lazy(() =>
   import('./components/WeeklyWrappedModal').then((m) => ({
     default: m.WeeklyWrappedModal,
@@ -422,6 +425,7 @@ export function App() {
   const [hangoutModalOpen, setHangoutModalOpen] = useState(false);
   const [termPlannerOpen, setTermPlannerOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
   const [srsReviewOpen, setSrsReviewOpen] = useState(false);
   const [batchCourseOpen, setBatchCourseOpen] = useState(false);
@@ -1167,6 +1171,7 @@ export function App() {
           <LandingPage
             incomingReferralCode={incomingReferralCode}
             onOpenLegalPage={(slug) => navigateLegalPage(slug)}
+            onOpenFeedback={() => setFeedbackModalOpen(true)}
             onStartGuestWizard={() => {
               const existingGuest = loadGuestSession();
               if (existingGuest) {
@@ -1204,6 +1209,14 @@ export function App() {
                 setSelectedDate(getTodayKey());
                 showToast(summaryText);
               }}
+            />
+          )}
+          {feedbackModalOpen && (
+            <FeedbackModal
+              open={feedbackModalOpen}
+              onClose={() => setFeedbackModalOpen(false)}
+              pageTab="landing"
+              onSubmitted={() => showToast('Cảm ơn bạn đã gửi góp ý cho PathFlow!')}
             />
           )}
         </Suspense>
@@ -2721,6 +2734,7 @@ export function App() {
               onOpenThemeStudio={() => setThemeStudioOpen(true)}
               onToggleThemeMode={handleToggleTheme}
               onOpenBackup={handleOpenBackupFromMenu}
+              onOpenFeedback={() => setFeedbackModalOpen(true)}
               onGuestSignIn={handleGuestSignInPrompt}
               onLogout={handleLogout}
             />
@@ -3331,6 +3345,7 @@ export function App() {
               onExportCalendarIcs={handleExportCalendarIcs}
               onGoToSmartImport={() => setActiveTab('import')}
               onOpenLegalPage={(slug) => navigateLegalPage(slug)}
+              onOpenFeedback={() => setFeedbackModalOpen(true)}
               onOpenPublicProfile={(handle) => navigatePublicProfile(handle)}
               onSyncPublicProfile={(nextProfile) => {
                 const nextData = { ...data, profile: nextProfile };
@@ -3806,6 +3821,17 @@ export function App() {
         onUseRemote={resolveConflictUseRemote}
         onKeepLocal={() => void resolveConflictKeepLocal()}
       />
+
+      {feedbackModalOpen && (
+        <Suspense fallback={null}>
+          <FeedbackModal
+            open={feedbackModalOpen}
+            onClose={() => setFeedbackModalOpen(false)}
+            pageTab={activeTab}
+            onSubmitted={() => showToast('Cảm ơn bạn đã gửi góp ý cho PathFlow!')}
+          />
+        </Suspense>
+      )}
 
       {/* Toast Notification with Optional Undo & ARIA live status (top-right on Mobile so it NEVER covers bottom FAB or Thẻ tiếp) */}
       {toast && (

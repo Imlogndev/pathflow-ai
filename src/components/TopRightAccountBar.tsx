@@ -6,6 +6,7 @@ import {
   HardDriveDownload,
   LogIn,
   LogOut,
+  MessageSquarePlus,
   Moon,
   Palette,
   Sun,
@@ -39,6 +40,7 @@ interface TopRightAccountBarProps {
   onOpenThemeStudio: () => void;
   onToggleThemeMode?: (origin?: ThemeTransitionOrigin) => void;
   onOpenBackup: () => void;
+  onOpenFeedback?: () => void;
   onGuestSignIn: () => void;
   onLogout: () => void;
 }
@@ -59,6 +61,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
   onOpenThemeStudio,
   onToggleThemeMode,
   onOpenBackup,
+  onOpenFeedback,
   onGuestSignIn,
   onLogout,
 }) => {
@@ -349,6 +352,22 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
                 <HardDriveDownload className="w-4 h-4 text-emerald-500 shrink-0" />
                 <span>Sao lưu</span>
               </button>
+
+              {onOpenFeedback && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="avatar-menu-feedback"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenFeedback();
+                  }}
+                  className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                >
+                  <MessageSquarePlus className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>Góp ý &amp; Báo lỗi</span>
+                </button>
+              )}
             </div>
 
             {/* 4. Đăng nhập / Đăng xuất */}

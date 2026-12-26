@@ -42,6 +42,7 @@ interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register', preselectTemplateId?: string) => void;
   onStartGuestWizard?: () => void;
   onOpenLegalPage?: (slug: 'privacy' | 'terms' | 'delete-account') => void;
+  onOpenFeedback?: () => void;
   incomingReferralCode?: string | null;
 }
 
@@ -390,6 +391,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenAuth,
   onStartGuestWizard,
   onOpenLegalPage,
+  onOpenFeedback,
   incomingReferralCode,
 }) => {
   const [vibeId, setVibeId] = useState<ExternalVibeId>(() => loadExternalVibe());
@@ -2316,6 +2318,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span>· Học thông minh, làm hiệu quả, sống cân bằng.</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
+            {onOpenFeedback && (
+              <button
+                type="button"
+                data-testid="landing-footer-feedback-btn"
+                onClick={onOpenFeedback}
+                className="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg border font-semibold transition-colors hover:brightness-95"
+                style={{
+                  borderColor: vibe.border,
+                  backgroundColor: vibe.card,
+                  color: vibe.accent,
+                }}
+              >
+                💬 Góp ý &amp; Báo lỗi
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onOpenLegalPage?.('privacy')}
