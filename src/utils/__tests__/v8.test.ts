@@ -128,11 +128,27 @@ describe('V8 Full-Stack Investor & Production Readiness', () => {
     expect(merged.members.map((m) => m.id).sort()).toEqual(['u1', 'u2']);
   });
 
-  it('provides 10 curated themes across Pastel/Anime/Lo-Fi/Vintage/Dark and round-trips share codes', () => {
-    expect(BUILT_IN_THEMES.length).toBe(10);
+  it('provides 15 curated themes across Pastel/Anime/Lo-Fi/Vintage/Dark and round-trips share codes', () => {
+    expect(BUILT_IN_THEMES.length).toBe(15);
     const ids = BUILT_IN_THEMES.map((t) => t.id);
     expect(ids).toEqual(
-      expect.arrayContaining(['scrapbook', 'peach', 'lavender', 'matcha', 'anime-sakura', 'lofi-cafe', 'vintage', 'light', 'midnight', 'cyber-neon'])
+      expect.arrayContaining([
+        'scrapbook',
+        'peach',
+        'lavender',
+        'matcha',
+        'anime-sakura',
+        'anime-leaf',
+        'anime-cursed',
+        'anime-scout',
+        'anime-dragon',
+        'anime-reaper',
+        'lofi-cafe',
+        'vintage',
+        'light',
+        'midnight',
+        'cyber-neon',
+      ])
     );
     const vintage = BUILT_IN_THEMES.find((t) => t.id === 'vintage');
     expect(vintage?.fontStyle).toBe('serif');

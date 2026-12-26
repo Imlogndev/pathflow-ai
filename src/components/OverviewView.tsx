@@ -516,76 +516,84 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {displayMode === 'standard' && (
       <>
-      {/* Shared Island Companion Pet & Daily Quote — compact content-hugging chip (avatar left, cycle icon right) */}
+      {/* Shared Island Companion Pet & Daily Quote — balanced full-width banner aligned with Focus Now + Mini Island */}
       <div
         data-testid="overview-pet-strip"
-        className="flex flex-wrap items-center justify-between gap-2 px-0.5"
+        className="w-full rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/90 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-2xs flex items-center gap-3 sm:gap-4"
       >
-        <div className="inline-flex items-center gap-2 w-fit max-w-full sm:max-w-2xl px-2 py-1.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 shadow-2xs">
-          {/* Compact Pet Avatar on the LEFT of the speech text */}
+        {/* Balanced Pet Avatar (48x48 Mobile, 56x56 Desktop) */}
+        <button
+          type="button"
+          data-testid="overview-pet-btn"
+          onClick={() => setPetModalOpen(true)}
+          aria-label={`Tùy chỉnh thú đồng hành ${petSettings.customName}`}
+          title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
+          className={`w-12 h-12 sm:w-14 sm:h-14 p-1.5 rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 shadow-2xs flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+            petBouncing ? 'pf-pet-bounce' : ''
+          }`}
+        >
+          <IslandPetAvatar
+            petId={petSettings.petId}
+            stage={petGrowth.stage}
+            size={52}
+            className="w-full h-full"
+          />
+        </button>
+
+        {/* Full-width legible daily message block + cycle button */}
+        {petSettings.showBubble ? (
           <button
             type="button"
-            data-testid="overview-pet-btn"
-            onClick={() => setPetModalOpen(true)}
-            aria-label={`Tùy chỉnh thú đồng hành ${petSettings.customName}`}
-            title={`${petSettings.customName} · Bấm để đổi thú, giọng nói hoặc câu động lực`}
-            className={`w-10 h-10 sm:w-11 sm:h-11 p-1 rounded-xl border border-amber-200/90 dark:border-amber-500/35 bg-amber-50/90 dark:bg-amber-500/15 hover:bg-amber-100/90 dark:hover:bg-amber-500/25 flex items-center justify-center shrink-0 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
-              petBouncing ? 'pf-pet-bounce' : ''
+            data-testid="pet-quote-bubble-desktop"
+            onClick={handleCyclePetQuote}
+            aria-disabled={!canCycleQuote}
+            aria-label={
+              canCycleQuote
+                ? 'Đổi sang câu động lực khác'
+                : `Lời nhắn từ ${petSettings.customName}`
+            }
+            title={
+              canCycleQuote
+                ? 'Bấm để đổi sang câu động lực khác'
+                : 'Chỉ có 1 câu trong danh sách hiện tại'
+            }
+            className={`group flex items-center justify-between gap-3 flex-1 min-w-0 text-left rounded-xl py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+              canCycleQuote ? 'cursor-pointer' : 'cursor-default'
             }`}
           >
-            <IslandPetAvatar
-              petId={petSettings.petId}
-              stage={petGrowth.stage}
-              size={40}
-              className="w-full h-full"
-            />
-          </button>
-
-          {petSettings.showBubble ? (
-            <button
-              type="button"
-              data-testid="pet-quote-bubble-desktop"
-              onClick={handleCyclePetQuote}
-              aria-disabled={!canCycleQuote}
-              aria-label={
-                canCycleQuote
-                  ? 'Đổi sang câu động lực khác'
-                  : `Lời nhắn từ ${petSettings.customName}`
-              }
-              title={
-                canCycleQuote
-                  ? 'Bấm để đổi sang câu động lực khác'
-                  : 'Chỉ có 1 câu trong danh sách hiện tại'
-              }
-              className={`group inline-flex items-center gap-2 min-w-0 pr-1.5 py-0.5 text-left rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
-                canCycleQuote ? 'cursor-pointer' : 'cursor-default'
-              }`}
-            >
-              <p className="text-[11.5px] sm:text-xs text-zinc-800 dark:text-zinc-100 leading-snug line-clamp-2 min-w-0">
-                <span className="font-bold text-indigo-600 dark:text-indigo-300 mr-1">
-                  {petSettings.customName}:
-                </span>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                {petSettings.customName} · Lời nhắn hôm nay
+              </p>
+              <p className="text-sm sm:text-base font-medium text-zinc-900 dark:text-zinc-100 leading-relaxed line-clamp-2">
                 {activePetQuoteText}
               </p>
-              {canCycleQuote && (
-                <RefreshCw
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 shrink-0 text-zinc-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors"
-                />
-              )}
-            </button>
-          ) : (
-            <span className="pr-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+            </div>
+            {canCycleQuote && (
+              <span
+                aria-hidden="true"
+                className="w-9 h-9 rounded-xl border border-zinc-200/80 dark:border-zinc-700/80 bg-zinc-50/80 dark:bg-zinc-800/70 group-hover:border-indigo-300 dark:group-hover:border-indigo-500/50 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 text-zinc-400 flex items-center justify-center shrink-0 transition-colors"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </span>
+            )}
+          </button>
+        ) : (
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
               {petSettings.customName}
-            </span>
-          )}
-        </div>
+            </p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Bấm vào thú để bật lại lời nhắn động lực hoặc tùy chỉnh.
+            </p>
+          </div>
+        )}
 
         {dueFlashcardsCount > 0 && (
           <button
             type="button"
             onClick={onOpenSrsReview}
-            className="hidden sm:inline-flex shrink-0 pf-btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
+            className="hidden sm:inline-flex shrink-0 pf-btn-outline px-3 py-2 rounded-xl text-xs font-semibold text-zinc-700 dark:text-zinc-200 whitespace-nowrap"
           >
             Ôn {dueFlashcardsCount} thẻ SM-2
           </button>

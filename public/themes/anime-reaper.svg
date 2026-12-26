@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#05060B"/>
+      <stop offset="55%" stop-color="#0D101B"/>
+      <stop offset="100%" stop-color="#191321"/>
+    </linearGradient>
+    <radialGradient id="moonHalo" cx="76%" cy="28%" r="34%">
+      <stop offset="0%" stop-color="#F8FAFC" stop-opacity="0.92"/>
+      <stop offset="18%" stop-color="#E2E8F0" stop-opacity="0.48"/>
+      <stop offset="48%" stop-color="#38BDF8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0A0A0F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="crimsonMist" cx="22%" cy="82%" r="42%">
+      <stop offset="0%" stop-color="#E11D48" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#881337" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0A0A0F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="iceMist" cx="84%" cy="76%" r="36%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#0A0A0F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#nightSky)"/>
+  <rect width="1600" height="900" fill="url(#moonHalo)"/>
+  <rect width="1600" height="900" fill="url(#crimsonMist)"/>
+  <rect width="1600" height="900" fill="url(#iceMist)"/>
+
+  <!-- Silver Full Moon -->
+  <circle cx="1215" cy="250" r="118" fill="#F8FAFC" opacity="0.92"/>
+  <circle cx="1182" cy="222" r="24" fill="#CBD5E1" opacity="0.28"/>
+  <circle cx="1256" cy="278" r="18" fill="#CBD5E1" opacity="0.24"/>
+
+  <!-- Ink-wash drifting night clouds across moon -->
+  <path d="M980 285 Q1115 262 1240 282 T1480 274 L1480 315 Q1340 302 1210 314 T980 306 Z" fill="#0A0C14" opacity="0.62"/>
+  <path d="M120 220 Q290 190 460 225 T820 210 L820 248 L120 248 Z" fill="#111524" opacity="0.45"/>
+
+  <!-- Far ink mountains -->
+  <path d="M0 680 Q240 580 510 645 T1020 615 T1600 665 L1600 900 L0 900 Z" fill="#0E1019"/>
+
+  <!-- Ink-wash Torii Gate Silhouette (right-mid) -->
+  <g fill="#06070B" opacity="0.94">
+    <path d="M1040 480 Q1210 458 1380 480 L1370 502 Q1210 484 1050 502 Z"/>
+    <rect x="1085" y="518" width="250" height="16" rx="2"/>
+    <rect x="1115" y="492" width="22" height="260"/>
+    <rect x="1283" y="492" width="22" height="260"/>
+    <rect x="1199" y="492" width="22" height="36"/>
+  </g>
+
+  <!-- Curved traditional ink roof eaves silhouette (left foreground) -->
+  <g fill="#05060A">
+    <path d="M-20 675 Q170 650 365 565 Q410 610 465 628 L440 650 Q260 665 -20 715 Z"/>
+    <rect x="0" y="695" width="380" height="205"/>
+    <path d="M290 735 Q430 715 565 655 Q600 688 640 702 L620 720 Q470 735 290 765 Z" opacity="0.88"/>
+  </g>
+
+  <!-- Floating crimson & ice-blue spirit wisps -->
+  <g>
+    <circle cx="310" cy="520" r="4" fill="#FB7185" opacity="0.85"/>
+    <circle cx="420" cy="465" r="2.8" fill="#E11D48" opacity="0.8"/>
+    <circle cx="240" cy="440" r="2.2" fill="#FDA4AF" opacity="0.72"/>
+    <circle cx="930" cy="540" r="3.4" fill="#38BDF8" opacity="0.85"/>
+    <circle cx="1010" cy="430" r="2.4" fill="#7DD3FC" opacity="0.78"/>
+    <circle cx="1430" cy="520" r="3.2" fill="#38BDF8" opacity="0.75"/>
+    <circle cx="1360" cy="610" r="2.6" fill="#FB7185" opacity="0.82"/>
+  </g>
+</svg>

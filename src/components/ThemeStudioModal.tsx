@@ -13,7 +13,14 @@ import {
   Pin,
   PinOff,
   Wand2,
+  ImagePlus,
+  Loader2,
 } from 'lucide-react';
+import {
+  loadCustomWallpaperDataUrl,
+  processWallpaperFileToDataUrl,
+  saveCustomWallpaperDataUrl,
+} from '../utils/wallpaperUpload';
 import {
   AppThemeDefinition,
   autoPinMostFrequentThemes,
@@ -158,6 +165,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<'all' | ThemeCategory>('all');
   const [customThemes, setCustomThemes] = useState<AppThemeDefinition[]>(() => loadCustomThemes());
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedThemeIds());
+  const [customWallpaper, setCustomWallpaper] = useState<string | null>(() =>
+    loadCustomWallpaperDataUrl()
+  );
+  const [wallpaperUploading, setWallpaperUploading] = useState(false);
+  const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
   const [usageCounts, setUsageCounts] = useState<Record<string, number>>(() =>
     loadThemeUsageCounts()
   );
@@ -389,6 +401,95 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   };
 
   const allThemes = [...BUILT_IN_THEMES, ...customThemes];
+  const activeThemeObj = allThemes.find((t) => t.id === activeThemeId) ?? BUILT_IN_THEMES[0];
+
+  const handleUploadCustomWallpaper = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setWallpaperUploading(true);
+    try {
+      const res = await processWallpaperFileToDataUrl(file);
+      if (!res.ok) {
+        onNotify(res.error, 'error');
+        return;
+      }
+      const saved = saveCustomWallpaperDataUrl(res.dataUrl);
+      if (!saved) {
+        onNotify('Ảnh nền sau khi nén vẫn vượt dung lượng bộ nhớ trình duyệt.', 'error');
+        return;
+      }
+      setCustomWallpaper(res.dataUrl);
+      onSelectTheme(activeThemeObj);
+      onNotify('Đã đặt ảnh nhân vật của bạn làm hình nền toàn màn hình!');
+    } finally {
+      setWallpaperUploading(false);
+    }
+  };
+
+  const handleClearCustomWallpaper = () => {
+    saveCustomWallpaperDataUrl(null);
+    setCustomWallpaper(null);
+    onSelectTheme(activeThemeObj);
+    onNotify('Đã gỡ ảnh nền tự tải — quay lại nền mặc định của theme.');
+  };
+
+  const renderWallpaperUploadBanner = () => (
+    <div
+      data-testid="custom-wallpaper-upload-card"
+      className="p-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-500/35 bg-indigo-50/60 dark:bg-indigo-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        {customWallpaper ? (
+          <img
+            src={customWallpaper}
+            alt="Ảnh nền tự tải"
+            className="w-12 h-12 rounded-xl object-cover border border-indigo-300 dark:border-indigo-500/50 shrink-0"
+          />
+        ) : (
+          <span className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <ImagePlus className="w-5 h-5" />
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+            🖼️ Tự tải ảnh nhân vật yêu thích làm nền
+          </p>
+          <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+            Tự nén nhẹ trên trình duyệt, lưu cục bộ &amp; giữ tương phản chữ rõ nét trên mọi theme.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          data-testid="custom-wallpaper-upload-btn"
+          disabled={wallpaperUploading}
+          onClick={() => wallpaperInputRef.current?.click()}
+          className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+        >
+          {wallpaperUploading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <ImagePlus className="w-3.5 h-3.5" />
+          )}
+          <span>{customWallpaper ? 'Đổi ảnh nền' : 'Chọn ảnh từ máy'}</span>
+        </button>
+        {customWallpaper && (
+          <button
+            type="button"
+            data-testid="custom-wallpaper-clear-btn"
+            onClick={handleClearCustomWallpaper}
+            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-500/35 bg-white dark:bg-zinc-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Xóa ảnh nền</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const filteredThemes =
     categoryFilter === 'all'
       ? allThemes
@@ -403,6 +504,13 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
       maxWidthClass="max-w-4xl"
     >
       <div className="space-y-4">
+        <input
+          ref={wallpaperInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleUploadCustomWallpaper}
+          className="hidden"
+        />
         {/* Top Mode Switcher + Auto-Suggest Frequent Pins */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
@@ -498,6 +606,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 <button
                   key={cat.id}
                   type="button"
+                  data-testid={`theme-cat-${cat.id}`}
                   onClick={() => setCategoryFilter(cat.id)}
                   className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                     categoryFilter === cat.id
@@ -509,6 +618,10 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </button>
               ))}
             </div>
+
+            {/* Prominent Custom Character Wallpaper Upload in Anime & Lo-Fi tab (or when active) */}
+            {(categoryFilter === 'anime-lofi' || categoryFilter === 'custom' || customWallpaper) &&
+              renderWallpaperUploadBanner()}
 
             {/* Theme Cards Grid (single scroll container on mobile, bounded scroll on desktop) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:max-h-[54vh] sm:overflow-y-auto pr-1">
@@ -525,6 +638,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   >
                     <button
                       type="button"
+                      data-testid={`theme-card-${t.id}`}
                       onClick={(e) => {
                         const rect = e.currentTarget.getBoundingClientRect();
                         onSelectTheme(t, {
@@ -534,11 +648,17 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       }}
                       className="text-left space-y-2.5 w-full"
                     >
-                      {/* Visual Mini UI Swatch */}
+                      {/* Visual Mini UI Swatch (shows Anime wallpaper preview when present!) */}
                       <div
-                        className="h-20 rounded-xl border overflow-hidden flex p-1.5 gap-1.5 relative"
+                        className="h-20 rounded-xl border overflow-hidden flex p-1.5 gap-1.5 relative bg-cover bg-center"
                         style={{
                           backgroundColor: t.colors.bg,
+                          backgroundImage: t.backgroundImage
+                            ? `${
+                                t.backgroundOverlay ||
+                                'linear-gradient(135deg, rgba(15,15,25,0.45), rgba(15,15,25,0.55))'
+                              }, url("${t.backgroundImage}")`
+                            : undefined,
                           borderColor: t.colors.border,
                         }}
                       >
@@ -735,7 +855,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           </div>
         ) : (
           /* CUSTOM THEME BUILDER */
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <div className="space-y-4">
+            {renderWallpaperUploadBanner()}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             <div className="md:col-span-7 space-y-3.5">
               <div className="space-y-1.5">
                 <p className="text-[11px] font-semibold text-zinc-500">Công thức phối nhanh:</p>
@@ -1040,6 +1162,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 <span>Lưu &amp; Áp dụng Theme này</span>
               </button>
             </div>
+          </div>
           </div>
         )}
       </div>

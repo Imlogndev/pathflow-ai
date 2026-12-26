@@ -361,6 +361,46 @@ html[data-pattern="aurora"].dark:not([data-mood="lofi-cafe"]) body {
   background-attachment: fixed;
 }
 
+/* ==========================================================================
+   ANIME & CUSTOM WALLPAPER BACKDROP + FROSTED HIGH-CONTRAST GLASS SURFACES
+   ========================================================================== */
+html[data-theme-active="1"][data-has-wallpaper="1"] body {
+  background-image: var(--pf-wallpaper-bg) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
+}
+
+html[data-theme-active="1"][data-has-wallpaper="1"] .pf-main-sidebar {
+  background-color: var(--pf-sidebar-glass, var(--pf-sidebar)) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+html[data-theme-active="1"][data-has-wallpaper="1"]:not(.dark) .bg-white:not(.pf-keep-dark):not(:hover):not(:focus) {
+  background-color: var(--pf-card-glass, var(--pf-card));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/60:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/70:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/80:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/90:not(:hover):not(:focus),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .dark\:bg-zinc-900\/95:not(:hover):not(:focus) {
+  background-color: var(--pf-card-glass, var(--pf-card));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Harmonize main workspace header bar over wallpapers */
+html[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > header {
+  background-color: var(--pf-sidebar-glass, var(--pf-sidebar)) !important;
+  border-color: var(--pf-border) !important;
+}
+
 /* Safe-Area Helpers for Capacitor Android 15 Edge-to-Edge & iOS PWA */
 .pf-safe-top {
   padding-top: env(safe-area-inset-top, 0px);
