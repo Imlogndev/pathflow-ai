@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import {
   ActiveRecallCard,
+  FocusRoomNote,
   LessonItem,
   LessonResource,
   Roadmap,
@@ -41,6 +42,8 @@ import {
 
 interface LibraryViewProps {
   roadmaps: Roadmap[];
+  roomNotes?: FocusRoomNote[];
+  onDeleteRoomNote?: (noteId: string) => void;
   onOpenStudyLesson: (roadmapId: string, milestoneId: string, lessonId: string) => void;
   onScheduleLesson: (roadmap: Roadmap, milestoneId: string, lesson: LessonItem) => void;
   onOpenRoadmap: (roadmapId: string) => void;
@@ -72,6 +75,8 @@ interface IndexedLibraryItem {
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
   roadmaps,
+  roomNotes = [],
+  onDeleteRoomNote,
   onOpenStudyLesson,
   onScheduleLesson,
   onOpenRoadmap,
@@ -787,6 +792,59 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             );
           })}
         </div>
+      )}
+
+      {/* Focus Room Cloud Notes Vault */}
+      {roomNotes.length > 0 && (
+        <section
+          data-testid="library-room-notes-section"
+          className="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/30 bg-white dark:bg-zinc-900/70 p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <StickyNote className="w-4 h-4 text-indigo-500" />
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Ghi chú từ Phòng học chung (Note Cloud · {roomNotes.length})
+              </h2>
+            </div>
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Tự động đồng bộ Cloud tài khoản
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {roomNotes.slice(0, 12).map((n) => (
+              <div
+                key={n.id}
+                className="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-1.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                      {n.title}
+                    </p>
+                    <p className="text-[10px] text-indigo-600 dark:text-indigo-400 truncate">
+                      {n.roomName}
+                      {n.lessonTitle ? ` · ${n.lessonTitle}` : ''} ·{' '}
+                      {new Date(n.updatedAt).toLocaleString('vi-VN')}
+                    </p>
+                  </div>
+                  {onDeleteRoomNote && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteRoomNote(n.id)}
+                      className="text-[10px] font-semibold text-rose-500 hover:underline shrink-0"
+                    >
+                      Xóa
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 whitespace-pre-wrap line-clamp-4 leading-relaxed">
+                  {n.content}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
         </>
       )}

@@ -457,12 +457,25 @@ export interface ParsedImportBundle {
   engine: 'gemini' | 'offline' | 'json';
 }
 
+export interface FocusRoomNote {
+  id: string;
+  roomCode: string;
+  roomName: string;
+  title: string;
+  content: string;
+  roadmapId?: string;
+  lessonTitle?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SyncedWorkspaceExtras {
   gardenTrees?: unknown[];
   gardenUnlocks?: { unlockedSpecies: string[]; unlockedPets: string[] };
   customTree?: unknown;
   savedCustomTrees?: unknown[];
   friends?: unknown[];
+  roomNotes?: FocusRoomNote[];
 }
 
 export interface AppData {

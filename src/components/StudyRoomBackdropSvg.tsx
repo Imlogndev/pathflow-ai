@@ -189,6 +189,103 @@ export const StudyRoomBackdropSvg: React.FC<StudyRoomBackdropSvgProps> = ({
     );
   }
 
+  if (themeId === 'midnight-genz') {
+    return (
+      <svg
+        viewBox="0 0 640 360"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        className={className}
+      >
+        <defs>
+          <linearGradient id="mg-sky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#09071a" />
+            <stop offset="55%" stopColor={isBreak ? '#2e1065' : '#1e103d'} />
+            <stop offset="100%" stopColor="#0f172a" />
+          </linearGradient>
+          <radialGradient id="mg-neon" cx="72%" cy="32%" r="52%">
+            <stop offset="0%" stopColor="#e879f9" stopOpacity="0.34" />
+            <stop offset="55%" stopColor="#8b5cf6" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="640" height="360" fill="url(#mg-sky)" />
+        <rect width="640" height="360" fill="url(#mg-neon)" />
+        {/* Stylized cyberpunk city skyline */}
+        <g fill="#120d26" opacity="0.9">
+          <rect x="28" y="136" width="54" height="142" rx="3" />
+          <rect x="92" y="102" width="66" height="176" rx="3" />
+          <rect x="172" y="152" width="48" height="126" rx="3" />
+          <rect x="420" y="114" width="62" height="164" rx="3" />
+          <rect x="494" y="142" width="52" height="136" rx="3" />
+          <rect x="556" y="96" width="60" height="182" rx="3" />
+        </g>
+        {/* Glowing neon window dots */}
+        <g fill="#38bdf8" opacity="0.45">
+          <rect x="44" y="156" width="8" height="6" rx="1" />
+          <rect x="60" y="178" width="8" height="6" rx="1" />
+          <rect x="110" y="128" width="10" height="6" rx="1" />
+          <rect x="132" y="150" width="10" height="6" rx="1" />
+          <rect x="438" y="138" width="10" height="6" rx="1" />
+          <rect x="574" y="124" width="10" height="6" rx="1" />
+        </g>
+        <g fill="#e879f9" opacity="0.45">
+          <rect x="110" y="168" width="10" height="6" rx="1" />
+          <rect x="188" y="176" width="8" height="6" rx="1" />
+          <rect x="456" y="164" width="8" height="6" rx="1" />
+          <rect x="512" y="166" width="10" height="6" rx="1" />
+        </g>
+        {/* Desk LED strip foreground */}
+        <rect x="0" y="274" width="640" height="86" fill="#0b0914" />
+        <rect x="0" y="272" width="640" height="4" fill="#c084fc" opacity="0.65" />
+      </svg>
+    );
+  }
+
+  if (themeId === 'zen-moon') {
+    return (
+      <svg
+        viewBox="0 0 640 360"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        className={className}
+      >
+        <defs>
+          <linearGradient id="zm-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0b1020" />
+            <stop offset="65%" stopColor={isBreak ? '#1e293b' : '#141c2f'} />
+            <stop offset="100%" stopColor="#0f172a" />
+          </linearGradient>
+          <radialGradient id="zm-moon" cx="50%" cy="34%" r="36%">
+            <stop offset="0%" stopColor="#fef3c7" stopOpacity="0.4" />
+            <stop offset="60%" stopColor="#fde68a" stopOpacity="0.1" />
+            <stop offset="100%" stopColor="#fde68a" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="640" height="360" fill="url(#zm-sky)" />
+        <rect width="640" height="360" fill="url(#zm-moon)" />
+        {/* Full moon */}
+        <circle cx="320" cy="118" r="46" fill="#fef3c7" opacity="0.88" />
+        {/* Ink-wash distant mountains */}
+        <path d="M 0 250 Q 150 185 320 235 T 640 218 L 640 360 L 0 360 Z" fill="#1e293b" opacity="0.65" />
+        <path d="M 0 282 Q 210 245 430 278 T 640 266 L 640 360 L 0 360 Z" fill="#0f172a" opacity="0.92" />
+        {/* Minimal bamboo silhouettes on edges */}
+        <g stroke="#090d16" strokeWidth="6" strokeLinecap="round" opacity="0.85">
+          <line x1="66" y1="360" x2="82" y2="72" />
+          <line x1="106" y1="360" x2="96" y2="110" />
+          <line x1="564" y1="360" x2="548" y2="86" />
+          <line x1="598" y1="360" x2="588" y2="128" />
+        </g>
+        <g fill="#090d16" opacity="0.8">
+          <ellipse cx="102" cy="118" rx="18" ry="4" transform="rotate(-22 102 118)" />
+          <ellipse cx="64" cy="158" rx="16" ry="4" transform="rotate(18 64 158)" />
+          <ellipse cx="534" cy="134" rx="18" ry="4" transform="rotate(20 534 134)" />
+          <ellipse cx="574" cy="176" rx="16" ry="4" transform="rotate(-16 574 176)" />
+        </g>
+      </svg>
+    );
+  }
+
   // 'snow-cabin'
   return (
     <svg

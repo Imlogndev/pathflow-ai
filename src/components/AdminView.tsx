@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AdminFocusRoomsCard } from './AdminFocusRoomsCard';
 import {
   ShieldCheck,
   Users,
@@ -829,6 +830,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
           ))}
         </div>
       </section>
+
+      {/* Official Focus Rooms Management (Admin) */}
+      <AdminFocusRoomsCard currentAccount={currentAccount} onNotify={onNotify} />
 
       {/* Global Announcement Control */}
       <form

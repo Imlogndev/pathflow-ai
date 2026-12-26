@@ -199,6 +199,17 @@ export function hydrateSyncedExtrasToLocal(userId: string, extras?: AppData['syn
         localStorage.setItem(`pathflow_friends_v1_${userId}`, JSON.stringify(extras.friends));
       }
     }
+    if (Array.isArray(extras.roomNotes) && extras.roomNotes.length > 0) {
+      const notesKey = `pathflow_focus_room_notes_v1_${userId}`;
+      const existingRaw = localStorage.getItem(notesKey);
+      const existing = existingRaw ? (JSON.parse(existingRaw) as { id?: string }[]) : [];
+      const seen = new Set(existing.map((n) => n.id));
+      const merged = [
+        ...existing,
+        ...extras.roomNotes.filter((n) => n?.id && !seen.has(n.id)),
+      ].slice(0, 80);
+      localStorage.setItem(notesKey, JSON.stringify(merged));
+    }
     if (changed && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('pathflow:garden-updated'));
     }
@@ -219,12 +230,16 @@ export function collectLocalExtrasForCloud(userId: string): AppData['syncedExtra
     const customTree = parse<unknown>(`pathflow_custom_tree_v1_${userId}`);
     const savedCustomTrees = parse<unknown[]>(`pathflow_saved_custom_trees_v1_${userId}`);
     const friends = parse<unknown[]>(`pathflow_friends_v1_${userId}`);
+    const roomNotes = parse<NonNullable<AppData['syncedExtras']>['roomNotes']>(
+      `pathflow_focus_room_notes_v1_${userId}`
+    );
     return {
       gardenTrees: Array.isArray(gardenTrees) ? gardenTrees.slice(0, 60) : undefined,
       gardenUnlocks,
       customTree,
       savedCustomTrees: Array.isArray(savedCustomTrees) ? savedCustomTrees.slice(0, 12) : undefined,
       friends: Array.isArray(friends) ? friends.slice(0, 100) : undefined,
+      roomNotes: Array.isArray(roomNotes) ? roomNotes.slice(0, 80) : undefined,
     };
   } catch {
     return undefined;

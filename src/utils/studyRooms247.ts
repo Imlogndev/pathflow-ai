@@ -1,6 +1,116 @@
 import type { ExtendedAmbientChannelId } from './ambientAudio';
 
-export type StudyRoomThemeId = 'rain-cafe' | 'night-library' | 'ocean-morning' | 'snow-cabin';
+export type StudyRoomThemeId =
+  | 'rain-cafe'
+  | 'night-library'
+  | 'midnight-genz'
+  | 'ocean-morning'
+  | 'snow-cabin'
+  | 'zen-moon';
+
+export interface StudyRoomVibePreset {
+  id: StudyRoomThemeId;
+  label: string;
+  conceptTag: 'Cổ điển' | 'GenZ' | 'Thiên nhiên';
+  emoji: string;
+  soundLabel: string;
+  primaryAudio: ExtendedAmbientChannelId;
+  secondaryAudio?: ExtendedAmbientChannelId;
+  secondaryAudioLabel?: string;
+  accentGradient: string;
+  badgeClass: string;
+  glowColor: string;
+}
+
+export const STUDY_ROOM_VIBES: Record<StudyRoomThemeId, StudyRoomVibePreset> = {
+  'rain-cafe': {
+    id: 'rain-cafe',
+    label: 'Cà phê mưa',
+    conceptTag: 'Cổ điển',
+    emoji: '🌧️',
+    soundLabel: 'Mưa rơi êm dịu',
+    primaryAudio: 'rain',
+    secondaryAudio: 'alpha40',
+    secondaryAudioLabel: 'Piano Lo-fi nhẹ',
+    accentGradient: 'from-amber-400/70 via-indigo-400/65 to-sky-500/70',
+    badgeClass: 'text-amber-200 bg-amber-950/75 border-amber-400/35',
+    glowColor: 'rgba(251, 191, 36, 0.22)',
+  },
+  'night-library': {
+    id: 'night-library',
+    label: 'Thư viện cổ điển',
+    conceptTag: 'Cổ điển',
+    emoji: '🌙',
+    soundLabel: 'Không gian thư viện & lật trang',
+    primaryAudio: 'library',
+    secondaryAudio: 'cafe',
+    secondaryAudioLabel: 'Chuông gỗ êm',
+    accentGradient: 'from-emerald-400/70 via-teal-400/65 to-indigo-500/70',
+    badgeClass: 'text-emerald-200 bg-emerald-950/75 border-emerald-400/35',
+    glowColor: 'rgba(16, 185, 129, 0.22)',
+  },
+  'midnight-genz': {
+    id: 'midnight-genz',
+    label: 'Midnight Cram GenZ',
+    conceptTag: 'GenZ',
+    emoji: '⚡',
+    soundLabel: 'Piano Lo-fi cày đêm',
+    primaryAudio: 'alpha40',
+    secondaryAudio: 'rain',
+    secondaryAudioLabel: 'Mưa ngoài cửa kính',
+    accentGradient: 'from-fuchsia-400/75 via-violet-400/70 to-cyan-400/70',
+    badgeClass: 'text-fuchsia-200 bg-fuchsia-950/75 border-fuchsia-400/35',
+    glowColor: 'rgba(192, 132, 252, 0.25)',
+  },
+  'ocean-morning': {
+    id: 'ocean-morning',
+    label: 'Sáng bên biển',
+    conceptTag: 'Thiên nhiên',
+    emoji: '🌊',
+    soundLabel: 'Sóng biển & gió sớm',
+    primaryAudio: 'brown',
+    secondaryAudio: 'alpha40',
+    secondaryAudioLabel: 'Piano Lo-fi nhẹ',
+    accentGradient: 'from-sky-400/75 via-cyan-300/65 to-amber-300/65',
+    badgeClass: 'text-sky-200 bg-sky-950/75 border-sky-400/35',
+    glowColor: 'rgba(56, 189, 248, 0.24)',
+  },
+  'snow-cabin': {
+    id: 'snow-cabin',
+    label: 'Phòng tuyết',
+    conceptTag: 'Thiên nhiên',
+    emoji: '❄️',
+    soundLabel: 'Gió tuyết & lò sưởi ấm',
+    primaryAudio: 'snow',
+    secondaryAudio: 'cafe',
+    secondaryAudioLabel: 'Chuông gỗ êm',
+    accentGradient: 'from-indigo-300/75 via-sky-300/65 to-violet-400/70',
+    badgeClass: 'text-indigo-200 bg-indigo-950/75 border-indigo-400/35',
+    glowColor: 'rgba(165, 180, 252, 0.24)',
+  },
+  'zen-moon': {
+    id: 'zen-moon',
+    label: 'Thanh Nguyệt',
+    conceptTag: 'Cổ điển',
+    emoji: '🎋',
+    soundLabel: 'Chuông gỗ & đêm tĩnh',
+    primaryAudio: 'cafe',
+    secondaryAudio: 'library',
+    secondaryAudioLabel: 'Không gian tĩnh lặng',
+    accentGradient: 'from-amber-300/75 via-yellow-300/60 to-indigo-400/70',
+    badgeClass: 'text-amber-200 bg-amber-950/75 border-amber-300/35',
+    glowColor: 'rgba(251, 191, 36, 0.2)',
+  },
+};
+
+export const STUDY_ROOM_VIBE_LIST: StudyRoomVibePreset[] = Object.values(STUDY_ROOM_VIBES);
+
+export function getStudyRoomVibe(vibeId?: string | null): StudyRoomVibePreset {
+  if (vibeId && vibeId in STUDY_ROOM_VIBES) {
+    return STUDY_ROOM_VIBES[vibeId as StudyRoomThemeId];
+  }
+  return STUDY_ROOM_VIBES['rain-cafe'];
+}
 
 export interface StudyRoom247 {
   id: StudyRoomThemeId;

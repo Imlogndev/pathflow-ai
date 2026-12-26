@@ -159,6 +159,12 @@ import {
   saveStreakFreezeState,
 } from './utils/streakFreeze';
 import { useToast } from './hooks/useToast';
+import {
+  loadRoomNotes,
+  removeRoomNote,
+  saveAllRoomNotes,
+} from './services/focusRoomsService';
+import { addFriendConnection } from './services/friendsService';
 import type { ProfileTabId } from './utils/avatarUpload';
 import { useCloudWorkspaceSync } from './hooks/useCloudWorkspaceSync';
 import { CloudConflictModal } from './components/CloudConflictModal';
@@ -2912,6 +2918,8 @@ export function App() {
               key={activeAccount.id}
               account={activeAccount}
               todayBlocks={data.timelineBlocks.filter((b) => b.date === getTodayKey())}
+              roadmaps={data.roadmaps}
+              friends={friends}
               initialRoomCode={initialPodCode}
               onlinePeers={onlinePeers}
               onlineFriendsCount={onlineFriendsCount}
@@ -2923,6 +2931,38 @@ export function App() {
               onSessionCompleted={(mins, roomName, earnedPoints) =>
                 handleFocusSessionCompleted(mins, `Focus Room: ${roomName}`, earnedPoints)
               }
+              onToggleLessonComplete={handleToggleLessonComplete}
+              onToggleBlockComplete={handleToggleBlockComplete}
+              onQuickAddFriend={(peer) => {
+                const res = addFriendConnection(
+                  activeAccount.id,
+                  activeAccount.username,
+                  peer.username,
+                  peer.displayName,
+                  peer.avatarColor || 'indigo',
+                  peer.avatarUrl
+                );
+                if (!res.ok) {
+                  showToast(res.error, 'error');
+                  return;
+                }
+                setFriends(res.friends);
+                showToast(`Đã kết bạn với ${res.added.displayName} (@${res.added.username})!`);
+              }}
+              onSyncRoomNotes={(nextNotes) => {
+                saveAllRoomNotes(activeAccount.id, nextNotes);
+                setData((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        syncedExtras: {
+                          ...(prev.syncedExtras ?? {}),
+                          roomNotes: nextNotes,
+                        },
+                      }
+                    : prev
+                );
+              }}
               onOpenTreeStudio={() => setActiveTab('tree-studio')}
               onOpenSoloSanctuary={() =>
                 setSanctuaryTarget({
@@ -3065,6 +3105,22 @@ export function App() {
           {activeTab === 'library' && (
             <LibraryView
               roadmaps={data.roadmaps}
+              roomNotes={data.syncedExtras?.roomNotes ?? loadRoomNotes(activeAccount.id)}
+              onDeleteRoomNote={(noteId) => {
+                const next = removeRoomNote(activeAccount.id, noteId);
+                setData((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        syncedExtras: {
+                          ...(prev.syncedExtras ?? {}),
+                          roomNotes: next,
+                        },
+                      }
+                    : prev
+                );
+                showToast('Đã xóa ghi chú phòng học.');
+              }}
               onOpenStudyLesson={(roadmapId, milestoneId, lessonId) =>
                 setGlobalStudyTarget({ roadmapId, milestoneId, lessonId })
               }

@@ -4,22 +4,33 @@ import {
   Check,
   Clock,
   Copy,
+  Hash,
+  Lock,
+  LogIn,
+  Plus,
   Sparkles,
   Trees,
   Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { CompanionPetSettings, TimelineBlock, UserAccount } from '../types';
+import type {
+  AccentColor,
+  CompanionPetSettings,
+  FocusRoomNote,
+  Roadmap,
+  TimelineBlock,
+  UserAccount,
+} from '../types';
 import {
   buildFocusPodInviteUrl,
   calculateSharedFocusPoints,
   clearPendingFocusPodCode,
   countRealUsersInRoom,
-  type FocusPodMember,
+  parseFocusPodInput,
 } from '../utils/focusPod';
 import { shouldSubscribePresence } from '../utils/accounts';
-import type { OnlinePresencePeer } from '../services/friendsService';
+import type { FriendConnection, OnlinePresencePeer } from '../services/friendsService';
 import { AmbientSoundEngine } from '../utils/ambientAudio';
 import {
   getEffectiveGardenUnlocks,
@@ -32,35 +43,53 @@ import {
   normalizeCompanionPetSettings,
   type PetGrowthStage,
 } from '../data/petQuotes';
-import { IslandPetAvatar } from './IslandPetAvatar';
 import { StudyRoomBackdropSvg } from './StudyRoomBackdropSvg';
 import {
   computeActiveRoomVisibleCount,
   getSharedRoomClockState,
-  resolveStudyRoom247,
-  ROOM_CHEER_EMOJIS,
+  getStudyRoomVibe,
   STUDY_ROOMS_247,
-  type StudyRoom247,
 } from '../utils/studyRooms247';
+import {
+  createFocusRoom,
+  fetchFocusRoomByCode,
+  fetchLobbyFocusRooms,
+  type FocusRoomRecord,
+  OFFICIAL_FOCUS_ROOMS_DEFAULT,
+} from '../services/focusRoomsService';
+import {
+  claimFocusSessionOnce,
+  clearActiveFocusSession,
+  createFocusSessionId,
+  restoreActiveFocusSession,
+  saveActiveFocusSession,
+} from '../utils/focusSessionPersistence';
+import {
+  FocusRoomLiveStage,
+  type FloatingCheerBubble,
+  type LiveRoomParticipantCard,
+} from './FocusRoomLiveStage';
+import {
+  type AttachedSessionGoal,
+  FocusRoomSidePanel,
+  type RoomChatMessage,
+} from './FocusRoomSidePanel';
+import { CreateFocusRoomModal } from './CreateFocusRoomModal';
 import { notifyFocusCompleteBrowser, playFocusCompleteChime } from '../utils/sound';
 import { plantOnAllUserDuoIslands } from '../utils/duoIsland';
 import { launchCelebrationConfetti } from '../utils/confetti';
 import { prefersReducedMotion } from '../utils/motionEffects';
+import { isValidAvatarDataUrl } from '../utils/avatarUpload';
 import { supabase } from '../services/supabaseClient';
 import type { UserPresenceStatus } from '../utils/presenceStatus';
 
 export const FEATURED_FOCUS_ROOMS = STUDY_ROOMS_247;
 
-interface FloatingCheerItem {
-  id: string;
-  emoji: string;
-  from: string;
-  leftPct: number;
-}
-
 interface FocusRoomHubViewProps {
   account: UserAccount;
   todayBlocks: TimelineBlock[];
+  roadmaps?: Roadmap[];
+  friends?: FriendConnection[];
   initialRoomCode?: string | null;
   onlinePeers?: OnlinePresencePeer[];
   onlineFriendsCount?: number;
@@ -70,6 +99,15 @@ interface FocusRoomHubViewProps {
   fullUnlock?: boolean;
   onConsumedInitialRoom?: () => void;
   onSessionCompleted: (minutes: number, roomName: string, earnedPoints?: number) => void;
+  onToggleLessonComplete?: (roadmapId: string, milestoneId: string, lessonId: string) => void;
+  onToggleBlockComplete?: (blockId: string) => void;
+  onQuickAddFriend?: (peer: {
+    username: string;
+    displayName: string;
+    avatarColor?: AccentColor;
+    avatarUrl?: string;
+  }) => void;
+  onSyncRoomNotes?: (notes: FocusRoomNote[]) => void;
   onOpenTreeStudio: () => void;
   onOpenSoloSanctuary?: () => void;
   onOpenFriends?: () => void;
@@ -88,6 +126,8 @@ function isValidPetStage(raw: unknown): raw is PetGrowthStage {
 export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   account,
   todayBlocks,
+  roadmaps = [],
+  friends = [],
   initialRoomCode,
   onlinePeers = [],
   onlineFriendsCount = 0,
@@ -97,6 +137,10 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   fullUnlock = false,
   onConsumedInitialRoom,
   onSessionCompleted,
+  onToggleLessonComplete,
+  onToggleBlockComplete,
+  onQuickAddFriend,
+  onSyncRoomNotes,
   onOpenTreeStudio,
   onOpenSoloSanctuary,
   onOpenFriends,
@@ -120,38 +164,74 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     [myPetSettings.feedCount]
   );
 
-  // Active 24/7 room (null = Lobby showing 4 quiet rooms)
-  const [activeRoom, setActiveRoom] = useState<StudyRoom247 | null>(null);
-  // Global 1-second wall-clock tick shared across Lobby preview clocks & Active Room clock
+  // Lobby rooms (Official Admin rooms + Public User rooms)
+  const [rooms, setRooms] = useState<FocusRoomRecord[]>(OFFICIAL_FOCUS_ROOMS_DEFAULT);
+  const [lobbyFilter, setLobbyFilter] = useState<'all' | 'official' | 'community'>('all');
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [creatingRoom, setCreatingRoom] = useState(false);
+
+  // Active room state
+  const [activeRoom, setActiveRoom] = useState<FocusRoomRecord | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  // Audio state: ALWAYS muted/OFF by default when entering a room (user taps speaker to play)
+  // Audio state: ALWAYS OFF by default on entering a room
   const [audioOn, setAudioOn] = useState(false);
   const [secondaryAudioOn, setSecondaryAudioOn] = useState(false);
   const [audioVolume, setAudioVolume] = useState(0.55);
   const audioEngineRef = useRef<AmbientSoundEngine | null>(null);
 
-  // Presence & realtime cheer state
-  const [liveMembers, setLiveMembers] = useState<FocusPodMember[]>([]);
+  // Realtime room state (Supabase Presence + Broadcast chat & cheers)
+  const [liveMembers, setLiveMembers] = useState<LiveRoomParticipantCard[]>([]);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
-  const [floatingCheers, setFloatingCheers] = useState<FloatingCheerItem[]>([]);
+  const [chatMessages, setChatMessages] = useState<RoomChatMessage[]>([]);
+  const [floatingCheers, setFloatingCheers] = useState<FloatingCheerBubble[]>([]);
   const [lastStaticCheer, setLastStaticCheer] = useState<{ emoji: string; from: string } | null>(
     null
   );
   const [copiedLink, setCopiedLink] = useState(false);
-  const [personalGoal, setPersonalGoal] = useState<string>(() => {
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  // Attached Roadmap / Timeline goal + Self LiveKit media flags
+  const [attachedGoal, setAttachedGoal] = useState<AttachedSessionGoal | null>(() => {
     const firstPending = todayBlocks.find((b) => !b.completed);
-    return firstPending?.title ?? '';
+    return firstPending
+      ? {
+          kind: 'timeline-block',
+          id: firstPending.id,
+          title: firstPending.title,
+          completed: firstPending.completed,
+        }
+      : null;
+  });
+  const [selfMediaState, setSelfMediaState] = useState({
+    mediaActive: false,
+    camOn: false,
+    micOn: false,
   });
 
-  // Focus credit tracking for current 24/7 cycle
-  const focusedSecInCycleRef = useRef<number>(0);
-  const lastCycleIndexRef = useRef<number | null>(null);
-  const lastPhaseRef = useRef<'focus' | 'break' | null>(null);
+  // F5-resilient focus reward session tracking via focusSessionPersistence.ts
+  const sessionKeyId = `${account.id}_room247`;
+  const [focusedSeconds, setFocusedSeconds] = useState(0);
+  const sessionIdRef = useRef<string>(createFocusSessionId());
+  const sessionStartRef = useRef<number | null>(null);
+  const accumulatedSecRef = useRef<number>(0);
+
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null);
   const bcRef = useRef<BroadcastChannel | null>(null);
 
-  // 1-second UTC wall-clock heartbeat (pauses neatly & snaps back on visibilitychange)
+  // Load lobby rooms from Supabase (gracefully falls back to official defaults)
+  useEffect(() => {
+    let mounted = true;
+    void fetchLobbyFocusRooms().then((list) => {
+      if (mounted && list.length > 0) setRooms(list);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [account.id]);
+
+  // 1-second UTC wall-clock heartbeat
   useEffect(() => {
     const tick = () => setNowMs(Date.now());
     const id = window.setInterval(tick, 1000);
@@ -165,7 +245,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     };
   }, []);
 
-  // Notify parent (Global Presence) when entering / leaving a 24/7 room
+  // Notify parent global presence when entering/leaving room
   useEffect(() => {
     onActiveRoomChange?.(
       activeRoom ? { roomCode: activeRoom.code, roomName: activeRoom.name } : null
@@ -181,45 +261,89 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     };
   }, []);
 
-  // Auto-open room when arriving from ?pod=... invite link
-  useEffect(() => {
-    if (!initialRoomCode) return;
-    const matched = resolveStudyRoom247(initialRoomCode) ?? STUDY_ROOMS_247[0];
-    enterRoom(matched);
-    clearPendingFocusPodCode();
-    onConsumedInitialRoom?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialRoomCode]);
-
   const stopAllAudio = () => {
     audioEngineRef.current?.stopAll();
     setAudioOn(false);
     setSecondaryAudioOn(false);
   };
 
-  const enterRoom = (room: StudyRoom247) => {
+  const enterRoom = (room: FocusRoomRecord) => {
     stopAllAudio();
-    focusedSecInCycleRef.current = 0;
-    const snap = getSharedRoomClockState(room, Date.now());
-    lastCycleIndexRef.current = snap.cycleIndex;
-    lastPhaseRef.current = snap.phase;
     setFloatingCheers([]);
     setLastStaticCheer(null);
+    setChatMessages([]);
     setLiveMembers([]);
+    setSelfMediaState({ mediaActive: false, camOn: false, micOn: false });
+
+    // Restore persisted room focus progress if reloading the same room!
+    const restored = restoreActiveFocusSession(sessionKeyId);
+    if (restored && restored.taskTitle === `ROOM:${room.code}`) {
+      sessionIdRef.current = restored.sessionId;
+      accumulatedSecRef.current = restored.elapsedSeconds;
+      sessionStartRef.current = Date.now();
+      setFocusedSeconds(restored.elapsedSeconds);
+    } else {
+      const sid = createFocusSessionId();
+      const now = Date.now();
+      sessionIdRef.current = sid;
+      accumulatedSecRef.current = 0;
+      sessionStartRef.current = now;
+      setFocusedSeconds(0);
+      saveActiveFocusSession(sessionKeyId, {
+        sessionId: sid,
+        taskTitle: `ROOM:${room.code}`,
+        totalMinutes: room.focusMinutes,
+        species: 'sprout',
+        useCustomTreeArtwork: false,
+        running: true,
+        startedAtMs: now,
+        accumulatedSec: 0,
+        savedAtMs: now,
+      });
+    }
+
     setActiveRoom(room);
   };
 
   const leaveRoom = () => {
     stopAllAudio();
+    clearActiveFocusSession(sessionKeyId);
+    sessionStartRef.current = null;
+    accumulatedSecRef.current = 0;
+    setFocusedSeconds(0);
     setActiveRoom(null);
     setLiveMembers([]);
+    setChatMessages([]);
     setFloatingCheers([]);
     setLastStaticCheer(null);
   };
 
-  // Sync procedural Web Audio channels ONLY when user explicitly turns speaker ON
+  // Auto-open room when arriving from ?pod=... invite link
   useEffect(() => {
-    if (!activeRoom || !audioOn) {
+    if (!initialRoomCode) return;
+    let active = true;
+    const openByCode = async () => {
+      const found = await fetchFocusRoomByCode(initialRoomCode);
+      if (!active) return;
+      enterRoom(found ?? OFFICIAL_FOCUS_ROOMS_DEFAULT[0]);
+      clearPendingFocusPodCode();
+      onConsumedInitialRoom?.();
+    };
+    void openByCode();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRoomCode]);
+
+  const activeVibe = useMemo(
+    () => (activeRoom ? getStudyRoomVibe(activeRoom.vibeId) : null),
+    [activeRoom]
+  );
+
+  // Sync procedural Web Audio ONLY when user taps speaker button
+  useEffect(() => {
+    if (!activeRoom || !activeVibe || !audioOn) {
       audioEngineRef.current?.stopAll();
       return;
     }
@@ -228,11 +352,11 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     }
     const engine = audioEngineRef.current;
     engine.stopAll();
-    engine.setChannelVolume(activeRoom.primaryAudio, audioVolume);
-    if (secondaryAudioOn && activeRoom.secondaryAudio) {
-      engine.setChannelVolume(activeRoom.secondaryAudio, Math.min(1, audioVolume * 0.75));
+    engine.setChannelVolume(activeVibe.primaryAudio, audioVolume);
+    if (secondaryAudioOn && activeVibe.secondaryAudio) {
+      engine.setChannelVolume(activeVibe.secondaryAudio, Math.min(1, audioVolume * 0.75));
     }
-  }, [activeRoom, audioOn, secondaryAudioOn, audioVolume]);
+  }, [activeRoom, activeVibe, audioOn, secondaryAudioOn, audioVolume]);
 
   const spawnCheerBubble = (emoji: string, from: string) => {
     if (prefersReducedMotion()) {
@@ -250,23 +374,35 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     }, 2200);
   };
 
-  // Realtime Presence & Preset Emoji Cheer channel (completely skipped in Guest Mode)
+  const buildSelfPresencePayload = () => ({
+    id: account.id,
+    name: account.displayName,
+    username: account.username,
+    avatarColor: account.avatarColor,
+    avatarUrl: isValidAvatarDataUrl(account.avatarUrl) ? account.avatarUrl : undefined,
+    petId: myPetSettings.petId,
+    petStage: myPetGrowth.stage,
+    mediaActive: selfMediaState.mediaActive,
+    camOn: selfMediaState.camOn,
+    micOn: selfMediaState.micOn,
+    goalTitle: attachedGoal?.title || '',
+    joinedAt: new Date().toISOString(),
+  });
+
+  // Realtime Presence + Broadcast Chat & Emoji Cheers (Layer 1 — 0 LiveKit minutes!)
   useEffect(() => {
     if (!activeRoom) return;
-
-    const myTrackPayload = () => ({
-      id: account.id,
-      name: account.displayName,
-      petId: myPetSettings.petId,
-      petStage: myPetGrowth.stage,
-      joinedAt: new Date().toISOString(),
-    });
 
     if (typeof BroadcastChannel !== 'undefined') {
       const bc = new BroadcastChannel(`pathflow_room247_${activeRoom.code}`);
       bc.onmessage = (e) => {
         if (e.data?.type === 'emoji_cheer' && typeof e.data.emoji === 'string') {
           spawnCheerBubble(e.data.emoji, String(e.data.from || 'Bạn học'));
+        } else if (e.data?.type === 'room_chat' && e.data.msg) {
+          const incoming = e.data.msg as RoomChatMessage;
+          setChatMessages((prev) =>
+            prev.some((m) => m.id === incoming.id) ? prev : [...prev.slice(-79), incoming]
+          );
         }
       };
       bcRef.current = bc;
@@ -286,20 +422,40 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
         }
       });
 
+      ch.on('broadcast', { event: 'room_chat' }, ({ payload }) => {
+        if (payload && typeof payload.text === 'string' && typeof payload.id === 'string') {
+          const incoming: RoomChatMessage = {
+            id: String(payload.id),
+            senderId: String(payload.senderId || ''),
+            senderName: String(payload.senderName || 'Bạn học'),
+            text: String(payload.text).slice(0, 240),
+            at: String(payload.at || new Date().toISOString()),
+          };
+          setChatMessages((prev) =>
+            prev.some((m) => m.id === incoming.id) ? prev : [...prev.slice(-79), incoming]
+          );
+        }
+      });
+
       ch.on('presence', { event: 'sync' }, () => {
         const state = ch.presenceState();
-        const nextMembers: FocusPodMember[] = [];
+        const nextMembers: LiveRoomParticipantCard[] = [];
         for (const list of Object.values(state)) {
           const entry = Array.isArray(list) ? (list[0] as Record<string, unknown>) : null;
           if (entry && typeof entry.id === 'string' && typeof entry.name === 'string') {
             nextMembers.push({
               id: entry.id,
               name: entry.name,
-              status: 'focusing',
-              sessionsDone: 0,
-              lastActiveAt: new Date().toISOString(),
+              username: typeof entry.username === 'string' ? entry.username : undefined,
+              avatarColor: (entry.avatarColor as AccentColor) || 'indigo',
+              avatarUrl: isValidAvatarDataUrl(entry.avatarUrl) ? entry.avatarUrl : undefined,
               petId: isValidPetId(entry.petId) ? entry.petId : 'lofi-cat',
               petStage: isValidPetStage(entry.petStage) ? entry.petStage : 1,
+              mediaActive: Boolean(entry.mediaActive),
+              camOn: Boolean(entry.camOn),
+              micOn: Boolean(entry.micOn),
+              goalTitle: typeof entry.goalTitle === 'string' ? entry.goalTitle : undefined,
+              isSelf: entry.id === account.id,
             });
           }
         }
@@ -311,7 +467,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
           setRealtimeConnected(true);
           if (presenceStatusRef.current !== 'invisible') {
             try {
-              await ch.track(myTrackPayload());
+              await ch.track(buildSelfPresencePayload());
             } catch {
               // ignore
             }
@@ -332,74 +488,101 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       setRealtimeConnected(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRoom?.code, account.id, account.displayName, isGuestView, myPetSettings.petId, myPetGrowth.stage]);
+  }, [activeRoom?.code, account.id, account.displayName, isGuestView]);
 
-  // Immediately untrack or re-track Focus Room presence when toggling Invisible status (no reload!)
+  // Re-track presence whenever invisible status, Cam/Mic state, or attached goal changes
   useEffect(() => {
     const ch = channelRef.current;
     if (!ch || !activeRoom || !realtimeConnected || isGuestView) return;
     if (presenceStatus === 'invisible') {
       void ch.untrack().catch(() => {});
     } else {
-      void ch
-        .track({
-          id: account.id,
-          name: account.displayName,
-          petId: myPetSettings.petId,
-          petStage: myPetGrowth.stage,
-          joinedAt: new Date().toISOString(),
-        })
-        .catch(() => {});
+      void ch.track(buildSelfPresencePayload()).catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presenceStatus, realtimeConnected, activeRoom?.code, isGuestView]);
+  }, [
+    presenceStatus,
+    realtimeConnected,
+    activeRoom?.code,
+    isGuestView,
+    selfMediaState.mediaActive,
+    selfMediaState.camOn,
+    selfMediaState.micOn,
+    attachedGoal?.title,
+  ]);
 
   const activeClock = useMemo(
     () => (activeRoom ? getSharedRoomClockState(activeRoom, nowMs) : null),
     [activeRoom, nowMs]
   );
 
-  // Track real focused seconds & award Focus points + Garden tree when a 24/7 focus block finishes
+  // Track real F5-resilient focused seconds & credit Focus points + Plant Garden Tree on milestone!
   useEffect(() => {
     if (!activeRoom || !activeClock) return;
-    if (activeClock.phase === 'focus') {
-      focusedSecInCycleRef.current += 1;
+    const totalTargetSec = Math.max(300, activeRoom.focusMinutes * 60);
+    const liveDelta =
+      sessionStartRef.current && activeClock.phase === 'focus'
+        ? Math.max(0, Math.floor((nowMs - sessionStartRef.current) / 1000))
+        : 0;
+    const nextElapsed = Math.min(totalTargetSec, accumulatedSecRef.current + liveDelta);
+    setFocusedSeconds(nextElapsed);
+
+    // Periodically persist progress to localStorage every ~10s so F5 stays accurate
+    if (nextElapsed > 0 && nextElapsed % 10 === 0) {
+      saveActiveFocusSession(sessionKeyId, {
+        sessionId: sessionIdRef.current,
+        taskTitle: `ROOM:${activeRoom.code}`,
+        totalMinutes: activeRoom.focusMinutes,
+        species: 'sprout',
+        useCustomTreeArtwork: false,
+        running: activeClock.phase === 'focus',
+        startedAtMs: Date.now(),
+        accumulatedSec: nextElapsed,
+        savedAtMs: Date.now(),
+      });
     }
 
-    const prevPhase = lastPhaseRef.current;
-    const prevCycle = lastCycleIndexRef.current;
-    if (prevPhase === 'focus' && (activeClock.phase === 'break' || prevCycle !== activeClock.cycleIndex)) {
-      const focusedMins = Math.floor(focusedSecInCycleRef.current / 60);
-      focusedSecInCycleRef.current = 0;
-      const minRequiredMins = Math.min(15, Math.floor(activeRoom.focusMinutes * 0.6));
-      if (fullUnlock || focusedMins >= minRequiredMins) {
-        const creditedMins = fullUnlock
-          ? activeRoom.focusMinutes
-          : Math.min(activeRoom.focusMinutes, Math.max(minRequiredMins, focusedMins));
-        const visibleCount = Math.max(1, liveMembers.length);
-        const pts = calculateSharedFocusPoints(creditedMins, visibleCount);
-        playFocusCompleteChime();
-        launchCelebrationConfetti();
-        notifyFocusCompleteBrowser(`Phòng ${activeRoom.name}`, creditedMins);
-        const unlocks = getEffectiveGardenUnlocks(account.id, fullUnlock);
-        const species = pickBestAvailableSpecies(creditedMins, unlocks);
-        plantGardenTree(account.id, {
-          species,
-          minutes: creditedMins,
-          title: `Phòng 24/7: ${activeRoom.name}`,
-        });
-        plantOnAllUserDuoIslands({
-          userId: account.id,
-          userName: account.displayName,
-          title: `Phòng 24/7: ${activeRoom.name}`,
-          minutes: creditedMins,
-          species,
-        });
-        onSessionCompleted(creditedMins, activeRoom.name, pts.totalPoints);
-      }
+    if (nextElapsed >= totalTargetSec && claimFocusSessionOnce(account.id, sessionIdRef.current)) {
+      const creditedMins = activeRoom.focusMinutes;
+      const visibleCount = Math.max(1, liveMembers.length);
+      const pts = calculateSharedFocusPoints(creditedMins, visibleCount);
+      playFocusCompleteChime();
+      launchCelebrationConfetti();
+      notifyFocusCompleteBrowser(`Phòng ${activeRoom.name}`, creditedMins);
+      const unlocks = getEffectiveGardenUnlocks(account.id, fullUnlock);
+      const species = pickBestAvailableSpecies(creditedMins, unlocks);
+      plantGardenTree(account.id, {
+        species,
+        minutes: creditedMins,
+        title: `Phòng học: ${activeRoom.name}`,
+      });
+      plantOnAllUserDuoIslands({
+        userId: account.id,
+        userName: account.displayName,
+        title: `Phòng học: ${activeRoom.name}`,
+        minutes: creditedMins,
+        species,
+      });
+      onSessionCompleted(creditedMins, activeRoom.name, pts.totalPoints);
+
+      // Start fresh cycle session id so next full round can also earn rewards
+      const nextSid = createFocusSessionId();
+      sessionIdRef.current = nextSid;
+      accumulatedSecRef.current = 0;
+      sessionStartRef.current = Date.now();
+      setFocusedSeconds(0);
+      saveActiveFocusSession(sessionKeyId, {
+        sessionId: nextSid,
+        taskTitle: `ROOM:${activeRoom.code}`,
+        totalMinutes: activeRoom.focusMinutes,
+        species: 'sprout',
+        useCustomTreeArtwork: false,
+        running: true,
+        startedAtMs: Date.now(),
+        accumulatedSec: 0,
+        savedAtMs: Date.now(),
+      });
     }
-    lastPhaseRef.current = activeClock.phase;
-    lastCycleIndexRef.current = activeClock.cycleIndex;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nowMs]);
 
@@ -423,6 +606,76 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     }
   };
 
+  const handleSendChatMessage = (text: string) => {
+    if (!activeRoom) return;
+    const msg: RoomChatMessage = {
+      id: `cm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      senderId: account.id,
+      senderName: presenceStatus === 'invisible' ? 'Bạn học ẩn danh' : account.displayName,
+      text,
+      at: new Date().toISOString(),
+    };
+    setChatMessages((prev) => [...prev.slice(-79), msg]);
+    try {
+      bcRef.current?.postMessage({ type: 'room_chat', msg });
+    } catch {
+      // ignore
+    }
+    if (channelRef.current && !isGuestView) {
+      void channelRef.current
+        .send({
+          type: 'broadcast',
+          event: 'room_chat',
+          payload: msg,
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleJoinByCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseFocusPodInput(joinCodeInput);
+    if (!parsed) {
+      onNotify('Mã phòng hoặc link mời chưa hợp lệ (VD: POD-GLIMMER01).', 'error');
+      return;
+    }
+    const found = await fetchFocusRoomByCode(parsed);
+    if (!found) {
+      onNotify(`Không tìm thấy phòng đang mở với mã ${parsed}.`, 'error');
+      return;
+    }
+    setJoinCodeInput('');
+    enterRoom(found);
+  };
+
+  const handleCreateRoomSubmit = async (
+    input: Parameters<typeof createFocusRoom>[0]['input']
+  ) => {
+    setCreatingRoom(true);
+    try {
+      const res = await createFocusRoom({
+        account,
+        input,
+        existingRooms: rooms,
+        isGuest: isGuestView,
+      });
+      if (!res.ok) {
+        onNotify(res.error, 'error');
+        return;
+      }
+      setRooms((prev) => [res.room, ...prev.filter((r) => r.code !== res.room.code)]);
+      setCreateModalOpen(false);
+      onNotify(
+        res.room.visibility === 'private'
+          ? `Đã mở phòng riêng tư "${res.room.name}" — gửi Link mời hoặc mã ${res.room.code} cho bạn bè!`
+          : `Đã mở phòng công khai "${res.room.name}" trên sảnh!`
+      );
+      enterRoom(res.room);
+    } finally {
+      setCreatingRoom(false);
+    }
+  };
+
   const handleCopyInviteLink = async () => {
     if (!activeRoom) return;
     const url = buildFocusPodInviteUrl(activeRoom.code);
@@ -436,12 +689,23 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
     }
   };
 
+  const handleCopyRoomCode = async () => {
+    if (!activeRoom) return;
+    try {
+      await navigator.clipboard.writeText(activeRoom.code);
+      setCopiedCode(true);
+      onNotify(`Đã chép mã phòng ${activeRoom.code}!`);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      onNotify(`Mã phòng: ${activeRoom.code}`);
+    }
+  };
+
   // =========================================================================
-  // VIEW A: ACTIVE 24/7 QUIET STUDY ROOM (No camera, No free-text chat, No YouTube)
+  // VIEW A: ACTIVE FOCUS ROOM (LiveKit On-Demand + 4-Tab Side Panel)
   // =========================================================================
-  if (activeRoom && activeClock) {
-    // Combine live tracked members + ensure self is visible on own screen (marked as hidden if invisible)
-    const displayedMembers: (FocusPodMember & { isSelf?: boolean; isHiddenSelf?: boolean })[] = [];
+  if (activeRoom && activeClock && activeVibe) {
+    const displayedMembers: LiveRoomParticipantCard[] = [];
     const seenIds = new Set<string>();
 
     if (!isGuestView) {
@@ -456,11 +720,15 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       displayedMembers.unshift({
         id: account.id,
         name: account.displayName,
-        status: activeClock.phase === 'focus' ? 'focusing' : 'break',
-        sessionsDone: 0,
-        lastActiveAt: new Date().toISOString(),
+        username: account.username,
+        avatarColor: account.avatarColor,
+        avatarUrl: account.avatarUrl,
         petId: myPetSettings.petId,
         petStage: myPetGrowth.stage,
+        mediaActive: selfMediaState.mediaActive,
+        camOn: selfMediaState.camOn,
+        micOn: selfMediaState.micOn,
+        goalTitle: attachedGoal?.title,
         isSelf: true,
         isHiddenSelf: presenceStatus === 'invisible',
       });
@@ -472,6 +740,16 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
       currentUserId: account.id,
       liveMemberIds: liveMembers.map((m) => m.id),
     });
+
+    const rewardPreview = calculateSharedFocusPoints(
+      activeRoom.focusMinutes,
+      Math.max(1, visibleOnlineCount)
+    );
+    const focusedMinsNow = Math.floor(focusedSeconds / 60);
+    const sessionProgressPct = Math.min(
+      100,
+      Math.round((focusedSeconds / Math.max(60, activeRoom.focusMinutes * 60)) * 100)
+    );
 
     return (
       <div
@@ -495,8 +773,14 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-sm sm:text-base font-bold tracking-tight truncate">
-                    {activeRoom.emoji} {activeRoom.name}
+                    {activeVibe.emoji} {activeRoom.name}
                   </h1>
+                  {activeRoom.visibility === 'private' && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 border border-violet-400/35 text-violet-200">
+                      <Lock className="w-2.5 h-2.5" />
+                      Riêng tư
+                    </span>
+                  )}
                   <span
                     data-testid="study-room-live-count"
                     className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/50 border border-white/15 text-zinc-100 whitespace-nowrap"
@@ -529,19 +813,19 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 truncate hidden sm:block">
-                  Phòng yên tĩnh 24/7 · Không camera · Không chat tự do
+                  {activeRoom.tagline}
                 </p>
               </div>
             </div>
 
-            {/* Audio Toggle (OFF by default!) + Invite Link */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* Audio Toggle (OFF by default) + Copy Link + Room Code */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 data-testid="study-room-audio-toggle"
                 aria-pressed={audioOn}
                 onClick={() => setAudioOn((v) => !v)}
-                className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+                className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                   audioOn
                     ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
                     : 'bg-white/8 hover:bg-white/15 border-white/15 text-zinc-200'
@@ -552,7 +836,9 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 ) : (
                   <VolumeX className="w-4 h-4 text-zinc-400" />
                 )}
-                <span>{audioOn ? 'Đang phát nền' : 'Âm thanh: Tắt'}</span>
+                <span className="hidden sm:inline">
+                  {audioOn ? 'Đang phát nền' : 'Âm thanh: Tắt'}
+                </span>
               </button>
 
               <button
@@ -566,9 +852,17 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                 ) : (
                   <Copy className="w-4 h-4 text-zinc-300" />
                 )}
-                <span className="hidden md:inline">
-                  {copiedLink ? 'Đã chép' : 'Link mời'}
-                </span>
+                <span className="hidden md:inline">{copiedLink ? 'Đã chép' : 'Link mời'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyRoomCode}
+                className="hidden sm:inline-flex min-h-[44px] px-2.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/10 text-[11px] font-mono text-indigo-300 items-center gap-1"
+                title="Chép mã phòng"
+              >
+                <Hash className="w-3 h-3" />
+                <span>{copiedCode ? 'Đã chép' : activeRoom.code}</span>
               </button>
             </div>
           </div>
@@ -581,7 +875,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
             >
               <span>
                 Bạn đang ở trạng thái <strong>Ẩn</strong> — người khác trong phòng hiện{' '}
-                <strong>không thấy</strong> bạn đang học. Đổi trạng thái nếu muốn hiện diện cùng mọi người.
+                <strong>không thấy</strong> bạn đang học. Đổi sang Trực tuyến để hiện diện hoặc bật Cam/Mic.
               </span>
               {onChangePresenceStatus && (
                 <button
@@ -595,131 +889,49 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
             </div>
           )}
 
-          {/* Main 2-Column Room Body */}
+          {/* Main 2-Column Body: Live Stage (7 cols) + 4-Tab Panel (5 cols) */}
           <div className="grid grid-cols-1 lg:grid-cols-12">
-            {/* LEFT 7 COLS: Original SVG Stage + Floating Emoji Cheers + Learners' Mascots */}
-            <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col gap-4">
-              <div className="relative rounded-2xl border border-white/10 overflow-hidden bg-[#101521] min-h-[260px] sm:min-h-[340px] flex flex-col justify-between p-4 sm:p-5">
-                <StudyRoomBackdropSvg
-                  themeId={activeRoom.id}
-                  phase={activeClock.phase}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#090d16]/90 via-[#090d16]/25 to-[#090d16]/45 pointer-events-none" />
+            <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col gap-3">
+              <FocusRoomLiveStage
+                roomCode={activeRoom.code}
+                vibeId={activeRoom.vibeId}
+                focusMinutes={activeRoom.focusMinutes}
+                breakMinutes={activeRoom.breakMinutes}
+                clock={activeClock}
+                displayName={account.displayName}
+                isGuest={isGuestView}
+                presenceStatus={presenceStatus}
+                participants={displayedMembers}
+                floatingCheers={floatingCheers}
+                lastStaticCheer={lastStaticCheer}
+                sessionProgressLabel={`Phiên học nghiêm túc: ${focusedMinsNow}/${activeRoom.focusMinutes}p · Thưởng +${rewardPreview.totalPoints}đ (${rewardPreview.multiplierLabel}) & 1 cây`}
+                sessionProgressPct={sessionProgressPct}
+                onMediaStateChange={setSelfMediaState}
+                onSendCheer={handleSendEmojiCheer}
+                onOpenTreeStudio={onOpenTreeStudio}
+                onNotify={onNotify}
+              />
 
-                {/* Floating Preset Emoji Cheers Overlay (pointer-events: none, respects prefers-reduced-motion) */}
-                <div
-                  aria-live="polite"
-                  className="pointer-events-none absolute inset-0 overflow-hidden z-20"
-                >
-                  {floatingCheers.map((ch) => (
-                    <div
-                      key={ch.id}
-                      style={{ left: `${ch.leftPct}%`, bottom: '20%' }}
-                      className="pf-cheer-float absolute inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 border border-white/20 text-xs font-semibold text-white shadow-lg"
-                    >
-                      <span className="text-base leading-none">{ch.emoji}</span>
-                      <span className="max-w-[96px] truncate text-[11px] text-zinc-200">
-                        {ch.from}
-                      </span>
-                    </div>
-                  ))}
-                  {lastStaticCheer && (
-                    <div className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 border border-white/20 text-xs font-semibold text-white">
-                      <span>{lastStaticCheer.emoji}</span>
-                      <span className="text-zinc-200">{lastStaticCheer.from} vừa cổ vũ</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Top Phase Pill inside Stage */}
-                <div className="relative z-10 flex items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
-                      activeClock.phase === 'focus'
-                        ? 'bg-violet-500/25 border-violet-300/40 text-violet-100'
-                        : 'bg-emerald-500/25 border-emerald-300/40 text-emerald-100'
-                    }`}
-                  >
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>
-                      {activeClock.phaseLabel} · Nhịp {activeRoom.focusMinutes}/{activeRoom.breakMinutes}
-                    </span>
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={onOpenTreeStudio}
-                    className="min-h-[36px] px-3 py-1 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-[11px] font-semibold text-amber-200 inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <Trees className="w-3.5 h-3.5" />
-                    <span>Đảo Cây</span>
-                  </button>
-                </div>
-
-                {/* Bottom Learner Mascots Desk Row */}
-                <div className="relative z-10 space-y-2.5 pt-16 sm:pt-24">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-300/90">
-                    Linh vật đang học trong phòng ({displayedMembers.length})
-                  </p>
-                  <div
-                    data-testid="study-room-mascots-list"
-                    className="flex flex-wrap items-end gap-2.5"
-                  >
-                    {displayedMembers.map((mb) => (
-                      <div
-                        key={mb.id}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-2xl border ${
-                          mb.isSelf
-                            ? 'bg-violet-950/75 border-violet-400/50'
-                            : 'bg-black/65 border-white/15'
-                        }`}
-                      >
-                        <IslandPetAvatar
-                          petId={mb.petId ?? 'lofi-cat'}
-                          stage={mb.petStage ?? 1}
-                          size={38}
-                          animate={!prefersReducedMotion()}
-                        />
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-white truncate max-w-[110px]">
-                            {mb.name}
-                            {mb.isSelf ? ' (Bạn)' : ''}
-                          </p>
-                          <p className="text-[10px] text-zinc-300">
-                            {mb.isHiddenSelf
-                              ? 'Đang ẩn'
-                              : `Cấp ${mb.petStage ?? 1} · ${
-                                  activeClock.phase === 'focus' ? 'Tập trung' : 'Nghỉ ngắn'
-                                }`}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Audio Layer Controls (Compact, Web Audio API only) */}
-              <div className="rounded-2xl border border-white/10 bg-[#131826] p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
+              {/* Compact Audio Layer Strip */}
+              <div className="rounded-2xl border border-white/10 bg-[#131826] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-semibold text-zinc-200 truncate">
-                    🎧 {activeRoom.soundLabel}
+                    🎧 {activeVibe.soundLabel}
                   </span>
-                  {activeRoom.secondaryAudio && activeRoom.secondaryAudioLabel && (
+                  {activeVibe.secondaryAudio && activeVibe.secondaryAudioLabel && (
                     <button
                       type="button"
                       onClick={() => {
                         if (!audioOn) setAudioOn(true);
                         setSecondaryAudioOn((v) => !v);
                       }}
-                      className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
                         audioOn && secondaryAudioOn
                           ? 'bg-violet-500/25 border-violet-400/50 text-violet-100'
                           : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
                       }`}
                     >
-                      + {activeRoom.secondaryAudioLabel}
+                      + {activeVibe.secondaryAudioLabel}
                     </button>
                   )}
                 </div>
@@ -740,115 +952,25 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               </div>
             </div>
 
-            {/* RIGHT 5 COLS: Synchronized 24/7 Clock + Preset Emoji Cheers + Private 1-line Goal */}
-            <aside className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-white/10 bg-[#121723] p-4 sm:p-5 flex flex-col justify-between gap-5">
-              <div className="space-y-5">
-                {/* Shared 24/7 Synchronized Clock */}
-                <div className="rounded-2xl border border-white/10 bg-[#0b0f18] p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                      Đồng hồ chung 24/7
-                    </span>
-                    <span
-                      className={`text-[11px] font-bold ${
-                        activeClock.phase === 'focus' ? 'text-violet-300' : 'text-emerald-300'
-                      }`}
-                    >
-                      {activeClock.phaseLabel}
-                    </span>
-                  </div>
-
-                  <div
-                    data-testid="study-room-shared-clock"
-                    className="text-center py-2"
-                  >
-                    <p className="text-5xl font-light font-mono tabular-nums tracking-tight text-white">
-                      {activeClock.mm}:{activeClock.ss}
-                    </p>
-                    <p className="text-[11px] text-zinc-400 mt-1.5">
-                      Đồng bộ chuẩn theo giờ chung · Tiến độ pha {activeClock.progressPct}%
-                    </p>
-                  </div>
-
-                  <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        activeClock.phase === 'focus'
-                          ? 'bg-gradient-to-r from-indigo-500 to-violet-400'
-                          : 'bg-gradient-to-r from-emerald-500 to-teal-300'
-                      }`}
-                      style={{ width: `${activeClock.progressPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Preset Emoji Cheer Bar ONLY (No free-text chat!) */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                      Cổ vũ nhẹ bằng biểu tượng
-                    </p>
-                    <span className="text-[10px] text-zinc-500">Không chat chữ</span>
-                  </div>
-                  <div
-                    data-testid="study-room-cheer-bar"
-                    className="grid grid-cols-5 gap-2"
-                  >
-                    {ROOM_CHEER_EMOJIS.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        data-testid={`study-room-cheer-${item.id}`}
-                        onClick={() => handleSendEmojiCheer(item.emoji)}
-                        aria-label={`Gửi cổ vũ ${item.label}`}
-                        title={item.label}
-                        className="min-h-[48px] rounded-xl bg-white/6 hover:bg-violet-500/25 active:scale-95 border border-white/10 hover:border-violet-400/50 text-xl flex items-center justify-center transition-all"
-                      >
-                        {item.emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Private 1-line Personal Focus Intention (never sent to chat) */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="pf-room-personal-goal"
-                    className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400"
-                  >
-                    Mục tiêu cá nhân phiên này (chỉ bạn thấy)
-                  </label>
-                  <input
-                    id="pf-room-personal-goal"
-                    type="text"
-                    maxLength={90}
-                    value={personalGoal}
-                    onChange={(e) => setPersonalGoal(e.target.value)}
-                    placeholder="VD: Hoàn thành 15 câu trắc nghiệm chương 3..."
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0b0f18] border border-white/12 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-violet-400"
-                  />
-                </div>
-              </div>
-
-              {/* Quick Switch to Another 24/7 Room */}
-              <div className="pt-3 border-t border-white/10 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                  Đổi nhanh phòng 24/7 khác
-                </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {STUDY_ROOMS_247.filter((r) => r.id !== activeRoom.id).map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => enterRoom(r)}
-                      className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200 text-left truncate transition-colors"
-                    >
-                      {r.emoji} {r.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </aside>
+            <FocusRoomSidePanel
+              userId={account.id}
+              roomCode={activeRoom.code}
+              roomName={activeRoom.name}
+              isGuest={isGuestView}
+              messages={chatMessages}
+              onSendMessage={handleSendChatMessage}
+              roadmaps={roadmaps}
+              todayBlocks={todayBlocks}
+              attachedGoal={attachedGoal}
+              onAttachGoal={setAttachedGoal}
+              onToggleLessonComplete={onToggleLessonComplete}
+              onToggleBlockComplete={onToggleBlockComplete}
+              participants={displayedMembers}
+              friendUsernames={friends.map((f) => f.username)}
+              onQuickAddFriend={onQuickAddFriend}
+              onSyncRoomNotes={onSyncRoomNotes}
+              onNotify={onNotify}
+            />
           </div>
         </div>
       </div>
@@ -856,8 +978,26 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
   }
 
   // =========================================================================
-  // VIEW B: 4 QUIET 24/7 STUDY ROOMS LOBBY (1-TAP ENTRY, NO FORMS)
+  // VIEW B: MULTI-VIBE LOBBY (Official Admin Rooms + Community Public Rooms + Create Room)
   // =========================================================================
+  const officialRooms = rooms.filter((r) => r.isOfficial && r.isActive);
+  const communityRooms = rooms.filter(
+    (r) =>
+      !r.isOfficial &&
+      r.isActive &&
+      (r.visibility === 'public' || r.createdBy === account.id)
+  );
+  const displayedRooms =
+    lobbyFilter === 'official'
+      ? officialRooms
+      : lobbyFilter === 'community'
+      ? communityRooms
+      : [...officialRooms, ...communityRooms];
+
+  const userActiveRoomsCount = rooms.filter(
+    (r) => !r.isOfficial && r.isActive && r.createdBy === account.id
+  ).length;
+
   return (
     <div
       data-testid="study-rooms-247-lobby"
@@ -871,7 +1011,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
           >
             <span>
               Bạn đang ở trạng thái <strong>Ẩn</strong> — khi vào phòng, người khác sẽ{' '}
-              <strong>không thấy</strong> bạn đang học (chỉ thấy khi bạn đổi sang Trực tuyến / Bận / Vắng).
+              <strong>không thấy</strong> bạn đang học (chỉ thấy khi đổi sang Trực tuyến).
             </span>
             {onChangePresenceStatus && (
               <button
@@ -890,14 +1030,14 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
-                PHÒNG HỌC 24/7
+                PHÒNG HỌC CHUNG 24/7
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                Không camera · Không chat chữ · Vào 1 chạm
+                LiveKit On-Demand · Cam/Mic tắt mặc định
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-              Chọn 1 trong 4 không gian yên tĩnh để vào học ngay
+              Học chung đa vibe — Tự do bật Cam, Chat, Tick lộ trình &amp; Lưu Note
             </h1>
           </div>
 
@@ -906,7 +1046,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenFriends}
-                className="min-h-[40px] px-3 py-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[42px] px-3 py-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 <span>
@@ -918,7 +1058,7 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenSoloSanctuary}
-                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-indigo-400/35 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-indigo-400/35 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
                 <span>Học một mình</span>
@@ -927,96 +1067,195 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
             <button
               type="button"
               onClick={onOpenTreeStudio}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-amber-400/30 bg-amber-400/10 hover:bg-amber-400/15 text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-amber-400/30 bg-amber-400/10 hover:bg-amber-400/15 text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
               <Trees className="w-3.5 h-3.5" />
               <span>Đảo Cây</span>
             </button>
+            <button
+              type="button"
+              data-testid="open-create-room-btn"
+              onClick={() => setCreateModalOpen(true)}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shadow-lg shadow-violet-600/30 inline-flex items-center gap-1.5 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tạo phòng mới</span>
+            </button>
           </div>
         </div>
 
-        {/* 2x2 Grid of 4 Quiet 24/7 Study Rooms (1-tap direct entry) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {STUDY_ROOMS_247.map((room) => {
-            const clock = getSharedRoomClockState(room, nowMs);
-            const liveRoomUsers = countRealUsersInRoom({
-              roomCode: room.code,
-              onlinePeers,
-              currentUserId: account.id,
-              currentActiveRoomCode: null,
-              isGuest: isGuestView,
-            });
-
-            return (
+        {/* Filter Tabs + Join by Code/Link Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="inline-flex items-center p-1 rounded-xl bg-white/5 border border-white/10 w-fit overflow-x-auto max-w-full">
+            {(
+              [
+                { id: 'all', label: `Tất cả (${officialRooms.length + communityRooms.length})` },
+                { id: 'official', label: `Phòng chính thức (${officialRooms.length})` },
+                { id: 'community', label: `Cộng đồng mở (${communityRooms.length})` },
+              ] as const
+            ).map((t) => (
               <button
-                key={room.id}
+                key={t.id}
                 type="button"
-                data-testid={`study-room-card-${room.id}`}
-                onClick={() => enterRoom(room)}
-                className={`group text-left p-[1.5px] rounded-2xl bg-gradient-to-br ${room.accentGradient} transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-violet-400`}
-                style={{ boxShadow: `0 12px 34px -16px ${room.glowColor}` }}
+                onClick={() => setLobbyFilter(t.id)}
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  lobbyFilter === t.id
+                    ? 'bg-white text-zinc-950 shadow-xs'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
               >
-                <div className="relative w-full min-h-[168px] sm:min-h-[208px] rounded-[15px] overflow-hidden bg-[#10141f] flex flex-col justify-between p-4 sm:p-5">
-                  <StudyRoomBackdropSvg
-                    themeId={room.id}
-                    phase={clock.phase}
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#090c14]/95 via-[#090c14]/40 to-[#090c14]/45" />
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-                  {/* Top Status Badges */}
-                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-black/75 border border-white/15 text-zinc-100">
-                      {isGuestView ? (
-                        <>
-                          <Users className="w-3 h-3 text-zinc-300" />
-                          <span>Chế độ Khách · Học cục bộ</span>
-                        </>
-                      ) : liveRoomUsers > 0 ? (
-                        <>
-                          <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                          <span className="text-emerald-200">{liveRoomUsers} đang học</span>
-                        </>
-                      ) : (
-                        <>
-                          <Users className="w-3 h-3 text-indigo-300" />
-                          <span>Sẵn sàng · 24/7</span>
-                        </>
-                      )}
-                    </span>
+          <form onSubmit={handleJoinByCodeSubmit} className="flex items-center gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 lg:w-72">
+              <Hash className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                data-testid="lobby-join-code-input"
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value)}
+                placeholder="Dán link mời hoặc mã phòng POD-..."
+                className="w-full min-h-[40px] pl-8 pr-3 py-2 rounded-xl bg-[#151a26] border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-violet-400"
+              />
+            </div>
+            <button
+              type="submit"
+              data-testid="lobby-join-code-btn"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            >
+              <LogIn className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Vào phòng</span>
+            </button>
+          </form>
+        </div>
 
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${room.badgeClass}`}
-                    >
-                      <Clock className="w-3 h-3" />
-                      <span>
-                        {clock.phase === 'focus' ? 'Đang học' : 'Nghỉ ngắn'} · {clock.mm}:{clock.ss}
+        {/* Rooms Grid */}
+        {displayedRooms.length === 0 ? (
+          <div className="py-12 text-center space-y-2.5 rounded-2xl border border-dashed border-white/15">
+            <p className="text-sm font-semibold text-zinc-200">
+              Chưa có phòng cộng đồng nào đang mở
+            </p>
+            <p className="text-xs text-zinc-400">
+              Hãy là người đầu tiên mở phòng theo concept &amp; nhịp học của bạn!
+            </p>
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(true)}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tạo phòng ngay</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {displayedRooms.map((room) => {
+              const vibe = getStudyRoomVibe(room.vibeId);
+              const clock = getSharedRoomClockState(room, nowMs);
+              const liveRoomUsers = countRealUsersInRoom({
+                roomCode: room.code,
+                onlinePeers,
+                currentUserId: account.id,
+                currentActiveRoomCode: null,
+                isGuest: isGuestView,
+              });
+
+              return (
+                <button
+                  key={room.code}
+                  type="button"
+                  data-testid={`study-room-card-${room.vibeId}`}
+                  data-room-code={room.code}
+                  onClick={() => enterRoom(room)}
+                  className={`group text-left p-[1.5px] rounded-2xl bg-gradient-to-br ${vibe.accentGradient} transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-violet-400`}
+                  style={{ boxShadow: `0 12px 34px -16px ${vibe.glowColor}` }}
+                >
+                  <div className="relative w-full min-h-[176px] rounded-[15px] overflow-hidden bg-[#10141f] flex flex-col justify-between p-4">
+                    <StudyRoomBackdropSvg
+                      themeId={room.vibeId}
+                      phase={clock.phase}
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#090c14]/95 via-[#090c14]/45 to-[#090c14]/50" />
+
+                    {/* Top Status Badges */}
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/75 border border-white/15 text-zinc-100">
+                        {isGuestView ? (
+                          <>
+                            <Users className="w-3 h-3 text-zinc-300" />
+                            <span>Khách · Cục bộ</span>
+                          </>
+                        ) : liveRoomUsers > 0 ? (
+                          <>
+                            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                            <span className="text-emerald-200">{liveRoomUsers} đang học</span>
+                          </>
+                        ) : (
+                          <>
+                            <Users className="w-3 h-3 text-indigo-300" />
+                            <span>Sẵn sàng · 24/7</span>
+                          </>
+                        )}
                       </span>
-                    </span>
-                  </div>
 
-                  {/* Bottom Room Title + 1-Tap Action Pill */}
-                  <div className="relative z-10 flex items-end justify-between gap-3 pt-8">
-                    <div className="min-w-0">
-                      <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate">
-                        {room.emoji} {room.name}
-                      </h2>
-                      <p className="text-xs text-zinc-300/95 truncate mt-0.5">{room.tagline}</p>
-                      <p className="text-[11px] text-zinc-400 mt-1">
-                        Nhịp {room.focusMinutes}/{room.breakMinutes}p · {room.soundLabel} (mặc định tắt)
-                      </p>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold border ${vibe.badgeClass}`}
+                      >
+                        <Clock className="w-3 h-3" />
+                        <span>
+                          {clock.phase === 'focus' ? 'Học' : 'Nghỉ'} · {clock.mm}:{clock.ss}
+                        </span>
+                      </span>
                     </div>
 
-                    <span className="min-h-[44px] px-4 rounded-full text-xs font-bold bg-white/95 group-hover:bg-white text-zinc-950 inline-flex items-center justify-center shrink-0 shadow-md transition-transform group-hover:scale-[1.02]">
-                      Vào học →
-                    </span>
+                    {/* Bottom Info + 1-Tap Enter */}
+                    <div className="relative z-10 flex items-end justify-between gap-2.5 pt-8">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300/90">
+                            {room.isOfficial ? vibe.conceptTag : `Phòng của ${room.creatorName}`}
+                          </span>
+                          {room.visibility === 'private' && (
+                            <Lock className="w-3 h-3 text-violet-300 shrink-0" />
+                          )}
+                        </div>
+                        <h2 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+                          {vibe.emoji} {room.name}
+                        </h2>
+                        <p className="text-[11px] text-zinc-300/90 truncate mt-0.5">
+                          {room.tagline}
+                        </p>
+                        <p className="text-[10px] text-zinc-400 mt-1">
+                          Nhịp {room.focusMinutes}/{room.breakMinutes}p · {vibe.soundLabel}
+                        </p>
+                      </div>
+
+                      <span className="min-h-[40px] px-3.5 rounded-full text-xs font-bold bg-white/95 group-hover:bg-white text-zinc-950 inline-flex items-center justify-center shrink-0 shadow-md">
+                        Vào →
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
+
+      <CreateFocusRoomModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        defaultCreatorName={account.displayName}
+        userActiveRoomsCount={userActiveRoomsCount}
+        isAdmin={account.role === 'admin'}
+        isGuest={isGuestView}
+        submitting={creatingRoom}
+        onSubmit={handleCreateRoomSubmit}
+      />
     </div>
   );
 };
