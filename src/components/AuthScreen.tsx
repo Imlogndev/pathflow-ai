@@ -432,8 +432,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         {/* Bottom-Left Compact 2-Line Slogan + 3 Minimal Frosted Pills (Zero artwork clutter) */}
-        <div className="relative z-10 max-w-lg space-y-4 pr-12">
-          <h1 className="text-3xl xl:text-[34px] font-bold tracking-tight leading-[1.18] text-white drop-shadow-sm">
+        <div className="relative z-10 max-w-xl space-y-4 pr-10">
+          <h1 className="text-[28px] xl:text-[32px] font-bold tracking-tight leading-[1.2] text-white drop-shadow-sm">
             Học sâu, đi làm gọn —
             <span className="block bg-gradient-to-r from-[#818CF8] via-[#2DD4BF] to-[#34D399] bg-clip-text text-transparent">
               vẫn trọn khoảng thở mỗi ngày.

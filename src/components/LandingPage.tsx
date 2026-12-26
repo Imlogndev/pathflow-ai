@@ -604,10 +604,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     data-testid="landing-hero-guest-cta"
                     onClick={onStartGuestWizard}
-                    className="h-12 px-5 rounded-2xl text-sm font-bold bg-gradient-to-r from-[#4F46E5] via-[#0D9488] to-[#059669] hover:brightness-105 text-white shadow-lg shadow-teal-600/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2"
+                    className="h-12 px-5 rounded-2xl text-xs sm:text-[13px] font-bold bg-gradient-to-r from-[#4F46E5] via-[#0D9488] to-[#059669] hover:brightness-105 text-white shadow-lg shadow-teal-600/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 whitespace-nowrap"
                   >
                     <Zap className="w-4 h-4 text-amber-200 shrink-0" />
-                    <span>Trải nghiệm ngay 30s — Không cần tài khoản</span>
+                    <span>Trải nghiệm 30s · Không cần tài khoản</span>
                   </button>
                 )}
                 <button
@@ -650,28 +650,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0B1220]/90 via-[#0B1220]/15 to-[#0B1220]/45" />
 
-                  {/* Top Live Room Pill */}
-                  <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0B1220]/80 border border-white/18 text-emerald-300 backdrop-blur-md">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      42:18 · Đang tập trung
-                    </span>
-                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#0B1220]/80 border border-white/15 text-zinc-200 backdrop-blur-md">
-                      <Video className="w-3 h-3 text-teal-300" />
-                      Cam/Mic bật khi cần
-                    </span>
+                  {/* Top-Left Live Room Pill & Title (zero overlap with bottom-left floating Island card) */}
+                  <div className="absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
+                    <div className="space-y-1.5">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0B1220]/80 border border-white/18 text-emerald-300 backdrop-blur-md">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                        42:18 · Đang tập trung
+                      </span>
+                      <div className="px-2.5 py-1 rounded-xl bg-[#0B1220]/70 border border-white/12 backdrop-blur-md w-fit">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-teal-300">
+                          Phòng học 24/7
+                        </p>
+                        <p className="text-sm font-bold text-white leading-tight">
+                          🌧️ Cà phê mưa
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Bottom Room Caption + Mini Member Stack */}
-                  <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-teal-300">
-                        Phòng học chung 24/7
-                      </p>
-                      <p className="text-base sm:text-lg font-bold text-white truncate">
-                        🌧️ Cà phê mưa
-                      </p>
-                    </div>
+                  {/* Bottom-Right Member Stack & On-Demand Badge */}
+                  <div className="absolute bottom-3.5 right-3.5 flex items-center gap-2">
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#0B1220]/80 border border-white/15 text-zinc-200 backdrop-blur-md">
+                      <Video className="w-3 h-3 text-teal-300" />
+                      0p LiveKit
+                    </span>
                     <div className="flex items-center -space-x-2 shrink-0">
                       {[
                         { label: 'MA', cls: 'bg-indigo-500' },
