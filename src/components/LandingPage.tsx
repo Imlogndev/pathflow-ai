@@ -32,7 +32,6 @@ interface LandingPageProps {
 
 type ShowcaseTab = 'timeline' | 'studio' | 'focus';
 type DemoScenarioId = 'balanced' | 'hangout' | 'tired' | 'sprint';
-type BillingCycle = 'monthly' | 'semester' | 'yearly';
 
 const DEMO_SCENARIOS: Record<
   DemoScenarioId,
@@ -195,37 +194,18 @@ const DEMO_SCENARIOS: Record<
   },
 };
 
-const PRO_BILLING: Record<
-  BillingCycle,
-  { label: string; price: string; sub: string; badge?: string }
-> = {
-  monthly: { label: 'Tháng', price: '29.000đ', sub: '/ tháng · nhẹ ví như 1 ly trà sữa' },
-  semester: {
-    label: 'Học kỳ (3T)',
-    price: '69.000đ',
-    sub: '/ 3 tháng · chỉ ~23k/tháng',
-    badge: 'Phổ biến nhất',
-  },
-  yearly: {
-    label: 'Năm (12T)',
-    price: '199.000đ',
-    sub: '/ năm · tiết kiệm 43%',
-    badge: 'Tiết kiệm nhất',
-  },
-};
-
 const FAQ_ITEMS = [
   {
     q: 'PathFlow AI khác gì với Notion hay Google Calendar?',
-    a: 'Notion và Calendar đòi hỏi bạn tự kéo tay từng khung giờ. PathFlow AI tự đọc ảnh TKB & file PDF bài giảng để sinh bộ ôn thi (Tóm tắt, Đề thi thử, Flashcard SM-2), tự xếp môn khó vào giờ đỉnh năng lượng và dời lịch 1 chạm khi có kèo đi chơi.',
+    a: 'Notion và Calendar đòi hỏi bạn tự kéo tay từng khung giờ. PathFlow AI hỗ trợ đọc ảnh TKB & file PDF bài giảng để sinh bộ ôn thi (Tóm tắt, Câu hỏi ôn tập, Flashcard SM-2 có trích dẫn trang), tự xếp môn khó vào giờ tỉnh táo và dời lịch nhanh khi có việc đột xuất.',
   },
   {
     q: 'Không đăng nhập có dùng thử được thật không?',
-    a: 'Có. Bấm "Trải nghiệm ngay 30s" để vào thẳng ứng dụng với lịch mẫu theo nhịp sinh học của bạn và dùng thử 2 lượt Gemini AI thật miễn phí mà không cần tạo tài khoản hay nhập thẻ.',
+    a: 'Có. Bấm "Trải nghiệm ngay 30s" để vào thẳng ứng dụng với lịch theo nhịp sinh học của bạn và dùng thử 2 lượt AI thật mỗi ngày miễn phí mà không cần tạo tài khoản hay nhập thẻ.',
   },
   {
     q: 'Dữ liệu học tập và lịch cá nhân có bị lộ không?',
-    a: 'Không. Toàn bộ dữ liệu được cô lập từng tài khoản bằng Supabase Row-Level Security (RLS). Bạn có toàn quyền xuất JSON hoặc xóa vĩnh viễn tài khoản bất cứ lúc nào.',
+    a: 'Không. Toàn bộ dữ liệu được lưu tách biệt và bảo vệ riêng cho từng tài khoản trên Cloud, không quảng cáo. Bạn có toàn quyền tải bản sao lưu JSON hoặc xóa vĩnh viễn tài khoản bất cứ lúc nào.',
   },
 ];
 
@@ -237,13 +217,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>('timeline');
   const [scenario, setScenario] = useState<DemoScenarioId>('balanced');
-  const [billing, setBilling] = useState<BillingCycle>('semester');
   const [selectedCat, setSelectedCat] = useState<string>('Tất cả');
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const curScenario = DEMO_SCENARIOS[scenario];
-  const curBilling = PRO_BILLING[billing];
 
   const categories = useMemo(() => {
     const set = new Set<string>(['Tất cả']);
@@ -319,8 +297,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="bg-indigo-600 text-white text-xs py-2 px-4 text-center flex items-center justify-center gap-2 flex-wrap">
           <Gift className="w-3.5 h-3.5 text-amber-300 shrink-0" />
           <span>
-            Mã giới thiệu <strong>{incomingReferralCode}</strong> — Đăng ký miễn phí để nhận ngay{' '}
-            <strong>7 ngày PathFlow Pro + 200 điểm thưởng</strong>!
+            Mã giới thiệu <strong>{incomingReferralCode}</strong> — Tạo tài khoản miễn phí để lưu
+            tiến độ lên Cloud và học cùng bạn bè!
           </span>
           <button
             type="button"
@@ -466,15 +444,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                Miễn phí mãi mãi · Không cần thẻ
+                Dữ liệu riêng tư · Không quảng cáo
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                Tặng 2 lượt Gemini AI thật cho khách
+                2 lượt AI thật mỗi ngày cho khách
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-sky-500" />
-                Bảo mật riêng tư từng tài khoản (RLS)
+                <ShieldCheck className="w-3.5 h-3.5 text-teal-500" />
+                Đồng bộ Cloud an toàn
               </span>
             </div>
           </div>
@@ -486,9 +464,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="inline-flex flex-wrap justify-center gap-1 p-1.5 rounded-2xl bg-zinc-100/90 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800">
                 {(
                   [
-                    { id: 'timeline', label: '1. AI Xếp Lịch 0.5s', icon: CalendarClock },
+                    { id: 'timeline', label: '1. Xếp lịch thông minh & Cứu Deadline', icon: CalendarClock },
                     { id: 'studio', label: '2. Phòng Ôn Thi AI (PDF)', icon: FileText },
-                    { id: 'focus', label: '3. Phòng Focus & Đảo Cây', icon: Trees },
+                    { id: 'focus', label: '3. Phòng học 24/7 & Đảo Cây', icon: Trees },
                   ] as const
                 ).map((t) => {
                   const Icon = t.icon;
@@ -697,7 +675,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="lg:col-span-7 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-bold">
-                        Kết quả tự động sau 4 giây (Phòng Ôn Thi AI)
+                        Bộ ôn thi kèm số trang nguồn (Phòng Ôn Thi AI)
                       </h3>
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                         <Share2 className="w-3 h-3" />
@@ -962,35 +940,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* =================================================================
-          4. CRYSTAL-CLEAR 2-CARD PRICING WITH BILLING CYCLE TOGGLE
+          4. CRYSTAL-CLEAR 2-CARD PRICING (FREE + PRO COMING SOON)
           ================================================================= */}
       <section id="pricing" className="scroll-mt-20 py-16 px-4 sm:px-6 border-t border-zinc-100 dark:border-zinc-900 bg-zinc-50/50 dark:bg-zinc-900/25">
         <div className="max-w-4xl mx-auto">
           <div className="text-center space-y-3 mb-8">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Minh bạch · Không trừ tiền tự động
+              Minh bạch · Không quảng cáo
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Miễn phí để bắt đầu, nhẹ ví khi nâng cấp
+              Miễn phí trải nghiệm đầy đủ tính năng cốt lõi
             </h2>
-
-            {/* Clean Billing Cycle Switch */}
-            <div className="inline-flex p-1 rounded-xl bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-              {(Object.keys(PRO_BILLING) as BillingCycle[]).map((cycle) => (
-                <button
-                  key={cycle}
-                  type="button"
-                  onClick={() => setBilling(cycle)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                    billing === cycle
-                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {PRO_BILLING[cycle].label}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -998,20 +958,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="p-6 sm:p-7 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col justify-between gap-6">
               <div className="space-y-4">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  PathFlow Free
+                  PathFlow Miễn phí
                 </h3>
                 <div>
                   <span className="text-4xl font-bold tracking-tight">0đ</span>
                   <span className="text-xs text-zinc-500 block mt-1">
-                    Miễn phí mãi mãi · Đủ dùng cho nhu cầu hằng ngày
+                    Bắt đầu ngay · Không cần thẻ ngân hàng
                   </span>
                 </div>
                 <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-300 pt-2">
                   {[
-                    'Tối đa 3 lộ trình cá nhân & 5 lượt Gemini AI / ngày',
-                    'Xếp lịch tuần linh hoạt theo sức bạn + Flashcard SM-2',
-                    'Phòng Focus Đắm Chìm nhạc Piano & Mưa + Đảo Cây',
-                    'Đồng bộ Cloud bảo mật & dùng trên điện thoại (PWA)',
+                    'Xếp lịch thông minh, Cứu Deadline 1 chạm & Đồng hồ ngày 24h',
+                    'Phòng Ôn Thi AI từ PDF kèm Flashcard SM-2 (khách 2 lượt/ngày)',
+                    'Phòng học chung 24/7 đa vibe (Cam/Mic bật khi cần) & Đảo Cây',
+                    'Đồng bộ Cloud an toàn, xuất & khôi phục bản sao lưu JSON',
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -1023,53 +983,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 type="button"
                 onClick={() => (onStartGuestWizard ? onStartGuestWizard() : onOpenAuth('register'))}
-                className="w-full py-3 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white transition-colors"
+                className="w-full h-12 rounded-xl text-xs font-bold bg-zinc-900 dark:bg-white hover:opacity-90 text-white dark:text-zinc-900 transition-opacity"
               >
                 Bắt đầu miễn phí ngay
               </button>
             </div>
 
-            {/* Pro Student Highlight Card */}
-            <div className="p-6 sm:p-7 rounded-3xl border-2 border-indigo-500 bg-white dark:bg-zinc-900 shadow-xl shadow-indigo-500/10 flex flex-col justify-between gap-6">
+            {/* Pro Coming Soon Card — No fake price, no payment button */}
+            <div className="p-6 sm:p-7 rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 flex flex-col justify-between gap-6">
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h3 className="text-sm font-bold flex items-center gap-1.5 text-zinc-900 dark:text-white">
-                    <Crown className="w-4 h-4 text-amber-500" />
-                    PathFlow Pro Sinh viên
+                    <Crown className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                    PathFlow Pro
                   </h3>
-                  {curBilling.badge && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">
-                      {curBilling.badge}
-                    </span>
-                  )}
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-500/30">
+                    Sắp ra mắt · Hiện miễn phí trải nghiệm
+                  </span>
                 </div>
                 <div>
-                  <span className="text-4xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400">
-                    {curBilling.price}
+                  <span className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
+                    Đang hoàn thiện gói mở rộng
                   </span>
-                  <span className="text-xs text-zinc-500 block mt-1">{curBilling.sub}</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400 block mt-1">
+                    Chưa thu phí — bạn có thể dùng miễn phí toàn bộ tính năng đang mở.
+                  </span>
                 </div>
-                <ul className="space-y-2.5 text-xs text-zinc-700 dark:text-zinc-200 pt-2">
+                <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-300 pt-2">
                   {[
-                    'Không giới hạn Lộ trình & Phòng Ôn Thi AI từ PDF',
-                    'Không giới hạn lượt Gemini AI Cloud & Hỏi đáp tài liệu',
-                    'Xếp lịch trọn kỳ 3 giai đoạn & Nhắc lịch Telegram',
-                    'Thanh toán 1 lần qua VietQR — không tự động gia hạn',
+                    'Hạn mức lượt ôn thi AI từ PDF mở rộng cho mùa thi cao điểm',
+                    'Không giới hạn số lượng lộ trình học và lưu trữ bộ ôn tập',
+                    'Bộ sưu tập giao diện, phụ kiện Đảo Cây & tùy biến nâng cao',
+                    'Minh bạch giá trước khi mở bán — không tự động trừ tiền',
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-teal-500 shrink-0 mt-0.5" />
                       <span>{f}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <button
-                type="button"
-                onClick={() => onOpenAuth('register')}
-                className="w-full py-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 transition-colors"
-              >
-                Tạo tài khoản &amp; Nâng cấp Pro
-              </button>
+              <div className="w-full h-12 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-white/70 dark:bg-zinc-950/60 text-xs font-semibold text-zinc-600 dark:text-zinc-300 flex items-center justify-center px-4 text-center">
+                Sắp ra mắt · Chưa mở thanh toán
+              </div>
             </div>
           </div>
         </div>
@@ -1115,12 +1071,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               aria-hidden="true"
               className="pointer-events-none absolute -top-20 right-0 w-64 h-64 rounded-full bg-indigo-500/25 blur-3xl"
             />
-            <p className="relative text-xs font-semibold uppercase tracking-wider text-indigo-300 inline-flex items-center gap-1.5">
+            <p className="relative text-xs font-semibold uppercase tracking-wider text-teal-300 inline-flex items-center gap-1.5">
               <Smartphone className="w-3.5 h-3.5" />
-              Web · Mobile PWA · Android · Chrome Extension
+              Dùng mượt trên Web &amp; Điện thoại (PWA)
             </p>
             <h2 className="relative text-2xl sm:text-3xl font-bold tracking-tight">
-              Sẵn sàng sắp lại cả tuần chỉ trong 30 giây?
+              Sẵn sàng sắp lại cả tuần thật nhẹ nhàng?
             </h2>
             <p className="relative text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
               Vào trải nghiệm ngay không cần tạo tài khoản — giữ trọn thời gian học sâu, kiếm tiền và đi chơi.

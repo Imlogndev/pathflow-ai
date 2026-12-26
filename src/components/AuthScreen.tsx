@@ -399,7 +399,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <div className="relative z-10 space-y-6">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 border border-white/15 text-emerald-300 backdrop-blur-sm">
                 <Cloud className="w-3.5 h-3.5" />
-                <span>{isCloud ? 'Cloud Sync · Bảo mật RLS' : 'Chế độ cục bộ'}</span>
+                <span>{isCloud ? 'Đồng bộ Cloud an toàn' : 'Chế độ cục bộ'}</span>
               </div>
 
               <div className="space-y-2.5">
@@ -417,7 +417,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <Calendar className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-white">AI Xếp Lịch 0.5s</p>
+                    <p className="text-xs font-semibold text-white">Xếp lịch thông minh &amp; Cứu Deadline</p>
                     <p className="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">
                       Tự động cân bằng 4 trụ cột Học · Làm · Đi chơi · Nghỉ ngơi khi có kèo đột xuất.
                     </p>
@@ -454,7 +454,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="relative z-10 pt-5 border-t border-white/10 flex items-center gap-2.5 text-[11px] text-zinc-400">
                 <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
-                  Xác thực chuẩn <strong className="text-zinc-200 font-medium">OAuth 2.0 PKCE</strong> · Dữ liệu cách ly riêng tư từng tài khoản.
+                  Dữ liệu riêng tư · Không quảng cáo · Toàn quyền tải bản sao lưu hoặc xóa tài khoản.
                 </span>
               </div>
             ) : (
@@ -541,8 +541,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="mb-5 px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/10 text-xs text-indigo-800 dark:text-indigo-200 flex items-center gap-2">
                 <Gift className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                 <span>
-                  Mã giới thiệu <strong>{incomingReferralCode}</strong> đang được áp dụng — tặng ngay{' '}
-                  <strong>7 ngày Pro + 200 điểm thưởng</strong>!
+                  Mã giới thiệu <strong>{incomingReferralCode}</strong> đang được ghi nhận — tạo tài khoản miễn phí để đồng bộ lộ trình &amp; học cùng bạn bè!
                 </span>
               </div>
             )}
