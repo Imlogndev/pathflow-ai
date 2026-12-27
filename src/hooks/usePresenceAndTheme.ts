@@ -49,6 +49,12 @@ import {
   saveAmbientOverlayMode,
   ThemeTransitionOrigin,
 } from '../utils/motionEffects';
+import {
+  applyLiquidGlassToDocument,
+  LiquidGlassSettings,
+  loadLiquidGlassSettings,
+  saveLiquidGlassSettings,
+} from '../utils/liquidGlass';
 
 export function usePresenceAndTheme(params: {
   activeAccount: UserAccount | null;
@@ -74,6 +80,9 @@ export function usePresenceAndTheme(params: {
   );
   const [ambientOverlayMode, setAmbientOverlayMode] = useState<AmbientOverlayMode>(() =>
     loadAmbientOverlayMode()
+  );
+  const [liquidGlassSettings, setLiquidGlassSettings] = useState<LiquidGlassSettings>(() =>
+    loadLiquidGlassSettings()
   );
   const [pinnedThemeIds, setPinnedThemeIds] = useState<string[]>(() => loadPinnedThemeIds());
   const [friends, setFriends] = useState<FriendConnection[]>([]);
@@ -111,12 +120,14 @@ export function usePresenceAndTheme(params: {
       applyAppThemeToDocument(
         BUILT_IN_THEMES.find((t) => t.id === 'light') ?? BUILT_IN_THEMES[0]
       );
+      applyLiquidGlassToDocument(liquidGlassSettings, false);
       void syncNativeStatusBar('light');
       return;
     }
     applyAppThemeToDocument(activeTheme);
+    applyLiquidGlassToDocument(liquidGlassSettings, activeTheme.isDark);
     void syncNativeStatusBar(activeTheme.isDark ? 'dark' : 'light');
-  }, [activeAccount?.id, activeTheme]);
+  }, [activeAccount?.id, activeTheme, liquidGlassSettings]);
 
   // Restore persisted presence status on account change & sync instantly across tabs
   useEffect(() => {
@@ -352,10 +363,21 @@ export function usePresenceAndTheme(params: {
     saveAmbientOverlayMode(nextMode);
   }, []);
 
+  const handleChangeLiquidGlassSettings = useCallback(
+    (next: LiquidGlassSettings) => {
+      const saved = saveLiquidGlassSettings(next);
+      setLiquidGlassSettings(saved);
+      applyLiquidGlassToDocument(saved, activeTheme.isDark);
+    },
+    [activeTheme.isDark]
+  );
+
   return {
     activeTheme,
     ambientOverlayMode,
     handleChangeAmbientOverlayMode,
+    liquidGlassSettings,
+    handleChangeLiquidGlassSettings,
     pinnedThemeIds,
     setPinnedThemeIds,
     friends,

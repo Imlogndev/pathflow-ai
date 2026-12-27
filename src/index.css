@@ -415,21 +415,19 @@ html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar::before {
 }
 
 /* ==========================================================================
-   SELECTIVE LIQUID GLASS (4 floating surfaces only — GPU-light, WCAG >= 4.5:1)
-   1. Main App Topbar (.pf-app-topbar — frosted via ::before so child dropdowns
-      are NOT trapped inside a CSS Backdrop Root and can genuinely blur <main>!)
-   2. Mobile Bottom Nav (.pf-bottom-nav)
-   3. Floating Dropdowns (Avatar Menu & Notification Center Popover)
-   4. FocusRoomLiveStage Floating Control Dock (.pf-liquid-glass-dark)
-   NEVER applied to FocusSanctuaryModal header or main content cards!
+   COLOROS-STYLE LIQUID GLASS (3 modes: off | subtle | extended)
+   Controlled via html[data-glass-mode] + --pf-glass-opacity & --pf-glass-blur
+   - Always places -webkit-backdrop-filter BEFORE backdrop-filter (LightningCSS safe)
+   - Zero will-change bloat; respects prefers-reduced-motion
+   - NEVER touches FocusSanctuaryModal or .pf-keep-dark surfaces!
    ========================================================================== */
 .pf-liquid-glass:not(.pf-app-topbar) {
-  -webkit-backdrop-filter: blur(14px) saturate(155%);
-  backdrop-filter: blur(14px) saturate(155%);
-  background-color: rgba(255, 255, 255, 0.88);
-  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 88%, transparent);
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.84));
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-light-pct, 84%), transparent);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
     0 12px 32px -14px rgba(15, 23, 42, 0.16);
 }
 
@@ -445,29 +443,29 @@ html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  -webkit-backdrop-filter: blur(14px) saturate(155%);
-  backdrop-filter: blur(14px) saturate(155%);
-  background-color: rgba(255, 255, 255, 0.88);
-  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 88%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.84));
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-light-pct, 84%), transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
 }
 
 .pf-bottom-nav.pf-liquid-glass {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
     0 -2px 16px -6px rgba(15, 23, 42, 0.12);
 }
 
-/* Dropdown popovers get extra readability over busy page cards while preserving silky blur */
+/* Dropdown popovers keep a slightly higher contrast floor over dense page cards */
 [role="menu"].pf-liquid-glass,
 [role="dialog"].pf-liquid-glass {
-  background-color: rgba(255, 255, 255, 0.9);
-  background-color: color-mix(in srgb, var(--pf-card, #ffffff) 90%, transparent);
+  background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.88));
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-popover-light-pct, 88%), transparent);
 }
 
 html.dark .pf-liquid-glass:not(.pf-app-topbar) {
-  background-color: rgba(15, 20, 32, 0.86);
-  background-color: color-mix(in srgb, var(--pf-card, #111827) 86%, transparent);
+  background-color: rgba(15, 20, 32, var(--pf-glass-dark-alpha, 0.82));
+  background-color: color-mix(in srgb, var(--pf-card, #111827) var(--pf-glass-dark-pct, 82%), transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 14px 36px -14px rgba(0, 0, 0, 0.5);
@@ -478,8 +476,8 @@ html.dark .pf-app-topbar.pf-liquid-glass {
 }
 
 html.dark .pf-app-topbar.pf-liquid-glass::before {
-  background-color: rgba(15, 20, 32, 0.86);
-  background-color: color-mix(in srgb, var(--pf-card, #111827) 86%, transparent);
+  background-color: rgba(15, 20, 32, var(--pf-glass-dark-alpha, 0.82));
+  background-color: color-mix(in srgb, var(--pf-card, #111827) var(--pf-glass-dark-pct, 82%), transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
@@ -491,17 +489,98 @@ html.dark .pf-bottom-nav.pf-liquid-glass {
 
 html.dark [role="menu"].pf-liquid-glass,
 html.dark [role="dialog"].pf-liquid-glass {
-  background-color: rgba(15, 20, 32, 0.88);
-  background-color: color-mix(in srgb, var(--pf-card, #111827) 88%, transparent);
+  background-color: rgba(15, 20, 32, var(--pf-glass-dark-alpha, 0.86));
+  background-color: color-mix(in srgb, var(--pf-card, #111827) var(--pf-glass-popover-dark-pct, 86%), transparent);
 }
 
 /* Always-dark Liquid Glass variant for FocusRoomLiveStage floating control dock */
 .pf-liquid-glass.pf-liquid-glass-dark {
-  background-color: rgba(17, 23, 38, 0.78);
+  background-color: rgba(17, 23, 38, var(--pf-glass-dock-alpha, 0.78));
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 10px 28px -12px rgba(2, 6, 23, 0.65);
+}
+
+/* MODE: OFF — 100% solid opaque surfaces, zero backdrop blur (max battery & contrast) */
+html[data-glass-mode="off"] .pf-liquid-glass:not(.pf-app-topbar),
+html[data-glass-mode="off"] .pf-app-topbar.pf-liquid-glass::before,
+html[data-glass-mode="off"] [role="menu"].pf-liquid-glass,
+html[data-glass-mode="off"] [role="dialog"].pf-liquid-glass {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: var(--pf-card, #ffffff) !important;
+  box-shadow: none;
+}
+
+html.dark[data-glass-mode="off"] .pf-liquid-glass:not(.pf-app-topbar),
+html.dark[data-glass-mode="off"] .pf-app-topbar.pf-liquid-glass::before,
+html.dark[data-glass-mode="off"] [role="menu"].pf-liquid-glass,
+html.dark[data-glass-mode="off"] [role="dialog"].pf-liquid-glass {
+  background-color: var(--pf-card, #18181b) !important;
+}
+
+html[data-glass-mode="off"] .pf-liquid-glass.pf-liquid-glass-dark {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: #131826 !important;
+}
+
+/* MODE: EXTENDED — extends Liquid Glass to Desktop Sidebar, Cards, Mèo Cam Bar & Modals
+   Strictly scoped away from .pf-keep-dark / FocusSanctuaryModal! */
+html[data-glass-mode="extended"] .pf-main-sidebar {
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  background-color: rgba(248, 250, 252, var(--pf-glass-light-alpha, 0.74)) !important;
+  background-color: color-mix(in srgb, var(--pf-sidebar, #f8fafc) var(--pf-glass-light-pct, 74%), transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+html.dark[data-glass-mode="extended"] .pf-main-sidebar {
+  background-color: rgba(17, 20, 28, var(--pf-glass-dark-alpha, 0.76)) !important;
+  background-color: color-mix(in srgb, var(--pf-sidebar, #18181b) var(--pf-glass-dark-pct, 76%), transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-glass-mode="extended"]:not(.dark) main .bg-white:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
+html[data-glass-mode="extended"]:not(.dark) main .bg-white\/95:not(.pf-keep-dark):not([data-no-glass]),
+html[data-glass-mode="extended"]:not(.dark) main .pf-pet-strip {
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.74));
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-light-pct, 74%), transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
+html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/90:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/80:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/70:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/60:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] main .pf-pet-strip {
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  background-color: rgba(17, 22, 34, var(--pf-glass-dark-alpha, 0.76));
+  background-color: color-mix(in srgb, var(--pf-card, #18181b) var(--pf-glass-dark-pct, 76%), transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.81));
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-popover-light-pct, 81%), transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 24px 60px -16px rgba(15, 23, 42, 0.25);
+}
+
+html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
+  background-color: rgba(17, 22, 34, var(--pf-glass-dark-alpha, 0.81));
+  background-color: color-mix(in srgb, var(--pf-card, #18181b) var(--pf-glass-popover-dark-pct, 81%), transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 24px 60px -16px rgba(0, 0, 0, 0.65);
 }
 
 /* ==========================================================================
@@ -776,6 +855,8 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+    --pf-glass-blur: 8px;
+    --pf-glass-saturate: 120%;
   }
   ::view-transition-old(root),
   ::view-transition-new(root),

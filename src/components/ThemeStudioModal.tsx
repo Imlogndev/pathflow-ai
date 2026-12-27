@@ -46,6 +46,12 @@ import {
 import { MascotAvatarSvg } from './ThemeMascot';
 import { Modal } from './Modal';
 import type { AmbientOverlayMode, ThemeTransitionOrigin } from '../utils/motionEffects';
+import {
+  computeLiquidGlassVars,
+  DEFAULT_LIQUID_GLASS_SETTINGS,
+  LiquidGlassMode,
+  LiquidGlassSettings,
+} from '../utils/liquidGlass';
 
 interface ThemeStudioModalProps {
   open: boolean;
@@ -54,6 +60,8 @@ interface ThemeStudioModalProps {
   onSelectTheme: (theme: AppThemeDefinition, origin?: ThemeTransitionOrigin) => void;
   ambientOverlayMode?: AmbientOverlayMode;
   onChangeAmbientOverlayMode?: (mode: AmbientOverlayMode) => void;
+  liquidGlassSettings?: LiquidGlassSettings;
+  onChangeLiquidGlassSettings?: (next: LiquidGlassSettings) => void;
   onPinnedThemesChanged?: (pinnedIds: string[]) => void;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
@@ -158,6 +166,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   onSelectTheme,
   ambientOverlayMode = 'none',
   onChangeAmbientOverlayMode,
+  liquidGlassSettings = DEFAULT_LIQUID_GLASS_SETTINGS,
+  onChangeLiquidGlassSettings,
   onPinnedThemesChanged,
   onNotify,
 }) => {
@@ -597,6 +607,195 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             </div>
           </div>
         )}
+
+        {/* OPPO ColorOS-style Liquid Glass Transparency Customizer */}
+        {onChangeLiquidGlassSettings && (() => {
+          const glassPreview = computeLiquidGlassVars(liquidGlassSettings, false);
+          const previewIsDark = activeThemeObj.isDark;
+          const previewAlpha = previewIsDark ? glassPreview.darkAlpha : glassPreview.lightAlpha;
+          const modeLabelMap: Record<LiquidGlassMode, string> = {
+            off: 'Tắt · Nền đặc 100%',
+            subtle: 'Tinh tế · 4 bề mặt nổi',
+            extended: 'Mở rộng · Toàn app',
+          };
+          return (
+            <div
+              data-testid="liquid-glass-customizer"
+              className="p-3.5 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/65 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>Hiệu ứng Gương lỏng (Liquid Glass)</span>
+                  </p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {modeLabelMap[liquidGlassSettings.mode]} · Khóa biên tương phản an toàn, không ảnh hưởng Phòng Focus tối
+                  </p>
+                </div>
+                <span
+                  data-testid="liquid-glass-status-pill"
+                  className="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-indigo-100/90 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 shrink-0"
+                >
+                  {liquidGlassSettings.mode === 'off'
+                    ? 'Tắt · 0px'
+                    : `${liquidGlassSettings.transparency}% · Blur ${glassPreview.blurPx}px`}
+                </span>
+              </div>
+
+              {/* 3 Quick Modes */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'off', title: 'Tắt', hint: 'Đặc 100%, nhẹ pin' },
+                    { id: 'subtle', title: 'Tinh tế', hint: '4 thanh nổi chính' },
+                    { id: 'extended', title: 'Mở rộng', hint: 'Sidebar, Cards, Modal' },
+                  ] as { id: LiquidGlassMode; title: string; hint: string }[]
+                ).map((opt) => {
+                  const selected = liquidGlassSettings.mode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`glass-mode-${opt.id}`}
+                      aria-pressed={selected}
+                      onClick={() =>
+                        onChangeLiquidGlassSettings({
+                          ...liquidGlassSettings,
+                          mode: opt.id,
+                        })
+                      }
+                      className={`pf-pressable min-h-[44px] px-2.5 py-2 rounded-xl border text-left transition-colors ${
+                        selected
+                          ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 shadow-xs'
+                          : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100/80 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <span className="block text-xs font-bold leading-tight">{opt.title}</span>
+                      <span
+                        className={`block text-[10px] mt-0.5 truncate ${
+                          selected
+                            ? 'text-zinc-300 dark:text-zinc-600'
+                            : 'text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {opt.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* ColorOS Transparency Slider + Compact Real-Time Mini Preview */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                <div
+                  className={`sm:col-span-7 space-y-1.5 ${
+                    liquidGlassSettings.mode === 'off' ? 'opacity-50' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label
+                      htmlFor="pf-glass-transparency-slider"
+                      className="font-semibold text-zinc-800 dark:text-zinc-200"
+                    >
+                      Độ trong suốt
+                    </label>
+                    <span className="font-bold tabular-nums text-zinc-700 dark:text-zinc-300">
+                      {liquidGlassSettings.transparency}% (Nền {Math.round(previewAlpha * 100)}%)
+                    </span>
+                  </div>
+                  <input
+                    id="pf-glass-transparency-slider"
+                    data-testid="glass-transparency-slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    disabled={liquidGlassSettings.mode === 'off'}
+                    value={liquidGlassSettings.transparency}
+                    onChange={(e) =>
+                      onChangeLiquidGlassSettings({
+                        ...liquidGlassSettings,
+                        transparency: Number(e.target.value),
+                      })
+                    }
+                    className="w-full accent-indigo-600 dark:accent-indigo-400 cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <div className="flex items-center justify-between text-[10px] text-zinc-400 dark:text-zinc-500">
+                    <span>Đặc rõ (0%)</span>
+                    <span>Cân bằng (50%)</span>
+                    <span>Trong tối đa (100%)</span>
+                  </div>
+                </div>
+
+                {/* Compact Live Glass Preview Swatch */}
+                <div
+                  data-testid="glass-live-preview"
+                  className="sm:col-span-5 relative h-16 rounded-xl overflow-hidden border border-zinc-200/80 dark:border-zinc-700/80 p-2 flex items-center justify-center"
+                  style={{
+                    background: previewIsDark
+                      ? 'linear-gradient(135deg, #1e1b4b 0%, #0f766e 50%, #312e81 100%)'
+                      : 'linear-gradient(135deg, #a7f3d0 0%, #c7d2fe 52%, #fde68a 100%)',
+                  }}
+                >
+                  <div
+                    className="w-full h-full rounded-lg px-2.5 flex items-center justify-between border"
+                    style={{
+                      backgroundColor:
+                        liquidGlassSettings.mode === 'off'
+                          ? previewIsDark
+                            ? '#18181b'
+                            : '#ffffff'
+                          : previewIsDark
+                          ? `rgba(17, 22, 34, ${glassPreview.darkAlpha})`
+                          : `rgba(255, 255, 255, ${glassPreview.lightAlpha})`,
+                      WebkitBackdropFilter:
+                        liquidGlassSettings.mode === 'off'
+                          ? 'none'
+                          : `blur(${glassPreview.blurPx}px) saturate(${glassPreview.saturatePct}%)`,
+                      backdropFilter:
+                        liquidGlassSettings.mode === 'off'
+                          ? 'none'
+                          : `blur(${glassPreview.blurPx}px) saturate(${glassPreview.saturatePct}%)`,
+                      borderColor: previewIsDark
+                        ? 'rgba(255, 255, 255, 0.18)'
+                        : 'rgba(255, 255, 255, 0.65)',
+                      boxShadow: previewIsDark
+                        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.16)'
+                        : 'inset 0 1px 0 rgba(255, 255, 255, 0.5)',
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <p
+                        className={`text-[11px] font-bold truncate ${
+                          previewIsDark ? 'text-white' : 'text-zinc-900'
+                        }`}
+                      >
+                        Xem trước kính lỏng
+                      </p>
+                      <p
+                        className={`text-[10px] truncate ${
+                          previewIsDark ? 'text-zinc-300' : 'text-zinc-600'
+                        }`}
+                      >
+                        Chữ luôn sắc nét
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
+                        previewIsDark
+                          ? 'bg-white/15 text-white'
+                          : 'bg-zinc-900/10 text-zinc-900'
+                      }`}
+                    >
+                      {Math.round(previewAlpha * 100)}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {tab === 'gallery' ? (
           <div className="space-y-4">

@@ -519,7 +519,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Shared Island Companion Pet & Daily Quote — balanced full-width banner aligned with Focus Now + Mini Island */}
       <div
         data-testid="overview-pet-strip"
-        className="w-full rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/90 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-2xs flex items-center gap-3 sm:gap-4"
+        className="pf-pet-strip w-full rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/90 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-2xs flex items-center gap-3 sm:gap-4"
       >
         {/* Balanced Pet Avatar (48x48 Mobile, 56x56 Desktop) */}
         <button

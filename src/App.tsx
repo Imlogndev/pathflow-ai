@@ -601,6 +601,8 @@ export function App() {
     activeTheme,
     ambientOverlayMode,
     handleChangeAmbientOverlayMode,
+    liquidGlassSettings,
+    handleChangeLiquidGlassSettings,
     pinnedThemeIds,
     setPinnedThemeIds,
     friends,
@@ -3786,6 +3788,8 @@ export function App() {
             onSelectTheme={handleSelectAppTheme}
             ambientOverlayMode={ambientOverlayMode}
             onChangeAmbientOverlayMode={handleChangeAmbientOverlayMode}
+            liquidGlassSettings={liquidGlassSettings}
+            onChangeLiquidGlassSettings={handleChangeLiquidGlassSettings}
             onPinnedThemesChanged={setPinnedThemeIds}
             onNotify={showToast}
           />

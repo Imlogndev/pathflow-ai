@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  applyLiquidGlassToDocument,
+  clampGlassTransparency,
+  computeLiquidGlassVars,
+  DARK_GLASS_MIN_ALPHA,
+  DARK_POPOVER_MIN_ALPHA,
+  DEFAULT_LIQUID_GLASS_SETTINGS,
+  LIGHT_GLASS_MIN_ALPHA,
+  LIGHT_POPOVER_MIN_ALPHA,
+  LIQUID_GLASS_STORAGE_KEY,
+  loadLiquidGlassSettings,
+  REDUCED_MOTION_MAX_BLUR_PX,
+  saveLiquidGlassSettings,
+} from '../liquidGlass';
+
+function installMemoryStorage() {
+  const map = new Map<string, string>();
+  const store: Storage = {
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(k: string) {
+      return map.has(k) ? map.get(k)! : null;
+    },
+    key(i: number) {
+      return Array.from(map.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      map.delete(k);
+    },
+    setItem(k: string, v: string) {
+      map.set(k, String(v));
+    },
+  };
+  vi.stubGlobal('localStorage', store);
+}
+
+describe('ColorOS-style Liquid Glass Customizer', () => {
+  beforeEach(() => {
+    installMemoryStorage();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('defaults cleanly to subtle + 50% for existing users and persists across reload', () => {
+    expect(loadLiquidGlassSettings()).toEqual(DEFAULT_LIQUID_GLASS_SETTINGS);
+    expect(loadLiquidGlassSettings()).toEqual({ mode: 'subtle', transparency: 50 });
+
+    const saved = saveLiquidGlassSettings({ mode: 'extended', transparency: 85 });
+    expect(saved).toEqual({ mode: 'extended', transparency: 85 });
+    expect(loadLiquidGlassSettings()).toEqual({ mode: 'extended', transparency: 85 });
+
+    // Corrupted localStorage falls back safely
+    localStorage.setItem(LIQUID_GLASS_STORAGE_KEY, '{bad-json');
+    expect(loadLiquidGlassSettings()).toEqual(DEFAULT_LIQUID_GLASS_SETTINGS);
+
+    // Invalid mode + out-of-range transparency get sanitized
+    localStorage.setItem(
+      LIQUID_GLASS_STORAGE_KEY,
+      JSON.stringify({ mode: 'ultra-fake', transparency: 999 })
+    );
+    expect(loadLiquidGlassSettings()).toEqual({ mode: 'subtle', transparency: 100 });
+    expect(clampGlassTransparency(-40)).toBe(0);
+    expect(clampGlassTransparency(NaN)).toBe(50);
+  });
+
+  it('locks safe readability contrast floors even at 100% transparency and honors mode=off and prefers-reduced-motion', () => {
+    const maxGlass = computeLiquidGlassVars({ mode: 'extended', transparency: 100 }, false);
+    expect(maxGlass.lightAlpha).toBeGreaterThanOrEqual(LIGHT_GLASS_MIN_ALPHA);
+    expect(maxGlass.lightAlpha).toBe(0.52);
+    expect(maxGlass.darkAlpha).toBeGreaterThanOrEqual(DARK_GLASS_MIN_ALPHA);
+    expect(maxGlass.darkAlpha).toBe(0.56);
+    expect(maxGlass.lightPopoverAlpha).toBeGreaterThanOrEqual(LIGHT_POPOVER_MIN_ALPHA);
+    expect(maxGlass.darkPopoverAlpha).toBeGreaterThanOrEqual(DARK_POPOVER_MIN_ALPHA);
+    expect(maxGlass.blurPx).toBe(20);
+
+    const preview85 = computeLiquidGlassVars({ mode: 'extended', transparency: 85 }, false);
+    expect(preview85.lightAlpha).toBeGreaterThanOrEqual(0.52);
+    expect(preview85.darkAlpha).toBeGreaterThanOrEqual(0.56);
+    expect(preview85.blurPx).toBe(18);
+
+    const offGlass = computeLiquidGlassVars({ mode: 'off', transparency: 85 }, false);
+    expect(offGlass.blurPx).toBe(0);
+    expect(offGlass.lightAlpha).toBe(1);
+    expect(offGlass.darkAlpha).toBe(1);
+    expect(offGlass.saturatePct).toBe(100);
+
+    // Reduced motion softens blur <= 8px
+    const reduced = computeLiquidGlassVars({ mode: 'extended', transparency: 100 }, true);
+    expect(reduced.blurPx).toBeLessThanOrEqual(REDUCED_MOTION_MAX_BLUR_PX);
+  });
+
+  it('writes data-glass-mode, --pf-glass-opacity, and --pf-glass-blur onto documentElement', () => {
+    const props = new Map<string, string>();
+    const dataset: Record<string, string> = {};
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal('document', {
+      documentElement: {
+        dataset,
+        style: {
+          setProperty: (k: string, v: string) => props.set(k, v),
+        },
+      },
+    });
+
+    const lightApplied = applyLiquidGlassToDocument({ mode: 'extended', transparency: 85 }, false);
+    expect(dataset.glassMode).toBe('extended');
+    expect(props.get('--pf-glass-opacity')).toBe(String(lightApplied.lightAlpha));
+    expect(props.get('--pf-glass-blur')).toBe(`${lightApplied.blurPx}px`);
+    expect(Number(props.get('--pf-glass-opacity'))).toBeGreaterThanOrEqual(0.52);
+
+    const darkApplied = applyLiquidGlassToDocument({ mode: 'extended', transparency: 100 }, true);
+    expect(dataset.glassMode).toBe('extended');
+    expect(props.get('--pf-glass-opacity')).toBe(String(darkApplied.darkAlpha));
+    expect(Number(props.get('--pf-glass-opacity'))).toBeGreaterThanOrEqual(0.56);
+  });
+
+  it('enforces LightningCSS backdrop-filter order, zero will-change bloat, and FocusSanctuaryModal protection in CSS', () => {
+    const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    expect(cssSrc).toContain('html[data-glass-mode="off"]');
+    expect(cssSrc).toContain('html[data-glass-mode="extended"] .pf-main-sidebar');
+    expect(cssSrc).toContain('html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark)');
+    expect(cssSrc).toContain('main .pf-pet-strip');
+    expect(cssSrc).not.toContain('will-change:');
+
+    // Every standard backdrop-filter inside glass rules must be preceded by -webkit-backdrop-filter
+    const glassSection = cssSrc.slice(
+      cssSrc.indexOf('COLOROS-STYLE LIQUID GLASS'),
+      cssSrc.indexOf('TACTILE HOVER & PRESS FEEDBACK')
+    );
+    const webkitMatches = glassSection.match(/-webkit-backdrop-filter:/g) ?? [];
+    const stdMatches = glassSection.match(/\n\s+backdrop-filter:/g) ?? [];
+    expect(webkitMatches.length).toBeGreaterThanOrEqual(5);
+    expect(stdMatches.length).toBe(webkitMatches.length);
+
+    // FocusSanctuaryModal must remain isolated from modal/glass overrides
+    const sanctuarySrc = readFileSync(
+      resolve(process.cwd(), 'src/components/FocusSanctuaryModal.tsx'),
+      'utf8'
+    );
+    expect(sanctuarySrc).toContain('pf-keep-dark');
+    expect(sanctuarySrc).not.toContain('pf-modal-panel');
+    expect(sanctuarySrc).not.toContain('pf-liquid-glass');
+  });
+});

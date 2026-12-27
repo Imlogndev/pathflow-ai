@@ -48,7 +48,7 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
-        className={`pf-modal-enter w-full ${maxWidthClass} rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-950/20 overflow-hidden`}
+        className={`pf-modal-enter pf-modal-panel w-full ${maxWidthClass} rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-950/20 overflow-hidden`}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-zinc-100 dark:border-zinc-800">
           <div>
