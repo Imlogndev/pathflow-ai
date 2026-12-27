@@ -11,8 +11,10 @@ export interface LiquidGlassSettings {
 export interface ComputedLiquidGlassVars {
   mode: LiquidGlassMode;
   transparency: number;
-  /** Safe surface alpha in Light mode (strictly >= 0.52) */
+  /** Safe floating bar alpha in Light mode (strictly >= 0.52) */
   lightAlpha: number;
+  /** Extended content card & Sidebar alpha in Light mode (strictly >= 0.42, ~0.62 at 50%) */
+  lightCardAlpha: number;
   /** Safe surface alpha in Dark mode (strictly >= 0.56) */
   darkAlpha: number;
   /** Higher readability floor for dropdowns & modals */
@@ -20,7 +22,7 @@ export interface ComputedLiquidGlassVars {
   darkPopoverAlpha: number;
   /** Always-dark dock alpha in FocusRoomLiveStage */
   dockAlpha: number;
-  /** Backdrop blur radius in px (0 when off, capped <= 8px under reduced-motion) */
+  /** Backdrop blur radius in px (0 when off, capped <= 6px under reduced-motion) */
   blurPx: number;
   /** Backdrop saturation percentage */
   saturatePct: number;
@@ -35,6 +37,7 @@ export const DEFAULT_LIQUID_GLASS_SETTINGS: LiquidGlassSettings = {
 
 /** Hard WCAG contrast safety floors even when transparency slider is pushed to 100% */
 export const LIGHT_GLASS_MIN_ALPHA = 0.52;
+export const LIGHT_CARD_MIN_ALPHA = 0.42;
 export const DARK_GLASS_MIN_ALPHA = 0.56;
 export const LIGHT_POPOVER_MIN_ALPHA = 0.64;
 export const DARK_POPOVER_MIN_ALPHA = 0.66;
@@ -43,6 +46,7 @@ export const MAX_GLASS_SATURATE_PCT = 125;
 export const REDUCED_MOTION_MAX_BLUR_PX = 6;
 
 const LIGHT_MAX_ALPHA = 0.96;
+const LIGHT_CARD_MAX_ALPHA = 0.82;
 const DARK_MAX_ALPHA = 0.95;
 const LIGHT_POPOVER_MAX_ALPHA = 0.97;
 const DARK_POPOVER_MAX_ALPHA = 0.96;
@@ -81,6 +85,7 @@ export function computeLiquidGlassVars(
       mode: 'off',
       transparency: normalized.transparency,
       lightAlpha: 1,
+      lightCardAlpha: 1,
       darkAlpha: 1,
       lightPopoverAlpha: 1,
       darkPopoverAlpha: 1,
@@ -93,6 +98,12 @@ export function computeLiquidGlassVars(
   const t = normalized.transparency / 100;
   const lightAlpha = round2(
     Math.max(LIGHT_GLASS_MIN_ALPHA, LIGHT_MAX_ALPHA - t * (LIGHT_MAX_ALPHA - LIGHT_GLASS_MIN_ALPHA))
+  );
+  const lightCardAlpha = round2(
+    Math.max(
+      LIGHT_CARD_MIN_ALPHA,
+      LIGHT_CARD_MAX_ALPHA - t * (LIGHT_CARD_MAX_ALPHA - LIGHT_CARD_MIN_ALPHA)
+    )
   );
   const darkAlpha = round2(
     Math.max(DARK_GLASS_MIN_ALPHA, DARK_MAX_ALPHA - t * (DARK_MAX_ALPHA - DARK_GLASS_MIN_ALPHA))
@@ -123,6 +134,7 @@ export function computeLiquidGlassVars(
     mode: normalized.mode,
     transparency: normalized.transparency,
     lightAlpha,
+    lightCardAlpha,
     darkAlpha,
     lightPopoverAlpha,
     darkPopoverAlpha,
@@ -164,8 +176,10 @@ export function applyLiquidGlassToDocument(
   root.dataset.glassMode = computed.mode;
   root.style.setProperty('--pf-glass-opacity', String(isDark ? computed.darkAlpha : computed.lightAlpha));
   root.style.setProperty('--pf-glass-light-alpha', String(computed.lightAlpha));
+  root.style.setProperty('--pf-glass-card-light-alpha', String(computed.lightCardAlpha));
   root.style.setProperty('--pf-glass-dark-alpha', String(computed.darkAlpha));
   root.style.setProperty('--pf-glass-light-pct', `${Math.round(computed.lightAlpha * 100)}%`);
+  root.style.setProperty('--pf-glass-card-light-pct', `${Math.round(computed.lightCardAlpha * 100)}%`);
   root.style.setProperty('--pf-glass-dark-pct', `${Math.round(computed.darkAlpha * 100)}%`);
   root.style.setProperty(
     '--pf-glass-popover-light-pct',

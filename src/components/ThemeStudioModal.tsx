@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Palette,
@@ -47,6 +47,7 @@ import { MascotAvatarSvg } from './ThemeMascot';
 import { Modal } from './Modal';
 import type { AmbientOverlayMode, ThemeTransitionOrigin } from '../utils/motionEffects';
 import {
+  applyLiquidGlassToDocument,
   computeLiquidGlassVars,
   DEFAULT_LIQUID_GLASS_SETTINGS,
   LiquidGlassMode,
@@ -186,6 +187,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const [pinOnSave, setPinOnSave] = useState(true);
   const [importCode, setImportCode] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [draftGlass, setDraftGlass] = useState<LiquidGlassSettings>(liquidGlassSettings);
+
+  useEffect(() => {
+    setDraftGlass(liquidGlassSettings);
+  }, [liquidGlassSettings.mode, liquidGlassSettings.transparency]);
 
   // Builder state with mode-preserving Light/Dark surface drafts
   interface SurfaceDraft {
@@ -610,13 +616,22 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
 
         {/* OPPO ColorOS-style Liquid Glass Transparency Customizer */}
         {onChangeLiquidGlassSettings && (() => {
-          const glassPreview = computeLiquidGlassVars(liquidGlassSettings, false);
+          const glassPreview = computeLiquidGlassVars(draftGlass, false);
           const previewIsDark = activeThemeObj.isDark;
-          const previewAlpha = previewIsDark ? glassPreview.darkAlpha : glassPreview.lightAlpha;
+          const previewAlpha = previewIsDark
+            ? glassPreview.darkAlpha
+            : draftGlass.mode === 'extended'
+            ? glassPreview.lightCardAlpha
+            : glassPreview.lightAlpha;
           const modeLabelMap: Record<LiquidGlassMode, string> = {
             off: 'Tắt · Nền đặc 100%',
             subtle: 'Tinh tế · 4 bề mặt nổi',
             extended: 'Mở rộng · Toàn app',
+          };
+          const commitDraftGlass = (next: LiquidGlassSettings) => {
+            setDraftGlass(next);
+            applyLiquidGlassToDocument(next, activeThemeObj.isDark);
+            onChangeLiquidGlassSettings(next);
           };
           return (
             <div
@@ -630,16 +645,16 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     <span>Hiệu ứng Gương lỏng (Liquid Glass)</span>
                   </p>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {modeLabelMap[liquidGlassSettings.mode]} · Khóa biên tương phản an toàn, không ảnh hưởng Phòng Focus tối
+                    {modeLabelMap[draftGlass.mode]} · Khóa biên tương phản an toàn, không ảnh hưởng Phòng Focus tối
                   </p>
                 </div>
                 <span
                   data-testid="liquid-glass-status-pill"
                   className="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-indigo-100/90 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 shrink-0"
                 >
-                  {liquidGlassSettings.mode === 'off'
+                  {draftGlass.mode === 'off'
                     ? 'Tắt · 0px'
-                    : `${liquidGlassSettings.transparency}% · Blur ${glassPreview.blurPx}px`}
+                    : `${draftGlass.transparency}% · Blur ${glassPreview.blurPx}px`}
                 </span>
               </div>
 
@@ -652,7 +667,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     { id: 'extended', title: 'Mở rộng', hint: 'Mặc định · Toàn app' },
                   ] as { id: LiquidGlassMode; title: string; hint: string }[]
                 ).map((opt) => {
-                  const selected = liquidGlassSettings.mode === opt.id;
+                  const selected = draftGlass.mode === opt.id;
                   return (
                     <button
                       key={opt.id}
@@ -660,8 +675,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       data-testid={`glass-mode-${opt.id}`}
                       aria-pressed={selected}
                       onClick={() =>
-                        onChangeLiquidGlassSettings({
-                          ...liquidGlassSettings,
+                        commitDraftGlass({
+                          ...draftGlass,
                           mode: opt.id,
                         })
                       }
@@ -686,11 +701,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 })}
               </div>
 
-              {/* ColorOS Transparency Slider + Compact Real-Time Mini Preview */}
+              {/* ColorOS Transparency Slider (zero App re-render during drag!) + Compact Live Mini Preview */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                 <div
                   className={`sm:col-span-7 space-y-1.5 ${
-                    liquidGlassSettings.mode === 'off' ? 'opacity-50' : ''
+                    draftGlass.mode === 'off' ? 'opacity-50' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between text-[11px]">
@@ -701,7 +716,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       Độ trong suốt
                     </label>
                     <span className="font-bold tabular-nums text-zinc-700 dark:text-zinc-300">
-                      {liquidGlassSettings.transparency}% (Nền {Math.round(previewAlpha * 100)}%)
+                      {draftGlass.transparency}% (Nền {Math.round(previewAlpha * 100)}%)
                     </span>
                   </div>
                   <input
@@ -711,14 +726,19 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     min={0}
                     max={100}
                     step={5}
-                    disabled={liquidGlassSettings.mode === 'off'}
-                    value={liquidGlassSettings.transparency}
-                    onChange={(e) =>
-                      onChangeLiquidGlassSettings({
-                        ...liquidGlassSettings,
+                    disabled={draftGlass.mode === 'off'}
+                    value={draftGlass.transparency}
+                    onChange={(e) => {
+                      const next: LiquidGlassSettings = {
+                        ...draftGlass,
                         transparency: Number(e.target.value),
-                      })
-                    }
+                      };
+                      setDraftGlass(next);
+                      applyLiquidGlassToDocument(next, activeThemeObj.isDark);
+                    }}
+                    onPointerUp={() => onChangeLiquidGlassSettings(draftGlass)}
+                    onKeyUp={() => onChangeLiquidGlassSettings(draftGlass)}
+                    onBlur={() => onChangeLiquidGlassSettings(draftGlass)}
                     className="w-full accent-indigo-600 dark:accent-indigo-400 cursor-pointer disabled:cursor-not-allowed"
                   />
                   <div className="flex items-center justify-between text-[10px] text-zinc-400 dark:text-zinc-500">
@@ -742,27 +762,33 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     className="w-full h-full rounded-lg px-2.5 flex items-center justify-between border"
                     style={{
                       backgroundColor:
-                        liquidGlassSettings.mode === 'off'
+                        draftGlass.mode === 'off'
                           ? previewIsDark
                             ? '#18181b'
                             : '#ffffff'
                           : previewIsDark
                           ? `rgba(17, 22, 34, ${glassPreview.darkAlpha})`
-                          : `rgba(255, 255, 255, ${glassPreview.lightAlpha})`,
+                          : `rgba(255, 255, 255, ${previewAlpha})`,
+                      backgroundImage:
+                        draftGlass.mode === 'off'
+                          ? 'none'
+                          : previewIsDark
+                          ? 'linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.02) 50%, rgba(255,255,255,0.06) 100%)'
+                          : 'linear-gradient(155deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.06) 48%, rgba(255,255,255,0.22) 100%)',
                       WebkitBackdropFilter:
-                        liquidGlassSettings.mode === 'off'
+                        draftGlass.mode === 'off'
                           ? 'none'
                           : `blur(${glassPreview.blurPx}px) saturate(${glassPreview.saturatePct}%)`,
                       backdropFilter:
-                        liquidGlassSettings.mode === 'off'
+                        draftGlass.mode === 'off'
                           ? 'none'
                           : `blur(${glassPreview.blurPx}px) saturate(${glassPreview.saturatePct}%)`,
                       borderColor: previewIsDark
-                        ? 'rgba(255, 255, 255, 0.18)'
-                        : 'rgba(255, 255, 255, 0.65)',
+                        ? 'rgba(255, 255, 255, 0.16)'
+                        : 'rgba(255, 255, 255, 0.68)',
                       boxShadow: previewIsDark
-                        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.16)'
-                        : 'inset 0 1px 0 rgba(255, 255, 255, 0.5)',
+                        ? 'inset 0 1px 1px rgba(255, 255, 255, 0.16)'
+                        : 'inset 0 1px 1px rgba(255, 255, 255, 0.78)',
                     }}
                   >
                     <div className="min-w-0">
@@ -822,8 +848,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             {(categoryFilter === 'anime-lofi' || categoryFilter === 'custom' || customWallpaper) &&
               renderWallpaperUploadBanner()}
 
-            {/* Theme Cards Grid (single scroll container on mobile, bounded scroll on desktop) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:max-h-[54vh] sm:overflow-y-auto pr-1">
+            {/* Theme Cards Grid (single scroll container on mobile, bounded scroll with layout/paint containment on desktop) */}
+            <div
+              style={{ contain: 'layout paint' }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:max-h-[54vh] sm:overflow-y-auto pr-1"
+            >
               {filteredThemes.map((t) => {
                 const isSelected = activeThemeId === t.id;
                 return (

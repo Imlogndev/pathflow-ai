@@ -8,6 +8,7 @@ import {
   DARK_GLASS_MIN_ALPHA,
   DARK_POPOVER_MIN_ALPHA,
   DEFAULT_LIQUID_GLASS_SETTINGS,
+  LIGHT_CARD_MIN_ALPHA,
   LIGHT_GLASS_MIN_ALPHA,
   LIGHT_POPOVER_MIN_ALPHA,
   LIQUID_GLASS_STORAGE_KEY,
@@ -75,9 +76,14 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
   });
 
   it('locks safe readability contrast floors even at 100% transparency and honors mode=off and prefers-reduced-motion', () => {
+    const defaultGlass = computeLiquidGlassVars({ mode: 'extended', transparency: 50 }, false);
+    expect(defaultGlass.lightCardAlpha).toBe(0.62);
+
     const maxGlass = computeLiquidGlassVars({ mode: 'extended', transparency: 100 }, false);
     expect(maxGlass.lightAlpha).toBeGreaterThanOrEqual(LIGHT_GLASS_MIN_ALPHA);
     expect(maxGlass.lightAlpha).toBe(0.52);
+    expect(maxGlass.lightCardAlpha).toBeGreaterThanOrEqual(LIGHT_CARD_MIN_ALPHA);
+    expect(maxGlass.lightCardAlpha).toBe(0.42);
     expect(maxGlass.darkAlpha).toBeGreaterThanOrEqual(DARK_GLASS_MIN_ALPHA);
     expect(maxGlass.darkAlpha).toBe(0.56);
     expect(maxGlass.lightPopoverAlpha).toBeGreaterThanOrEqual(LIGHT_POPOVER_MIN_ALPHA);
@@ -133,6 +139,10 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
     const cssNoComments = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(cssNoComments).not.toContain('background-attachment: fixed');
+    expect(cssNoComments).not.toContain('.bg-white:not(.pf-keep-dark):not(.pf-liquid-glass):not(:hover)');
+    expect(cssNoComments).not.toContain('bg-zinc-900:not(.pf-liquid-glass):not(:hover)');
+    expect(cssNoComments).toContain('not([data-glass-mode="extended"]) .pf-main-sidebar');
+    expect(cssNoComments).toContain('linear-gradient(155deg');
     expect(cssNoComments).toContain('body::before');
     expect(cssNoComments).toContain('transform: translateZ(0)');
     expect(cssNoComments).toContain('html[data-glass-mode="off"]');
@@ -142,6 +152,19 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     expect(cssNoComments).toContain('.pf-drawer-enter');
     expect(cssNoComments).toContain('.pf-workspace-shell > div > main .pf-pet-strip');
     expect(cssNoComments).not.toContain('will-change:');
+
+    // Modal overlay must NOT stack a second backdrop-blur layer behind .pf-modal-panel
+    const modalSrc = readFileSync(resolve(process.cwd(), 'src/components/Modal.tsx'), 'utf8');
+    expect(modalSrc).not.toContain('backdrop-blur-');
+
+    // ThemeStudioModal must keep local draftGlass during slider drag + contain layout paint on theme grid
+    const studioSrc = readFileSync(
+      resolve(process.cwd(), 'src/components/ThemeStudioModal.tsx'),
+      'utf8'
+    );
+    expect(studioSrc).toContain('draftGlass');
+    expect(studioSrc).toContain("contain: 'layout paint'");
+    expect(studioSrc).toContain('onPointerUp');
 
     // Extended mode cards & wallpaper cards must NEVER run backdrop-filter or :not(:hover):not(:focus)
     const wallpaperAndGlassSection = cssSrc

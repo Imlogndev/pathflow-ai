@@ -101,11 +101,22 @@ html[data-mood="matcha"] {
 }
 
 html[data-mood="matcha"] body {
-  background-color: #e7efe2;
-  background-image:
-    radial-gradient(circle at 18% 0%, rgba(74, 150, 96, 0.14), transparent 46%),
-    radial-gradient(circle at 86% 12%, rgba(163, 198, 134, 0.16), transparent 42%);
+  background-color: #e3ede0;
   color: #16261d;
+}
+
+/* Matcha serene jade/leaf ambient depth on GPU-composited body::before so Liquid Glass refracts visibly */
+html[data-mood="matcha"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: translateZ(0);
+  background-image:
+    radial-gradient(ellipse 68% 52% at 14% 8%, rgba(47, 122, 80, 0.24), transparent 60%),
+    radial-gradient(ellipse 62% 50% at 86% 18%, rgba(16, 185, 129, 0.18), transparent 58%),
+    radial-gradient(ellipse 58% 46% at 48% 92%, rgba(132, 204, 22, 0.16), transparent 62%);
 }
 
 /* Main workspace shell */
@@ -222,22 +233,22 @@ html[data-theme-active="1"] .pf-workspace-shell {
   background-color: transparent !important;
 }
 
-/* Main App Sidebar ONLY (NEVER targets FocusRoom / TreeStudio dark <aside> panels!) */
-html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]) .pf-main-sidebar {
+/* Main App Sidebar ONLY (skips extended glass mode so translucent Sidebar shines on Matcha & all themes!) */
+html[data-theme-active="1"]:not([data-mood="light"]):not([data-mood="midnight"]):not([data-glass-mode="extended"]) .pf-main-sidebar {
   background-color: var(--pf-sidebar) !important;
   border-color: var(--pf-border) !important;
 }
 
-/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes (preserves Tailwind hover/focus states & selective liquid glass!) */
-html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white:not(.pf-keep-dark):not(.pf-liquid-glass):not(:hover):not(:focus) {
+/* Elevated Cards & Surfaces — Light/Pastel/Vintage themes (zero :not(:hover):not(:focus) thrash!) */
+html[data-theme-active="1"]:not(.dark):not([data-mood="light"]) .bg-white:not(.pf-keep-dark):not(.pf-liquid-glass) {
   background-color: var(--pf-card);
 }
 
 /* Elevated Cards & Surfaces — Dark themes (Lo-Fi Cafe, Cyber Neon, Dark Custom) */
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900:not(.pf-liquid-glass):not(:hover):not(:focus),
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/60:not(.pf-liquid-glass):not(:hover):not(:focus),
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/70:not(.pf-liquid-glass):not(:hover):not(:focus),
-html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/80:not(.pf-liquid-glass):not(:hover):not(:focus) {
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900:not(.pf-liquid-glass),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/60:not(.pf-liquid-glass),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/70:not(.pf-liquid-glass),
+html.dark[data-theme-active="1"]:not([data-mood="midnight"]) .dark\:bg-zinc-900\/80:not(.pf-liquid-glass) {
   background-color: var(--pf-card);
 }
 
@@ -378,10 +389,10 @@ html[data-theme-active="1"][data-has-wallpaper="1"] body::before {
   transform: translateZ(0);
 }
 
-html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]) body {
+html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]):not([data-mood="matcha"]) body {
   background-image: none;
 }
-html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]) body::before {
+html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]):not([data-mood="matcha"]) body::before {
   background-image:
     radial-gradient(ellipse 75% 55% at 12% 8%, color-mix(in srgb, var(--pf-accent) 28%, transparent), transparent 62%),
     radial-gradient(ellipse 68% 52% at 88% 16%, rgba(14, 165, 233, 0.22), transparent 60%),
@@ -581,27 +592,39 @@ html[data-glass-mode="off"] .pf-liquid-glass.pf-liquid-glass-dark {
   background-color: #131826 !important;
 }
 
-/* MODE: EXTENDED — Zero-blur high-perf translucent glass for Sidebar, Cards & Mèo Cam
-   (no backdrop-filter on content cards or buttons -> 60-120fps scrolling!).
-   Only active floating Modal (.pf-modal-panel) uses real backdrop-filter. */
+/* MODE: EXTENDED — True Liquid Glass aesthetic (0% GPU blur for Sidebar, Cards & Mèo Cam)
+   Uses refractive 155deg sheen gradient + crisp glass rim + specular top highlight.
+   Only active floating Modal (.pf-modal-panel) uses light backdrop-filter (<= 8px). */
 html[data-glass-mode="extended"] .pf-main-sidebar {
-  background-color: rgba(248, 250, 252, var(--pf-glass-light-alpha, 0.74)) !important;
-  background-color: color-mix(in srgb, var(--pf-sidebar, #f8fafc) var(--pf-glass-light-pct, 74%), transparent) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background-color: rgba(255, 255, 255, var(--pf-glass-card-light-alpha, 0.62)) !important;
+  background-color: color-mix(in srgb, var(--pf-sidebar, #f8fafc) var(--pf-glass-card-light-pct, 62%), transparent) !important;
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0.22) 100%);
+  border-color: rgba(255, 255, 255, 0.68) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.78),
+    0 8px 24px -14px rgba(15, 23, 42, 0.14);
 }
 
 html.dark[data-glass-mode="extended"] .pf-main-sidebar {
   background-color: rgba(17, 20, 28, var(--pf-glass-dark-alpha, 0.76)) !important;
   background-color: color-mix(in srgb, var(--pf-sidebar, #18181b) var(--pf-glass-dark-pct, 76%), transparent) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.16),
+    0 10px 28px -14px rgba(0, 0, 0, 0.5);
 }
 
 html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]),
 html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white\/95:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
 html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .pf-pet-strip {
-  background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.74));
-  background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-light-pct, 74%), transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  background-color: rgba(255, 255, 255, var(--pf-glass-card-light-alpha, 0.62));
+  background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-card-light-pct, 62%), transparent);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0.22) 100%);
+  border-color: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.78),
+    0 8px 24px -14px rgba(15, 23, 42, 0.14);
 }
 
 html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]),
@@ -612,24 +635,32 @@ html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg
 html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .pf-pet-strip {
   background-color: rgba(17, 22, 34, var(--pf-glass-dark-alpha, 0.76));
   background-color: color-mix(in srgb, var(--pf-card, #18181b) var(--pf-glass-dark-pct, 76%), transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.16),
+    0 10px 28px -14px rgba(0, 0, 0, 0.5);
 }
 
 html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
-  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
-  backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
+  -webkit-backdrop-filter: blur(min(var(--pf-glass-blur, 8px), 8px)) saturate(var(--pf-glass-saturate, 120%));
+  backdrop-filter: blur(min(var(--pf-glass-blur, 8px), 8px)) saturate(var(--pf-glass-saturate, 120%));
   background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.81));
   background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-popover-light-pct, 81%), transparent);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.18) 100%);
+  border-color: rgba(255, 255, 255, 0.68);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.78),
     0 24px 60px -16px rgba(15, 23, 42, 0.25);
 }
 
 html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
   background-color: rgba(17, 22, 34, var(--pf-glass-dark-alpha, 0.81));
   background-color: color-mix(in srgb, var(--pf-card, #18181b) var(--pf-glass-popover-dark-pct, 81%), transparent);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16),
     0 24px 60px -16px rgba(0, 0, 0, 0.65);
 }
 

@@ -42,7 +42,7 @@ export const Modal: React.FC<ModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="pf-backdrop-fade fixed inset-0 z-50 flex items-center justify-center p-4 pf-safe-top pf-safe-bottom bg-zinc-950/45 backdrop-blur-[2px]"
+      className="pf-backdrop-fade fixed inset-0 z-50 flex items-center justify-center p-4 pf-safe-top pf-safe-bottom bg-zinc-950/50"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
