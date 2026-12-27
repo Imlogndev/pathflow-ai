@@ -215,7 +215,7 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     // Button/card tactile transitions must never animate expensive box-shadow
     const tactileBlock = cssNoComments.slice(
       cssNoComments.indexOf('.pf-pressable,'),
-      cssNoComments.indexOf('.pf-safe-top')
+      cssNoComments.indexOf('.pf-traveling-pill')
     );
     expect(tactileBlock).not.toContain('box-shadow');
 
@@ -306,5 +306,26 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
         'transition-all'
       );
     }
+
+    // Apple Liquid Glass interactive controls: Traveling Pill, Glass Slider Thumb, Glass Spring Switch
+    expect(cssNoComments).toContain('.pf-traveling-pill');
+    expect(cssNoComments).toContain('transform 240ms var(--pf-ease-spring)');
+    expect(cssNoComments).toContain('.pf-glass-slider');
+    expect(cssNoComments).toContain('transform: scale(1.15)');
+    expect(cssNoComments).toContain('.pf-glass-switch');
+    expect(cssNoComments).toContain('transform 220ms var(--pf-ease-spring)');
+    expect(reducedBlock).toContain('.pf-traveling-pill.pf-traveling-pill-animated');
+    expect(reducedBlock).toContain('.pf-glass-slider:active::-webkit-slider-thumb');
+
+    const overviewSrc = readFileSync(resolve(componentsDir, 'OverviewView.tsx'), 'utf8');
+    expect(overviewSrc).toContain('overview-mode-traveling-pill');
+    const profileSrc = readFileSync(resolve(componentsDir, 'ProfileView.tsx'), 'utf8');
+    expect(profileSrc).toContain('profile-tab-traveling-pill');
+    expect(profileSrc).toContain('pf-glass-switch');
+    expect(appSrc).toContain('mobile-nav-traveling-pill');
+    const studioSrc = readFileSync(resolve(componentsDir, 'ThemeStudioModal.tsx'), 'utf8');
+    expect(studioSrc).toContain('pf-glass-slider');
+    const focusHubSrc = readFileSync(resolve(componentsDir, 'FocusRoomHubView.tsx'), 'utf8');
+    expect(focusHubSrc).toContain('pf-glass-slider');
   });
 });

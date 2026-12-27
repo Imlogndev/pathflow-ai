@@ -728,6 +728,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     step={5}
                     disabled={draftGlass.mode === 'off'}
                     value={draftGlass.transparency}
+                    style={
+                      {
+                        '--pf-slider-pct': `${draftGlass.transparency}%`,
+                      } as React.CSSProperties
+                    }
                     onChange={(e) => {
                       const next: LiquidGlassSettings = {
                         ...draftGlass,
@@ -739,7 +744,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     onPointerUp={() => onChangeLiquidGlassSettings(draftGlass)}
                     onKeyUp={() => onChangeLiquidGlassSettings(draftGlass)}
                     onBlur={() => onChangeLiquidGlassSettings(draftGlass)}
-                    className="w-full accent-indigo-600 dark:accent-indigo-400 cursor-pointer disabled:cursor-not-allowed"
+                    className="pf-glass-slider w-full"
                   />
                   <div className="flex items-center justify-between text-[10px] text-zinc-400 dark:text-zinc-500">
                     <span>Đặc rõ (0%)</span>

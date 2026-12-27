@@ -190,6 +190,7 @@ import {
   mergeGuestIntoCloudWorkspace,
 } from './utils/guestCarryover';
 import { usePresenceAndTheme } from './hooks/usePresenceAndTheme';
+import { useTravelingPill } from './hooks/useTravelingPill';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { TopRightAccountBar } from './components/TopRightAccountBar';
@@ -490,6 +491,19 @@ export function App() {
   const [voiceReplannerOpen, setVoiceReplannerOpen] = useState(false);
   const [themeStudioOpen, setThemeStudioOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
+  const activeMobileNavKey =
+    activeTab === 'overview'
+      ? 'overview'
+      : activeTab === 'timeline'
+      ? 'timeline'
+      : ['study-studio', 'roadmaps', 'library', 'ai-coach', 'import'].includes(activeTab)
+      ? 'study-studio'
+      : 'profile';
+  const {
+    containerRef: mobileBottomNavRef,
+    setItemRef: setMobileBottomNavItemRef,
+    pillRect: mobileNavPillRect,
+  } = useTravelingPill<HTMLElement>(activeMobileNavKey, activeAccount?.id ?? null);
   const [legalPage, setLegalPage] = useState<LegalPageSlug | null>(() =>
     typeof window !== 'undefined' ? getLegalSlugFromPath(window.location.pathname) : null
   );
@@ -3570,11 +3584,26 @@ export function App() {
           </div>
         </main>
 
-        {/* Mobile Bottom Navigation Bar — Clean 4-item Navigation (Hôm nay · Lịch · Ôn tập · Tôi) */}
+        {/* Mobile Bottom Navigation Bar — Clean 4-item Navigation with Traveling Glass Pill */}
         <nav
+          ref={mobileBottomNavRef}
           aria-label="Điều hướng nhanh"
           className="pf-bottom-nav pf-liquid-glass lg:hidden fixed bottom-0 inset-x-0 z-30 pf-safe-bottom border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 py-1 grid grid-cols-4 gap-1"
         >
+          {mobileNavPillRect.ready && (
+            <span
+              aria-hidden="true"
+              data-testid="mobile-nav-traveling-pill"
+              className={`pf-traveling-pill pf-traveling-pill-nav rounded-xl ${
+                mobileNavPillRect.animated ? 'pf-traveling-pill-animated' : ''
+              }`}
+              style={{
+                width: `${mobileNavPillRect.width}px`,
+                height: `${mobileNavPillRect.height}px`,
+                transform: `translate3d(${mobileNavPillRect.x}px, ${mobileNavPillRect.y}px, 0)`,
+              }}
+            />
+          )}
           {(
             [
               {
@@ -3608,12 +3637,13 @@ export function App() {
             return (
               <button
                 key={item.id}
+                ref={setMobileBottomNavItemRef(item.id)}
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
-                className={`pf-pressable min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold ${
+                className={`relative z-10 pf-pressable min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold ${
                   active
-                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-500/15'
+                    ? 'text-indigo-600 dark:text-indigo-400'
                     : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >

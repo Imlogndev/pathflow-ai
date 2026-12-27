@@ -79,6 +79,7 @@ import { IslandPetAvatar } from './IslandPetAvatar';
 import { PetCompanionModal } from './PetCompanionModal';
 import { OverviewPlaygroundMode } from './OverviewPlaygroundMode';
 import { OverviewDayClockMode } from './OverviewDayClockMode';
+import { useTravelingPill } from '../hooks/useTravelingPill';
 import {
   loadOverviewDisplayMode,
   OverviewDisplayMode,
@@ -165,6 +166,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [displayMode, setDisplayMode] = useState<OverviewDisplayMode>(() =>
     loadOverviewDisplayMode(account.id)
   );
+  const {
+    containerRef: modeSwitcherRef,
+    setItemRef: setModeTabRef,
+    pillRect: modePillRect,
+  } = useTravelingPill<HTMLDivElement>(displayMode);
 
   useEffect(() => {
     setDisplayMode(loadOverviewDisplayMode(account.id));
@@ -431,11 +437,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         <div
+          ref={modeSwitcherRef}
           role="tablist"
           aria-label="Chế độ hiển thị màn Hôm nay"
           data-testid="overview-mode-switcher"
-          className="inline-flex items-center self-start sm:self-auto p-1 rounded-xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80 gap-0.5 shrink-0"
+          className="relative inline-flex items-center self-start sm:self-auto p-1 rounded-xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80 gap-0.5 shrink-0"
         >
+          {modePillRect.ready && (
+            <span
+              aria-hidden="true"
+              data-testid="overview-mode-traveling-pill"
+              className={`pf-traveling-pill rounded-lg ${
+                modePillRect.animated ? 'pf-traveling-pill-animated' : ''
+              } ${displayMode === 'playground' ? 'pf-traveling-pill-violet' : ''}`}
+              style={{
+                width: `${modePillRect.width}px`,
+                height: `${modePillRect.height}px`,
+                transform: `translate3d(${modePillRect.x}px, ${modePillRect.y}px, 0)`,
+              }}
+            />
+          )}
           {(
             [
               { id: 'standard', label: 'Tiêu chuẩn', shortLabel: 'Chuẩn' },
@@ -447,16 +468,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             return (
               <button
                 key={tab.id}
+                ref={setModeTabRef(tab.id)}
                 type="button"
                 role="tab"
                 aria-selected={active}
                 data-testid={`overview-mode-tab-${tab.id}`}
                 onClick={() => handleChangeDisplayMode(tab.id)}
-                className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`relative z-10 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                   active
                     ? tab.id === 'playground'
-                      ? 'bg-violet-600 text-white shadow-2xs'
-                      : 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-2xs'
+                      ? 'text-white'
+                      : 'text-zinc-900 dark:text-zinc-50'
                     : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
                 }`}
               >

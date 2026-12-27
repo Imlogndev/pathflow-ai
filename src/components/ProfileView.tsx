@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTravelingPill } from '../hooks/useTravelingPill';
 import {
   AtSign,
   Camera,
@@ -161,6 +162,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       setActiveProfileTab(resolveProfileTab(requestedTab.tab));
     }
   }, [requestedTab?.tab, requestedTab?.nonce]);
+
+  const {
+    containerRef: profileTabBarRef,
+    setItemRef: setProfileTabRef,
+    pillRect: profileTabPillRect,
+  } = useTravelingPill<HTMLDivElement>(activeProfileTab);
 
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -498,24 +505,40 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* 4-Tab Profile Navigation (2x2 clean grid on mobile >= 44px, horizontal pill bar on desktop) */}
       <div
+        ref={profileTabBarRef}
         role="tablist"
         aria-label="Các mục cài đặt hồ sơ"
         data-testid="profile-tab-bar"
-        className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 p-1.5 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80"
+        className="relative grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 p-1.5 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/80"
       >
+        {profileTabPillRect.ready && (
+          <span
+            aria-hidden="true"
+            data-testid="profile-tab-traveling-pill"
+            className={`pf-traveling-pill rounded-xl ${
+              profileTabPillRect.animated ? 'pf-traveling-pill-animated' : ''
+            }`}
+            style={{
+              width: `${profileTabPillRect.width}px`,
+              height: `${profileTabPillRect.height}px`,
+              transform: `translate3d(${profileTabPillRect.x}px, ${profileTabPillRect.y}px, 0)`,
+            }}
+          />
+        )}
         {PROFILE_TABS.map((t) => {
           const active = activeProfileTab === t.id;
           return (
             <button
               key={t.id}
+              ref={setProfileTabRef(t.id)}
               type="button"
               role="tab"
               aria-selected={active}
               data-testid={`profile-tab-${t.id}`}
               onClick={() => setActiveProfileTab(t.id)}
-              className={`min-h-[44px] sm:min-h-[38px] px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-colors text-center ${
+              className={`relative z-10 min-h-[44px] sm:min-h-[38px] px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-colors text-center ${
                 active
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-2xs'
+                  ? 'text-zinc-900 dark:text-zinc-50'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
               }`}
             >
@@ -1869,12 +1892,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   role="switch"
                   aria-checked={nativeOn}
                   onClick={() => void handleToggleNativeReminders()}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  className={`pf-glass-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-full ${
                     nativeOn ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700'
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                    className={`pf-switch-thumb inline-block h-4 w-4 transform rounded-full ${
                       nativeOn ? 'translate-x-6' : 'translate-x-1'
                     }`}
                   />
@@ -2510,12 +2533,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 : 'Đã tắt đo lường ẩn danh — dừng gửi sự kiện ngay lập tức.'
             );
           }}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+          className={`pf-glass-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-full ${
             analyticsEnabled ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'
           }`}
         >
           <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+            className={`pf-switch-thumb inline-block h-4 w-4 transform rounded-full ${
               analyticsEnabled ? 'translate-x-6' : 'translate-x-1'
             }`}
           />

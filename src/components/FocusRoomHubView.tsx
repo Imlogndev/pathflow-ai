@@ -944,9 +944,15 @@ export const FocusRoomHubView: React.FC<FocusRoomHubViewProps> = ({
                     max={1}
                     step={0.05}
                     value={audioVolume}
+                    style={
+                      {
+                        '--pf-slider-pct': `${Math.round(((audioVolume - 0.1) / 0.9) * 100)}%`,
+                        '--pf-slider-fill': '#34d399',
+                      } as React.CSSProperties
+                    }
                     onChange={(e) => setAudioVolume(Number(e.target.value))}
                     aria-label="Âm lượng nền"
-                    className="w-24 accent-emerald-400"
+                    className="pf-glass-slider w-24"
                   />
                 </label>
               </div>
