@@ -112,7 +112,7 @@ export const NotificationCenterPopover: React.FC<NotificationCenterPopoverProps>
           role="dialog"
           aria-label="Trung tâm thông báo"
           data-testid="notification-center-popover"
-          className="pf-menu-enter pf-liquid-glass fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 z-50 overflow-hidden"
+          className="pf-menu-enter pf-liquid-glass fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] max-w-[calc(100vw-16px)] rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 z-50 overflow-hidden"
         >
           {/* Header */}
           <div className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 flex items-center justify-between gap-2">

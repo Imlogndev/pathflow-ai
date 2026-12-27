@@ -7,6 +7,9 @@
     --pf-primary: #4f46e5;
     --pf-primary-hover: #4338ca;
     --pf-primary-fg: #ffffff;
+    /* ColorOS 16 "Silky Smooth" physical easing curves */
+    --pf-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+    --pf-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
   }
 
   .dark {
@@ -15,21 +18,27 @@
     --pf-primary-fg: #ffffff;
   }
 
+  html,
   body {
+    overflow-x: clip;
+  }
+
+  body {
+    position: relative;
+    isolation: isolate;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Unified single primary button + outline secondary button tokens across all views */
+  /* Unified single primary button + outline secondary button tokens across all views (no box-shadow transition!) */
   .pf-btn-primary {
     background-color: var(--pf-primary);
     color: var(--pf-primary-fg);
     transition:
-      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 150ms ease,
-      border-color 150ms ease,
-      box-shadow 160ms ease,
-      opacity 150ms ease;
+      transform 160ms var(--pf-ease-spring),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      opacity 140ms ease;
   }
   .pf-btn-outline {
     background-color: transparent;
@@ -37,11 +46,10 @@
     border-style: solid;
     border-color: rgba(161, 161, 170, 0.45);
     transition:
-      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease,
-      box-shadow 160ms ease;
+      transform 160ms var(--pf-ease-spring),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
   }
 
   /* Clear keyboard focus ring across interactive controls (never flashes on mouse click) */
@@ -207,6 +215,9 @@ html[data-theme-active="1"] body {
 }
 
 /* Workspace shell stays transparent so body's canvas color & pattern shine through */
+.pf-workspace-shell {
+  overflow-x: clip;
+}
 html[data-theme-active="1"] .pf-workspace-shell {
   background-color: transparent !important;
 }
@@ -356,54 +367,66 @@ html[data-pattern="grid"].dark body {
     linear-gradient(to bottom, rgba(139, 92, 246, 0.14) 1px, transparent 1px);
   background-size: 26px 26px;
 }
+/* GPU-Composited Fixed Backdrop Layer (replaces background-attachment: fixed on body!) */
+html[data-pattern="aurora"]:not([data-mood="anime-sakura"]):not([data-mood="lofi-cafe"]) body::before,
+html[data-theme-active="1"][data-has-wallpaper="1"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: translateZ(0);
+}
+
 html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]) body {
+  background-image: none;
+}
+html[data-pattern="aurora"]:not(.dark):not([data-mood="anime-sakura"]) body::before {
   background-image:
     radial-gradient(ellipse 75% 55% at 12% 8%, color-mix(in srgb, var(--pf-accent) 28%, transparent), transparent 62%),
     radial-gradient(ellipse 68% 52% at 88% 16%, rgba(14, 165, 233, 0.22), transparent 60%),
     radial-gradient(ellipse 65% 48% at 52% 94%, color-mix(in srgb, var(--pf-accent-soft) 55%, rgba(168, 85, 247, 0.18)), transparent 64%);
-  background-attachment: fixed;
 }
 html[data-pattern="aurora"].dark:not([data-mood="lofi-cafe"]) body {
+  background-image: none;
+}
+html[data-pattern="aurora"].dark:not([data-mood="lofi-cafe"]) body::before {
   background-image:
     radial-gradient(ellipse 75% 55% at 12% 8%, color-mix(in srgb, var(--pf-accent) 36%, transparent), transparent 62%),
     radial-gradient(ellipse 68% 52% at 88% 16%, rgba(45, 212, 191, 0.26), transparent 60%),
     radial-gradient(ellipse 65% 48% at 52% 94%, rgba(168, 85, 247, 0.24), transparent 64%);
-  background-attachment: fixed;
 }
 
 /* ==========================================================================
-   CUSTOM WALLPAPER BACKDROP + FROSTED HIGH-CONTRAST GLASS SURFACES
-   Scoped strictly to workspace surfaces & .pf-app-topbar (NEVER touches dark modals!)
+   CUSTOM WALLPAPER BACKDROP + HIGH-PERF TRANSLUCENT SURFACES
+   Fixed wallpaper lives on GPU-composited body::before (0 repaint on scroll).
+   Cards use translucent tinted surfaces (0 mass backdrop-filter GPU bloat!).
    ========================================================================== */
 html[data-theme-active="1"][data-has-wallpaper="1"] body {
+  background-image: none !important;
+}
+html[data-theme-active="1"][data-has-wallpaper="1"] body::before {
   background-image: var(--pf-wallpaper-bg) !important;
   background-size: cover !important;
   background-position: center !important;
-  background-attachment: fixed !important;
   background-repeat: no-repeat !important;
 }
 
 html[data-theme-active="1"][data-has-wallpaper="1"] .pf-main-sidebar {
   background-color: var(--pf-sidebar-glass, var(--pf-sidebar)) !important;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 
-html[data-theme-active="1"][data-has-wallpaper="1"]:not(.dark) main .bg-white:not(.pf-keep-dark):not(:hover):not(:focus) {
+html[data-theme-active="1"][data-has-wallpaper="1"]:not(.dark) .pf-workspace-shell > div > main .bg-white:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]) {
   background-color: var(--pf-card-glass, var(--pf-card));
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/60:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/70:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/80:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/90:not(:hover):not(:focus),
-html.dark[data-theme-active="1"][data-has-wallpaper="1"] main .dark\:bg-zinc-900\/95:not(:hover):not(:focus) {
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > main .dark\:bg-zinc-900:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/60:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/70:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/80:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/90:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-theme-active="1"][data-has-wallpaper="1"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/95:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]) {
   background-color: var(--pf-card-glass, var(--pf-card));
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 
 /* Harmonize ONLY the main app topbar over custom wallpapers (never dark FocusSanctuaryModal header!) */
@@ -415,15 +438,17 @@ html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar::before {
 }
 
 /* ==========================================================================
-   COLOROS-STYLE LIQUID GLASS (3 modes: off | subtle | extended)
-   Controlled via html[data-glass-mode] + --pf-glass-opacity & --pf-glass-blur
+   COLOROS 16 SILKY LIQUID GLASS (3 modes: off | subtle | extended)
+   - Real backdrop-filter runs ONLY on floating surfaces (<= 4 active layers,
+     capped <= 12px blur & <= 130% saturate for 60-120fps on mobile & desktop!)
+   - Extended mode renders Sidebar, Cards & Mèo Cam as zero-blur high-perf
+     translucent tinted glass + specular top highlight (0% GPU blur overhead)
    - Always places -webkit-backdrop-filter BEFORE backdrop-filter (LightningCSS safe)
-   - Zero will-change bloat; respects prefers-reduced-motion
    - NEVER touches FocusSanctuaryModal or .pf-keep-dark surfaces!
    ========================================================================== */
 .pf-liquid-glass:not(.pf-app-topbar) {
-  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
-  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
+  backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
   background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.84));
   background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-light-pct, 84%), transparent);
   box-shadow:
@@ -443,8 +468,8 @@ html[data-theme-active="1"][data-has-wallpaper="1"] .pf-app-topbar::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
-  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
+  backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
   background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.84));
   background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-light-pct, 84%), transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
@@ -526,11 +551,10 @@ html[data-glass-mode="off"] .pf-liquid-glass.pf-liquid-glass-dark {
   background-color: #131826 !important;
 }
 
-/* MODE: EXTENDED — extends Liquid Glass to Desktop Sidebar, Cards, Mèo Cam Bar & Modals
-   Strictly scoped away from .pf-keep-dark / FocusSanctuaryModal! */
+/* MODE: EXTENDED — Zero-blur high-perf translucent glass for Sidebar, Cards & Mèo Cam
+   (no backdrop-filter on content cards or buttons -> 60-120fps scrolling!).
+   Only active floating Modal (.pf-modal-panel) uses real backdrop-filter. */
 html[data-glass-mode="extended"] .pf-main-sidebar {
-  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
-  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
   background-color: rgba(248, 250, 252, var(--pf-glass-light-alpha, 0.74)) !important;
   background-color: color-mix(in srgb, var(--pf-sidebar, #f8fafc) var(--pf-glass-light-pct, 74%), transparent) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
@@ -542,32 +566,28 @@ html.dark[data-glass-mode="extended"] .pf-main-sidebar {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
-html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white\/95:not(.pf-keep-dark):not([data-no-glass]),
+html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]),
+html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white\/95:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
 html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .pf-pet-strip {
-  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
-  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
   background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.74));
   background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-light-pct, 74%), transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
 }
 
-html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
-html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/90:not(.pf-keep-dark):not([data-no-glass]),
-html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/80:not(.pf-keep-dark):not([data-no-glass]),
-html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/70:not(.pf-keep-dark):not([data-no-glass]),
-html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/60:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/90:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/80:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/70:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/60:not(button):not(a):not(input):not(select):not(textarea):not(.pf-keep-dark):not([data-no-glass]),
 html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .pf-pet-strip {
-  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
-  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
   background-color: rgba(17, 22, 34, var(--pf-glass-dark-alpha, 0.76));
   background-color: color-mix(in srgb, var(--pf-card, #18181b) var(--pf-glass-dark-pct, 76%), transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
-  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
-  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
+  -webkit-backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
+  backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%));
   background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.81));
   background-color: color-mix(in srgb, var(--pf-card, #ffffff) var(--pf-glass-popover-light-pct, 81%), transparent);
   box-shadow:
@@ -584,38 +604,36 @@ html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
 }
 
 /* ==========================================================================
-   TACTILE HOVER & PRESS FEEDBACK (Desktop hover isolated via @media hover)
-   Press: scale(0.97) in 90ms; release bounces smoothly in 160ms
+   TACTILE HOVER & PRESS FEEDBACK (ColorOS 16 Silky Smooth — zero box-shadow transitions!)
+   Press: scale(0.97) in 90ms; release springs smoothly in 160ms
    ========================================================================== */
 .pf-pressable,
 .pf-cta-lift,
 .pf-card-lift {
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 150ms ease,
-    border-color 160ms ease,
-    color 150ms ease,
-    box-shadow 160ms ease;
+    transform 160ms var(--pf-ease-spring),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
 }
 
 .pf-nav-item,
 .pf-topbar-btn {
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+    transform 160ms var(--pf-ease-spring),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
 }
 
-/* Subtle tactile press across workspace buttons (skips absolute-positioned icon buttons & switches) */
+/* Subtle tactile press across workspace buttons (GPU-only transform/opacity + fast tint) */
 .pf-workspace-shell button:not(:disabled):not(.absolute):not([role="switch"]):not([data-no-press]) {
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease,
-    box-shadow 160ms ease,
-    opacity 150ms ease;
+    transform 160ms var(--pf-ease-spring),
+    opacity 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
 }
 
 /* Desktop-only hover lift & border highlight — never sticks on touch screens */
@@ -623,7 +641,6 @@ html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
   .pf-btn-primary:hover:not(:disabled) {
     background-color: var(--pf-primary-hover);
     transform: translateY(-1px);
-    box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--pf-primary, #4f46e5) 48%, transparent);
   }
 
   .pf-btn-outline:hover:not(:disabled) {
@@ -632,17 +649,11 @@ html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
 
   .pf-cta-lift:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--pf-accent, var(--pf-primary, #4f46e5)) 44%, transparent);
   }
 
   .pf-card-lift:hover:not(:disabled) {
     transform: translateY(-1px);
     border-color: color-mix(in srgb, var(--pf-accent, var(--pf-primary, #4f46e5)) 48%, transparent);
-    box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.2);
-  }
-
-  html.dark .pf-card-lift:hover:not(:disabled) {
-    box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
   }
 
   .pf-topbar-btn:hover:not(:disabled) {
@@ -706,12 +717,10 @@ html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
 }
 
 /* ==========================================================================
-   GPU-COMPOSITED SILKY MICRO-ANIMATIONS (Linear / Apple-grade motion)
-   Uses only transform & opacity to guarantee 60fps with zero layout thrash
+   GPU-COMPOSITED SILKY MICRO-ANIMATIONS (ColorOS 16 Silky Smooth Motion)
+   Uses only transform & opacity to guarantee 60-120fps with zero layout thrash
+   (No global html scroll-behavior: smooth so rapid wheel/touch flicks stay crisp)
    ========================================================================== */
-html {
-  scroll-behavior: smooth;
-}
 
 /* View Transitions circular reveal for Light/Dark toggle */
 ::view-transition-old(root),
@@ -727,7 +736,7 @@ html {
 @keyframes pf-view-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -738,7 +747,7 @@ html {
 @keyframes pf-modal-enter {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.975);
+    transform: translate3d(0, 10px, 0) scale(0.97);
   }
   to {
     opacity: 1;
@@ -749,7 +758,7 @@ html {
 @keyframes pf-menu-enter {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translate3d(0, -4px, 0) scale(0.96);
   }
   to {
     opacity: 1;
@@ -779,14 +788,14 @@ html {
 }
 
 .pf-view-enter {
-  animation: pf-view-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pf-view-enter 180ms var(--pf-ease-fluid) backwards;
 }
 
 .pf-reveal {
   opacity: 0;
   transform: translate3d(0, 12px, 0);
-  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 220ms var(--pf-ease-fluid),
+    transform 220ms var(--pf-ease-fluid);
 }
 
 .pf-reveal.pf-reveal-visible {
@@ -795,15 +804,16 @@ html {
 }
 
 .pf-modal-enter {
-  animation: pf-modal-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pf-modal-enter 200ms var(--pf-ease-fluid) backwards;
 }
 
 .pf-menu-enter {
-  animation: pf-menu-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transform-origin: top right;
+  animation: pf-menu-enter 170ms var(--pf-ease-fluid) backwards;
 }
 
 .pf-task-pop {
-  animation: pf-task-pop 190ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: pf-task-pop 190ms var(--pf-ease-spring);
 }
 
 @keyframes pf-pet-bounce {
@@ -822,11 +832,11 @@ html {
 }
 
 .pf-pet-bounce {
-  animation: pf-pet-bounce 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: pf-pet-bounce 320ms var(--pf-ease-spring);
 }
 
 .pf-backdrop-fade {
-  animation: pf-backdrop-fade 160ms ease-out backwards;
+  animation: pf-backdrop-fade 150ms ease-out backwards;
 }
 
 @keyframes pf-cheer-float {
@@ -849,14 +859,13 @@ html {
 }
 
 .pf-cheer-float {
-  animation: pf-cheer-float 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pf-cheer-float 2.1s var(--pf-ease-fluid) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
-    scroll-behavior: auto;
-    --pf-glass-blur: 8px;
-    --pf-glass-saturate: 120%;
+    --pf-glass-blur: 6px;
+    --pf-glass-saturate: 110%;
   }
   ::view-transition-old(root),
   ::view-transition-new(root),

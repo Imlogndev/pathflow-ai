@@ -12,6 +12,8 @@ import {
   LIGHT_POPOVER_MIN_ALPHA,
   LIQUID_GLASS_STORAGE_KEY,
   loadLiquidGlassSettings,
+  MAX_GLASS_BLUR_PX,
+  MAX_GLASS_SATURATE_PCT,
   REDUCED_MOTION_MAX_BLUR_PX,
   saveLiquidGlassSettings,
 } from '../liquidGlass';
@@ -80,12 +82,16 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     expect(maxGlass.darkAlpha).toBe(0.56);
     expect(maxGlass.lightPopoverAlpha).toBeGreaterThanOrEqual(LIGHT_POPOVER_MIN_ALPHA);
     expect(maxGlass.darkPopoverAlpha).toBeGreaterThanOrEqual(DARK_POPOVER_MIN_ALPHA);
-    expect(maxGlass.blurPx).toBe(20);
+    expect(maxGlass.blurPx).toBeLessThanOrEqual(MAX_GLASS_BLUR_PX);
+    expect(maxGlass.blurPx).toBe(12);
+    expect(maxGlass.saturatePct).toBeLessThanOrEqual(MAX_GLASS_SATURATE_PCT);
+    expect(maxGlass.saturatePct).toBe(130);
 
     const preview85 = computeLiquidGlassVars({ mode: 'extended', transparency: 85 }, false);
     expect(preview85.lightAlpha).toBeGreaterThanOrEqual(0.52);
     expect(preview85.darkAlpha).toBeGreaterThanOrEqual(0.56);
-    expect(preview85.blurPx).toBe(18);
+    expect(preview85.blurPx).toBe(11);
+    expect(preview85.saturatePct).toBeLessThanOrEqual(130);
 
     const offGlass = computeLiquidGlassVars({ mode: 'off', transparency: 85 }, false);
     expect(offGlass.blurPx).toBe(0);
@@ -123,22 +129,38 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     expect(Number(props.get('--pf-glass-opacity'))).toBeGreaterThanOrEqual(0.56);
   });
 
-  it('enforces LightningCSS backdrop-filter order, zero will-change bloat, and FocusSanctuaryModal protection in CSS', () => {
+  it('eliminates GPU bottlenecks (no background-attachment: fixed, zero mass card blur, no hover/focus glass thrash) while protecting FocusSanctuaryModal', () => {
     const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-    expect(cssSrc).toContain('html[data-glass-mode="off"]');
-    expect(cssSrc).toContain('html[data-glass-mode="extended"] .pf-main-sidebar');
-    expect(cssSrc).toContain('html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark)');
-    expect(cssSrc).toContain('.pf-workspace-shell > div > main .pf-pet-strip');
-    expect(cssSrc).not.toContain('will-change:');
+    const cssNoComments = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(cssNoComments).not.toContain('background-attachment: fixed');
+    expect(cssNoComments).toContain('body::before');
+    expect(cssNoComments).toContain('transform: translateZ(0)');
+    expect(cssNoComments).toContain('html[data-glass-mode="off"]');
+    expect(cssNoComments).toContain('html[data-glass-mode="extended"] .pf-main-sidebar');
+    expect(cssNoComments).toContain('html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark)');
+    expect(cssNoComments).toContain('.pf-workspace-shell > div > main .pf-pet-strip');
+    expect(cssNoComments).not.toContain('will-change:');
 
-    // Every standard backdrop-filter inside glass rules must be preceded by -webkit-backdrop-filter
-    const glassSection = cssSrc.slice(
-      cssSrc.indexOf('COLOROS-STYLE LIQUID GLASS'),
-      cssSrc.indexOf('TACTILE HOVER & PRESS FEEDBACK')
+    // Extended mode cards & wallpaper cards must NEVER run backdrop-filter or :not(:hover):not(:focus)
+    const wallpaperAndGlassSection = cssSrc
+      .slice(
+        cssSrc.indexOf('CUSTOM WALLPAPER BACKDROP'),
+        cssSrc.indexOf('TACTILE HOVER & PRESS FEEDBACK')
+      )
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(wallpaperAndGlassSection).not.toContain(':not(:hover):not(:focus)');
+    expect(wallpaperAndGlassSection).toContain(':not(button):not(a):not(input)');
+
+    const extendedCardsBlock = cssNoComments.slice(
+      cssNoComments.indexOf('html[data-glass-mode="extended"] .pf-main-sidebar'),
+      cssNoComments.indexOf('html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark)')
     );
-    const webkitMatches = glassSection.match(/-webkit-backdrop-filter:/g) ?? [];
-    const stdMatches = glassSection.match(/\n\s+backdrop-filter:/g) ?? [];
-    expect(webkitMatches.length).toBeGreaterThanOrEqual(5);
+    expect(extendedCardsBlock).not.toContain('backdrop-filter');
+
+    // Every remaining real backdrop-filter inside glass rules must be preceded by -webkit-backdrop-filter
+    const webkitMatches = wallpaperAndGlassSection.match(/-webkit-backdrop-filter:/g) ?? [];
+    const stdMatches = wallpaperAndGlassSection.match(/\n\s+backdrop-filter:/g) ?? [];
+    expect(webkitMatches.length).toBeGreaterThanOrEqual(3);
     expect(stdMatches.length).toBe(webkitMatches.length);
 
     // FocusSanctuaryModal must remain isolated from modal/glass overrides

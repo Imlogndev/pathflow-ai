@@ -195,7 +195,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
             className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-900 ${statusMeta.dotClass}`}
           />
         </span>
-        <span className="hidden md:flex flex-col items-start leading-tight max-w-[110px]">
+        <span className="hidden md:flex flex-col items-start leading-tight max-w-[96px] xl:max-w-[116px] min-w-0">
           <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate w-full text-left">
             {account.displayName}
           </span>
@@ -210,7 +210,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
         <div
           role="menu"
           data-testid="avatar-dropdown-menu"
-          className="pf-menu-enter pf-liquid-glass absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 z-50 overflow-hidden"
+          className="pf-menu-enter pf-liquid-glass absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-16px)] rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 z-50 overflow-hidden"
         >
           {/* Account summary header */}
           <div className="px-3.5 py-3 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">

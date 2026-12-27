@@ -2675,7 +2675,7 @@ export function App() {
   };
 
   return (
-    <div className="pf-workspace-shell min-h-screen flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+    <div className="pf-workspace-shell min-h-screen w-full max-w-full overflow-x-clip flex bg-zinc-50/40 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <AmbientEffectOverlay mode={ambientOverlayMode} />
       <Sidebar
         account={activeAccount}
@@ -2714,7 +2714,7 @@ export function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Unified sticky topbar (Mobile + Desktop) — no transform so Avatar Menu right-0 never clips */}
-        <header className="pf-app-topbar pf-liquid-glass sticky top-0 z-30 pf-safe-top min-h-14 px-3 sm:px-6 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+        <header className="pf-app-topbar pf-liquid-glass sticky top-0 z-30 pf-safe-top w-full max-w-full min-h-14 px-3 sm:px-5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"

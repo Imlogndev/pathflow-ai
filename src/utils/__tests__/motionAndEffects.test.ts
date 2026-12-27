@@ -202,16 +202,33 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
 
   it('applies Selective Liquid Glass strictly to the 4 floating surfaces, isolates hover to @media (hover: hover), disables scale/translate under reduced-motion, and never touches FocusSanctuaryModal header', () => {
     const cssSrc = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const cssNoComments = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(cssNoComments).toContain('--pf-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1)');
+    expect(cssNoComments).toContain('--pf-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1)');
+    expect(cssNoComments).not.toContain('scroll-behavior: smooth');
+    expect(cssNoComments).toContain('overflow-x: clip');
+    expect(cssNoComments).toContain('transform-origin: top right');
+    expect(cssNoComments).toContain('pf-view-enter 180ms var(--pf-ease-fluid)');
+    expect(cssNoComments).toContain('pf-modal-enter 200ms var(--pf-ease-fluid)');
+    expect(cssNoComments).toContain('pf-menu-enter 170ms var(--pf-ease-fluid)');
+
+    // Button/card tactile transitions must never animate expensive box-shadow
+    const tactileBlock = cssNoComments.slice(
+      cssNoComments.indexOf('.pf-pressable,'),
+      cssNoComments.indexOf('.pf-safe-top')
+    );
+    expect(tactileBlock).not.toContain('box-shadow');
+
     expect(cssSrc).toContain('.pf-liquid-glass');
-    expect(cssSrc).toContain('blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%))');
+    expect(cssSrc).toContain('blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%))');
     // Standard backdrop-filter must come AFTER -webkit-backdrop-filter so LightningCSS keeps both
     expect(
       cssSrc.indexOf(
-        '-webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%))'
+        '-webkit-backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%))'
       )
     ).toBeLessThan(
       cssSrc.indexOf(
-        '\n  backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%))'
+        '\n  backdrop-filter: blur(var(--pf-glass-blur, 9px)) saturate(var(--pf-glass-saturate, 120%))'
       )
     );
     expect(cssSrc).toContain('.pf-app-topbar.pf-liquid-glass::before');
