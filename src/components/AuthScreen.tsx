@@ -577,7 +577,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   aria-label={`Giao diện ${item.label}`}
                   aria-pressed={active}
                   onClick={() => handleSelectExternalVibe(item.id)}
-                  className="min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-all"
+                  className="min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-[transform,opacity,background-color,border-color]"
                   style={
                     active
                       ? { backgroundColor: vibe.accent, color: vibe.accentFg }
@@ -624,7 +624,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   setError('');
                   setInfoMessage('');
                 }}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity,background-color,border-color]"
                 style={
                   mode === 'login'
                     ? { backgroundColor: vibe.card, color: vibe.text, boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }
@@ -642,7 +642,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   setError('');
                   setInfoMessage('');
                 }}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity,background-color,border-color]"
                 style={
                   mode === 'register'
                     ? { backgroundColor: vibe.card, color: vibe.text, boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }
@@ -735,7 +735,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     ? 'Đăng nhập bằng Google đang tạm bảo trì'
                     : 'Tiếp tục với Google'
                 }
-                className="w-full h-12 px-4 rounded-xl border shadow-2xs transition-all flex items-center justify-center gap-2.5 disabled:opacity-65 disabled:cursor-not-allowed hover:brightness-95"
+                className="w-full h-12 px-4 rounded-xl border shadow-2xs transition-[transform,opacity,background-color,border-color] flex items-center justify-center gap-2.5 disabled:opacity-65 disabled:cursor-not-allowed hover:brightness-95"
                 style={{
                   backgroundColor: vibe.card,
                   borderColor: vibe.border,
@@ -845,7 +845,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 h-12 rounded-xl text-xs font-bold transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60 hover:brightness-95"
+                  className="flex-1 h-12 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color] inline-flex items-center justify-center gap-2 disabled:opacity-60 hover:brightness-95"
                   style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -958,7 +958,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="submit"
                 data-testid="auth-login-submit"
                 disabled={submitting}
-                className="w-full h-12 rounded-xl text-sm font-bold shadow-md disabled:opacity-60 transition-all flex items-center justify-center gap-2 hover:brightness-95"
+                className="w-full h-12 rounded-xl text-sm font-bold shadow-md disabled:opacity-60 transition-[transform,opacity,background-color,border-color] flex items-center justify-center gap-2 hover:brightness-95"
                 style={{
                   backgroundColor: vibe.accent,
                   color: vibe.accentFg,
@@ -1114,7 +1114,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         key={m}
                         type="button"
                         onClick={() => setRegUserMode(m)}
-                        className="min-h-[44px] p-2.5 rounded-xl border text-left transition-all"
+                        className="min-h-[44px] p-2.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color]"
                         style={
                           selected
                             ? { backgroundColor: vibe.accentSoft, borderColor: vibe.accent }
@@ -1154,7 +1154,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             style === 'study-first' ? 3 : style === 'balanced' ? 4 : 6
                           );
                         }}
-                        className="min-h-[44px] p-2.5 rounded-xl border text-left transition-all"
+                        className="min-h-[44px] p-2.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color]"
                         style={
                           selected
                             ? { backgroundColor: vibe.accentSoft, borderColor: vibe.accent }
@@ -1275,7 +1275,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="submit"
                 data-testid="auth-reg-submit"
                 disabled={submitting}
-                className="w-full h-12 rounded-xl text-sm font-bold shadow-md disabled:opacity-60 transition-all flex items-center justify-center gap-2 hover:brightness-95"
+                className="w-full h-12 rounded-xl text-sm font-bold shadow-md disabled:opacity-60 transition-[transform,opacity,background-color,border-color] flex items-center justify-center gap-2 hover:brightness-95"
                 style={{
                   backgroundColor: vibe.accent,
                   color: vibe.accentFg,
@@ -1296,7 +1296,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="button"
                 data-testid="auth-guest-mode-btn"
                 onClick={onEnterGuestMode}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all hover:brightness-95"
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-[transform,opacity,background-color,border-color] hover:brightness-95"
                 style={{
                   backgroundColor: vibe.card,
                   borderColor: vibe.border,

@@ -274,7 +274,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                     <div className="h-1 rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${accent.dot} transition-all duration-300`}
+                        className={`h-full rounded-full ${accent.dot} transition-[width] duration-300`}
                         style={{ width: `${stats.percent}%` }}
                       />
                     </div>

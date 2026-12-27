@@ -39,7 +39,7 @@ export const DARK_GLASS_MIN_ALPHA = 0.56;
 export const LIGHT_POPOVER_MIN_ALPHA = 0.64;
 export const DARK_POPOVER_MIN_ALPHA = 0.66;
 export const MAX_GLASS_BLUR_PX = 12;
-export const MAX_GLASS_SATURATE_PCT = 130;
+export const MAX_GLASS_SATURATE_PCT = 125;
 export const REDUCED_MOTION_MAX_BLUR_PX = 6;
 
 const LIGHT_MAX_ALPHA = 0.96;
@@ -117,7 +117,7 @@ export function computeLiquidGlassVars(
     : normalBlurPx;
   const saturatePct = reducedMotion
     ? 110
-    : Math.min(MAX_GLASS_SATURATE_PCT, Math.round(110 + t * 20)); // 110%..130% (120% at 50%, 127% at 85%)
+    : Math.min(MAX_GLASS_SATURATE_PCT, Math.round(110 + t * 15)); // 110%..125% (118% at 50%, 123% at 85%)
 
   return {
     mode: normalized.mode,

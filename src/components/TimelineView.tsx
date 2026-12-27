@@ -612,7 +612,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('day')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity,background-color,border-color] ${
                 viewMode === 'day'
                   ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-2xs'
                   : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -624,7 +624,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('week')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity,background-color,border-color] ${
                 viewMode === 'week'
                   ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-2xs'
                   : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -949,7 +949,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 key={dk}
                 type="button"
                 onClick={() => onChangeDate(dk)}
-                className={`py-2 px-1 sm:px-2 rounded-2xl border text-center transition-all active:scale-[0.98] ${
+                className={`py-2 px-1 sm:px-2 rounded-2xl border text-center transition-[transform,opacity,background-color,border-color] active:scale-[0.98] ${
                   isSelected
                     ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm'
                     : isToday
@@ -1018,7 +1018,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 key={pf.id}
                 type="button"
                 onClick={() => setPillarFilter(pf.id)}
-                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-[transform,opacity,background-color,border-color] ${
                   active
                     ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-2xs'
                     : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -1113,7 +1113,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                           <div
                             key={b.id}
                             onClick={() => onEditBlock(b)}
-                            className={`relative rounded-xl border p-3 transition-all ${cat.cardBg} ${cat.cardBorder} ${
+                            className={`relative rounded-xl border p-3 transition-[transform,opacity,background-color,border-color] ${cat.cardBg} ${cat.cardBorder} ${
                               b.completed ? 'opacity-55' : ''
                             }`}
                           >
@@ -1272,7 +1272,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                                 setDragOverDate(null);
                               }}
                               onClick={() => onEditBlock(b)}
-                              className={`relative rounded-xl border p-2.5 cursor-grab active:cursor-grabbing transition-all hover:shadow-sm ${cat.cardBg} ${cat.cardBorder} ${
+                              className={`relative rounded-xl border p-2.5 cursor-grab active:cursor-grabbing transition-[transform,opacity,background-color,border-color] hover:shadow-sm ${cat.cardBg} ${cat.cardBorder} ${
                                 b.completed ? 'opacity-55' : ''
                               }`}
                             >
@@ -1343,7 +1343,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           <div
             className={`${
               showBacklog ? 'lg:col-span-8' : 'lg:col-span-12'
-            } rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden transition-all`}
+            } rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-xs overflow-hidden transition-[transform,opacity,background-color,border-color]`}
           >
             {showDragHint && (
               <div className="px-3.5 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">

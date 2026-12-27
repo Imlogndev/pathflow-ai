@@ -85,13 +85,13 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     expect(maxGlass.blurPx).toBeLessThanOrEqual(MAX_GLASS_BLUR_PX);
     expect(maxGlass.blurPx).toBe(12);
     expect(maxGlass.saturatePct).toBeLessThanOrEqual(MAX_GLASS_SATURATE_PCT);
-    expect(maxGlass.saturatePct).toBe(130);
+    expect(maxGlass.saturatePct).toBe(125);
 
     const preview85 = computeLiquidGlassVars({ mode: 'extended', transparency: 85 }, false);
     expect(preview85.lightAlpha).toBeGreaterThanOrEqual(0.52);
     expect(preview85.darkAlpha).toBeGreaterThanOrEqual(0.56);
     expect(preview85.blurPx).toBe(11);
-    expect(preview85.saturatePct).toBeLessThanOrEqual(130);
+    expect(preview85.saturatePct).toBeLessThanOrEqual(125);
 
     const offGlass = computeLiquidGlassVars({ mode: 'off', transparency: 85 }, false);
     expect(offGlass.blurPx).toBe(0);

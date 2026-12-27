@@ -275,5 +275,21 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     );
     expect(sanctuarySrc).not.toContain('pf-liquid-glass');
     expect(sanctuarySrc).not.toContain('pf-app-topbar');
+
+    // Core interactive components must never use transition-all (prevents layout/paint thrash)
+    const auditedComponents = [
+      'src/components/Sidebar.tsx',
+      'src/components/TopRightAccountBar.tsx',
+      'src/components/OverviewView.tsx',
+      'src/components/TimelineView.tsx',
+      'src/components/FocusRoomHubView.tsx',
+      'src/components/LandingPage.tsx',
+      'src/components/AuthScreen.tsx',
+      'src/components/Modal.tsx',
+    ];
+    for (const relPath of auditedComponents) {
+      const src = readFileSync(resolve(process.cwd(), relPath), 'utf8');
+      expect(src, `${relPath} should not use transition-all`).not.toContain('transition-all');
+    }
   });
 });

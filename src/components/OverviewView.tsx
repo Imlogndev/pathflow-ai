@@ -1034,7 +1034,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         onClick={() =>
                           onOpenSanctuary(block.title, block.durationMinutes)
                         }
-                        className="opacity-95 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus:opacity-100 min-h-[36px] min-w-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-all inline-flex items-center justify-center gap-1 shrink-0"
+                        className="opacity-95 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus:opacity-100 min-h-[36px] min-w-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-[transform,opacity,background-color,border-color] inline-flex items-center justify-center gap-1 shrink-0"
                         title="Vào Phòng Focus Đắm Chìm cho khung giờ này"
                         aria-label={`Tập trung cho ${block.title}`}
                       >
@@ -1056,7 +1056,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onOpenSrsReview}
-              className="p-3.5 rounded-2xl border border-violet-200/80 dark:border-violet-500/25 bg-gradient-to-br from-violet-50/80 to-white dark:from-violet-950/30 dark:to-zinc-900/80 hover:border-violet-300 dark:hover:border-violet-500/50 text-left transition-all shadow-2xs"
+              className="p-3.5 rounded-2xl border border-violet-200/80 dark:border-violet-500/25 bg-gradient-to-br from-violet-50/80 to-white dark:from-violet-950/30 dark:to-zinc-900/80 hover:border-violet-300 dark:hover:border-violet-500/50 text-left transition-[transform,opacity,background-color,border-color] shadow-2xs"
             >
               <div className="flex items-center justify-between">
                 <Brain className="w-4 h-4 text-violet-600 dark:text-violet-400" />
@@ -1075,7 +1075,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('ai-coach')}
-              className="p-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-500/25 bg-gradient-to-br from-indigo-50/80 to-white dark:from-indigo-950/30 dark:to-zinc-900/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 text-left transition-all shadow-2xs"
+              className="p-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-500/25 bg-gradient-to-br from-indigo-50/80 to-white dark:from-indigo-950/30 dark:to-zinc-900/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 text-left transition-[transform,opacity,background-color,border-color] shadow-2xs"
             >
               <div className="flex items-center justify-between">
                 <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -1158,7 +1158,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
                       <div className="h-1.5 w-full rounded-full bg-zinc-200/70 dark:bg-zinc-800 overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${accent.bar} transition-all duration-300`}
+                          className={`h-full rounded-full ${accent.bar} transition-[width] duration-300`}
                           style={{ width: `${stats.percent}%` }}
                         />
                       </div>

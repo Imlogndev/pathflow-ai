@@ -608,7 +608,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   aria-pressed={active}
                   data-testid={`landing-vibe-btn-${item.id}`}
                   onClick={() => handleSelectExternalVibe(item.id)}
-                  className="min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-all whitespace-nowrap"
+                  className="min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-[transform,opacity,background-color,border-color] whitespace-nowrap"
                   style={
                     active
                       ? { backgroundColor: vibe.accent, color: vibe.accentFg }
@@ -634,7 +634,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => (onStartGuestWizard ? onStartGuestWizard() : onOpenAuth('register'))}
-              className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all active:scale-[0.98] inline-flex items-center gap-1.5 whitespace-nowrap hover:brightness-95"
+              className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-[transform,opacity,background-color,border-color] active:scale-[0.98] inline-flex items-center gap-1.5 whitespace-nowrap hover:brightness-95"
               style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
             >
               <span className="sm:hidden">Dùng thử</span>
@@ -669,7 +669,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   aria-pressed={active}
                   data-testid={`landing-vibe-mobile-btn-${item.id}`}
                   onClick={() => handleSelectExternalVibe(item.id)}
-                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-full text-sm font-bold inline-flex items-center justify-center gap-1 transition-all"
+                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-full text-sm font-bold inline-flex items-center justify-center gap-1 transition-[transform,opacity,background-color,border-color]"
                   style={
                     active
                       ? { backgroundColor: vibe.accent, color: vibe.accentFg }
@@ -736,7 +736,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     data-testid="landing-hero-guest-cta"
                     onClick={onStartGuestWizard}
-                    className="h-12 px-5 rounded-2xl text-xs sm:text-[13px] font-bold shadow-md transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 whitespace-nowrap hover:brightness-95"
+                    className="h-12 px-5 rounded-2xl text-xs sm:text-[13px] font-bold shadow-md transition-[transform,opacity,background-color,border-color] active:scale-[0.98] inline-flex items-center justify-center gap-2 whitespace-nowrap hover:brightness-95"
                     style={{
                       backgroundColor: vibe.accent,
                       color: vibe.accentFg,
@@ -751,7 +751,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   type="button"
                   data-testid="landing-hero-register-cta"
                   onClick={() => onOpenAuth('register')}
-                  className="h-12 px-5 rounded-2xl text-sm font-semibold border transition-all inline-flex items-center justify-center gap-1.5 shrink-0 hover:brightness-95"
+                  className="h-12 px-5 rounded-2xl text-sm font-semibold border transition-[transform,opacity,background-color,border-color] inline-flex items-center justify-center gap-1.5 shrink-0 hover:brightness-95"
                   style={{
                     backgroundColor: vibe.card,
                     borderColor: vibe.border,
@@ -875,7 +875,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             aria-pressed={active}
                             data-testid={`hero-room-vibe-${opt.id}`}
                             onClick={() => setHeroRoomVibeId(opt.id)}
-                            className="min-h-[32px] px-2.5 py-1 rounded-full text-[11px] font-bold transition-all whitespace-nowrap"
+                            className="min-h-[32px] px-2.5 py-1 rounded-full text-[11px] font-bold transition-[transform,opacity,background-color,border-color] whitespace-nowrap"
                             style={
                               active
                                 ? { backgroundColor: '#FFFFFF', color: '#102119' }
@@ -1279,7 +1279,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       aria-selected={active}
                       data-testid={`landing-preview-tab-${t.id}`}
                       onClick={() => setShowcaseTab(t.id)}
-                      className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all"
+                      className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color]"
                       style={
                         active
                           ? { backgroundColor: vibe.accent, color: vibe.accentFg }
@@ -1344,7 +1344,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             key={id}
                             type="button"
                             onClick={() => setScenario(id)}
-                            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all"
+                            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-[transform,opacity,background-color,border-color]"
                             style={
                               active
                                 ? {
@@ -1369,7 +1369,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       {curScenario.blocks.map((b) => (
                         <div
                           key={`${scenario}-${b.time}`}
-                          className="relative rounded-xl border p-3 pl-4 flex items-center justify-between gap-3 transition-all"
+                          className="relative rounded-xl border p-3 pl-4 flex items-center justify-between gap-3 transition-[transform,opacity,background-color,border-color]"
                           style={{ backgroundColor: vibe.cardMuted, borderColor: vibe.border }}
                         >
                           <div
@@ -1455,7 +1455,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 strokeLinecap="round"
                                 strokeDasharray={circ}
                                 strokeDashoffset={circ * (1 - ring.p / 100)}
-                                className="transition-all duration-500"
+                                className="transition-[stroke-dashoffset,stroke] duration-500"
                               />
                             </g>
                           );
@@ -1529,7 +1529,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <button
                         type="button"
                         onClick={onStartGuestWizard}
-                        className="w-full h-12 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all hover:brightness-95"
+                        className="w-full h-12 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-[transform,opacity,background-color,border-color] hover:brightness-95"
                         style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
                       >
                         <span>Thử thả PDF của bạn (2 lượt AI miễn phí)</span>
@@ -1625,7 +1625,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                   type="button"
                                   data-testid={`preview-sm2-${r.id}-btn`}
                                   onClick={() => setSm2Rating(r.id)}
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all"
+                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-[transform,opacity,background-color,border-color]"
                                   style={
                                     active
                                       ? {
@@ -1679,7 +1679,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       ).map((s) => (
                         <div
                           key={s.day}
-                          className="p-3 rounded-xl border space-y-1 transition-all"
+                          className="p-3 rounded-xl border space-y-1 transition-[transform,opacity,background-color,border-color]"
                           style={
                             s.highlight
                               ? {
@@ -1735,7 +1735,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             key={item.id}
                             type="button"
                             onClick={() => setPreviewVibeId(item.id)}
-                            className="min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-bold border transition-all"
+                            className="min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-bold border transition-[transform,opacity,background-color,border-color]"
                             style={
                               selected
                                 ? { backgroundColor: '#FFFFFF', color: '#102119', borderColor: '#FFFFFF' }
@@ -1831,7 +1831,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 aria-pressed={active}
                                 data-testid={`preview-tree-color-${sw.name}`}
                                 onClick={() => setDemoTreeColor(sw.hex)}
-                                className="min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1.5 transition-all"
+                                className="min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color]"
                                 style={
                                   active
                                     ? { backgroundColor: '#FFFFFF', color: '#102119', borderColor: '#FFFFFF' }
@@ -1869,7 +1869,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 aria-pressed={active}
                                 data-testid={`preview-tree-ornament-${orn.id}`}
                                 onClick={() => setDemoOrnament(orn.id)}
-                                className="min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all"
+                                className="min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-[transform,opacity,background-color,border-color]"
                                 style={
                                   active
                                     ? { backgroundColor: '#FBBF24', color: '#102119', borderColor: '#FCD34D' }
@@ -2139,7 +2139,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => (onStartGuestWizard ? onStartGuestWizard() : onOpenAuth('register'))}
-                  className="w-full h-12 rounded-xl text-xs font-bold transition-all hover:brightness-95"
+                  className="w-full h-12 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color] hover:brightness-95"
                   style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
                 >
                   Bắt đầu miễn phí ngay
@@ -2241,7 +2241,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       />
                     </button>
                     <div
-                      className={`grid transition-all duration-200 ease-out ${
+                      className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
                         isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                       }`}
                     >
@@ -2285,7 +2285,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => (onStartGuestWizard ? onStartGuestWizard() : onOpenAuth('register'))}
-                  className="w-full sm:w-auto h-12 px-7 rounded-2xl text-sm font-bold shadow-lg transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 hover:brightness-95"
+                  className="w-full sm:w-auto h-12 px-7 rounded-2xl text-sm font-bold shadow-lg transition-[transform,opacity,background-color,border-color] active:scale-[0.98] inline-flex items-center justify-center gap-2 hover:brightness-95"
                   style={{ backgroundColor: vibe.accent, color: vibe.accentFg }}
                 >
                   <Zap className="w-4 h-4" />
