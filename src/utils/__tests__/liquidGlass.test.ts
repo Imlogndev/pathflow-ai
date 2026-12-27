@@ -128,7 +128,7 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     expect(cssSrc).toContain('html[data-glass-mode="off"]');
     expect(cssSrc).toContain('html[data-glass-mode="extended"] .pf-main-sidebar');
     expect(cssSrc).toContain('html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark)');
-    expect(cssSrc).toContain('main .pf-pet-strip');
+    expect(cssSrc).toContain('.pf-workspace-shell > div > main .pf-pet-strip');
     expect(cssSrc).not.toContain('will-change:');
 
     // Every standard backdrop-filter inside glass rules must be preceded by -webkit-backdrop-filter

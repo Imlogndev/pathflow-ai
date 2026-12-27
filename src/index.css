@@ -542,9 +542,9 @@ html.dark[data-glass-mode="extended"] .pf-main-sidebar {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-html[data-glass-mode="extended"]:not(.dark) main .bg-white:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
-html[data-glass-mode="extended"]:not(.dark) main .bg-white\/95:not(.pf-keep-dark):not([data-no-glass]),
-html[data-glass-mode="extended"]:not(.dark) main .pf-pet-strip {
+html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
+html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .bg-white\/95:not(.pf-keep-dark):not([data-no-glass]),
+html[data-glass-mode="extended"]:not(.dark) .pf-workspace-shell > div > main .pf-pet-strip {
   -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
   backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
   background-color: rgba(255, 255, 255, var(--pf-glass-light-alpha, 0.74));
@@ -552,12 +552,12 @@ html[data-glass-mode="extended"]:not(.dark) main .pf-pet-strip {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
-html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/90:not(.pf-keep-dark):not([data-no-glass]),
-html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/80:not(.pf-keep-dark):not([data-no-glass]),
-html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/70:not(.pf-keep-dark):not([data-no-glass]),
-html.dark[data-glass-mode="extended"] main .dark\:bg-zinc-900\/60:not(.pf-keep-dark):not([data-no-glass]),
-html.dark[data-glass-mode="extended"] main .pf-pet-strip {
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900:not(.pf-keep-dark):not(.pf-liquid-glass):not([data-no-glass]):not(:hover):not(:focus),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/90:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/80:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/70:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .dark\:bg-zinc-900\/60:not(.pf-keep-dark):not([data-no-glass]),
+html.dark[data-glass-mode="extended"] .pf-workspace-shell > div > main .pf-pet-strip {
   -webkit-backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
   backdrop-filter: blur(var(--pf-glass-blur, 14px)) saturate(var(--pf-glass-saturate, 150%));
   background-color: rgba(17, 22, 34, var(--pf-glass-dark-alpha, 0.76));
