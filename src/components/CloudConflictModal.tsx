@@ -28,13 +28,13 @@ export const CloudConflictModal: React.FC<CloudConflictModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="pf-backdrop-fade fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cloud-conflict-title"
       data-testid="cloud-conflict-modal"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-amber-300/60 bg-white p-5 shadow-2xl dark:border-amber-700/60 dark:bg-slate-900">
+      <div className="pf-modal-enter pf-modal-panel w-full max-w-lg rounded-2xl border border-amber-300/60 bg-white p-5 shadow-2xl dark:border-amber-700/60 dark:bg-slate-900">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
             <AlertTriangle className="h-5 w-5" />

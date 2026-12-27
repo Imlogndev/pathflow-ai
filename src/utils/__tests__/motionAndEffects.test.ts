@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   loadAmbientOverlayMode,
@@ -276,20 +276,35 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     expect(sanctuarySrc).not.toContain('pf-liquid-glass');
     expect(sanctuarySrc).not.toContain('pf-app-topbar');
 
-    // Core interactive components must never use transition-all (prevents layout/paint thrash)
-    const auditedComponents = [
-      'src/components/Sidebar.tsx',
-      'src/components/TopRightAccountBar.tsx',
-      'src/components/OverviewView.tsx',
-      'src/components/TimelineView.tsx',
-      'src/components/FocusRoomHubView.tsx',
-      'src/components/LandingPage.tsx',
-      'src/components/AuthScreen.tsx',
-      'src/components/Modal.tsx',
-    ];
-    for (const relPath of auditedComponents) {
-      const src = readFileSync(resolve(process.cwd(), relPath), 'utf8');
-      expect(src, `${relPath} should not use transition-all`).not.toContain('transition-all');
+    // Custom fixed inset-0 drawer & modals must use Silky Smooth glass + animations
+    const sidebarSrc = readFileSync(resolve(process.cwd(), 'src/components/Sidebar.tsx'), 'utf8');
+    expect(sidebarSrc).toContain('pf-drawer-enter pf-mobile-drawer pf-liquid-glass');
+    expect(sidebarSrc).toContain('pf-backdrop-fade');
+    expect(sidebarSrc).not.toContain('pf-safe-bottom bg-zinc-50 dark:bg-zinc-950');
+
+    for (const modalFile of [
+      'src/components/CommandPaletteModal.tsx',
+      'src/components/PetCompanionModal.tsx',
+      'src/components/ShareStudyPackModal.tsx',
+      'src/components/CloudConflictModal.tsx',
+      'src/components/GuestCarryoverModal.tsx',
+    ]) {
+      const mSrc = readFileSync(resolve(process.cwd(), modalFile), 'utf8');
+      expect(mSrc, `${modalFile} needs pf-backdrop-fade`).toContain('pf-backdrop-fade');
+      expect(mSrc, `${modalFile} needs pf-modal-enter pf-modal-panel`).toContain(
+        'pf-modal-enter pf-modal-panel'
+      );
+    }
+
+    // ZERO transition-all across ALL components in src/components/*.tsx (prevents layout/paint thrash)
+    const componentsDir = resolve(process.cwd(), 'src/components');
+    const componentFiles = readdirSync(componentsDir).filter((f) => f.endsWith('.tsx'));
+    expect(componentFiles.length).toBeGreaterThanOrEqual(30);
+    for (const file of componentFiles) {
+      const src = readFileSync(resolve(componentsDir, file), 'utf8');
+      expect(src, `src/components/${file} should not use transition-all`).not.toContain(
+        'transition-all'
+      );
     }
   });
 });

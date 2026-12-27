@@ -390,7 +390,7 @@ export const OverviewPlaygroundMode: React.FC<OverviewPlaygroundModeProps> = ({
 
               <div className="h-2 rounded-full bg-violet-100 dark:bg-violet-950 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 transition-[width] duration-500"
                   style={{ width: `${timerProgressPct}%` }}
                 />
               </div>
@@ -442,7 +442,7 @@ export const OverviewPlaygroundMode: React.FC<OverviewPlaygroundModeProps> = ({
               type="button"
               data-testid="playground-primary-start-btn"
               onClick={handleStartInlineFocus}
-              className="w-full sm:w-auto sm:min-w-[300px] min-h-[52px] px-7 py-3.5 rounded-2xl bg-violet-600 hover:bg-violet-700 active:scale-[0.99] text-white text-sm sm:text-base font-bold shadow-lg shadow-violet-600/25 inline-flex items-center justify-center gap-2.5 transition-all"
+              className="w-full sm:w-auto sm:min-w-[300px] min-h-[52px] px-7 py-3.5 rounded-2xl bg-violet-600 hover:bg-violet-700 active:scale-[0.99] text-white text-sm sm:text-base font-bold shadow-lg shadow-violet-600/25 inline-flex items-center justify-center gap-2.5 transition-[transform,opacity,background-color,border-color]"
             >
               <Play className="w-5 h-5 fill-current" />
               <span>Bắt đầu học ngay ({focusNow.durationMinutes} phút)</span>

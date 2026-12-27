@@ -130,7 +130,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             return (
               <div
                 key={tier.id}
-                className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-all ${
+                className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-[transform,opacity,background-color,border-color] ${
                   isSelected
                     ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/25 ring-1 ring-indigo-500/30'
                     : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60'

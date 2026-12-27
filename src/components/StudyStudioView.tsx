@@ -739,7 +739,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                 return (
                   <div
                     key={pack.id}
-                    className={`group rounded-xl border p-3 transition-all cursor-pointer ${
+                    className={`group rounded-xl border p-3 transition-[transform,opacity,background-color,border-color] cursor-pointer ${
                       isSelected
                         ? 'border-indigo-400 dark:border-indigo-500/60 bg-indigo-50/70 dark:bg-indigo-500/15 shadow-2xs'
                         : 'border-zinc-200/75 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 hover:border-zinc-300 dark:hover:border-zinc-700'
@@ -1211,7 +1211,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                         key={t.id}
                         type="button"
                         onClick={() => setStudioTab(t.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] ${
                           active
                             ? 'bg-indigo-600 text-white shadow-2xs'
                             : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
@@ -1680,7 +1680,7 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setCardFlipped((f) => !f)}
-                              className={`w-full min-h-[210px] p-6 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+                              className={`w-full min-h-[210px] p-6 rounded-2xl border text-left flex flex-col justify-between transition-[transform,opacity,background-color,border-color] ${
                                 cardFlipped
                                   ? 'border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-br from-emerald-50/80 to-white dark:from-emerald-950/30 dark:to-zinc-900'
                                   : 'border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/60 to-white dark:from-indigo-950/25 dark:to-zinc-900'

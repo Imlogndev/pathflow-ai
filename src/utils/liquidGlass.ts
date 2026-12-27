@@ -29,7 +29,7 @@ export interface ComputedLiquidGlassVars {
 export const LIQUID_GLASS_STORAGE_KEY = 'pathflow_liquid_glass_v1';
 
 export const DEFAULT_LIQUID_GLASS_SETTINGS: LiquidGlassSettings = {
-  mode: 'subtle',
+  mode: 'extended',
   transparency: 50,
 };
 

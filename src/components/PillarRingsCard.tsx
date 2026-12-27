@@ -104,7 +104,7 @@ export const PillarRingsCard: React.FC<PillarRingsCardProps> = ({
                     strokeLinecap="round"
                     strokeDasharray={circ}
                     strokeDashoffset={offset}
-                    className="transition-all duration-700"
+                    className="transition-[stroke-dashoffset,stroke] duration-700"
                   />
                 </g>
               );
@@ -141,7 +141,7 @@ export const PillarRingsCard: React.FC<PillarRingsCardProps> = ({
                 </div>
                 <div className="h-1 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-500"
+                    className="h-full rounded-full transition-[width] duration-500"
                     style={{
                       width: `${Math.max(5, pct)}%`,
                       backgroundColor: ring.color,

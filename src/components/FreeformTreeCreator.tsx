@@ -137,7 +137,7 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
                   key={tr.id}
                   type="button"
                   onClick={() => updateDesign({ trunkStyle: tr.id })}
-                  className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-all ${
+                  className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-[transform,opacity,background-color,border-color] ${
                     design.trunkStyle === tr.id
                       ? 'border-amber-300 bg-amber-300/20 text-white'
                       : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -160,7 +160,7 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
                   key={cn.id}
                   type="button"
                   onClick={() => updateDesign({ canopyStyle: cn.id })}
-                  className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-all ${
+                  className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-[transform,opacity,background-color,border-color] ${
                     design.canopyStyle === cn.id
                       ? 'border-amber-300 bg-amber-300/20 text-white'
                       : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -360,7 +360,7 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
                 key={st.kind}
                 type="button"
                 onClick={() => setActiveSticker(st.kind)}
-                className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-all ${
+                className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] ${
                   activeSticker === st.kind
                     ? 'border-amber-300 bg-amber-300/25 text-white'
                     : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -430,7 +430,7 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
             type="button"
             onClick={handleRandomize}
             disabled={!unlocked}
-            className="px-3 py-1.5 rounded-full text-xs font-bold bg-white/12 hover:bg-white/20 border border-white/20 text-amber-100 backdrop-blur-md inline-flex items-center gap-1.5 transition-all disabled:opacity-50"
+            className="px-3 py-1.5 rounded-full text-xs font-bold bg-white/12 hover:bg-white/20 border border-white/20 text-amber-100 backdrop-blur-md inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] disabled:opacity-50"
           >
             <Dices className="w-3.5 h-3.5 text-amber-300" />
             <span>Gieo ngẫu nhiên</span>
@@ -440,7 +440,7 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
             <button
               type="button"
               onClick={onLaunchFocus}
-              className="px-4 py-1.5 rounded-full text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white shadow-lg shadow-rose-500/30 inline-flex items-center gap-1.5 transition-all"
+              className="px-4 py-1.5 rounded-full text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white shadow-lg shadow-rose-500/30 inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color]"
             >
               <Play className="w-3 h-3 fill-current" />
               <span>Học Focus với cây này →</span>

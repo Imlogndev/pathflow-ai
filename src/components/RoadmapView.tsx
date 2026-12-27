@@ -709,7 +709,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 </div>
                 <div className="h-2 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${accent.bar} transition-all duration-300`}
+                    className={`h-full rounded-full ${accent.bar} transition-[width] duration-300`}
                     style={{ width: `${stats.percent}%` }}
                   />
                 </div>

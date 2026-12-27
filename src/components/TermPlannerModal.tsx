@@ -225,7 +225,7 @@ export const TermPlannerModal: React.FC<TermPlannerModalProps> = ({
                   key={proto.id}
                   type="button"
                   onClick={() => setStudyMethod(proto.id)}
-                  className={`p-3 rounded-xl border text-left transition-all ${
+                  className={`p-3 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] ${
                     active
                       ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15 ring-1 ring-indigo-500/30'
                       : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700'

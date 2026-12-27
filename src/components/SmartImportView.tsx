@@ -381,7 +381,7 @@ export const SmartImportView: React.FC<SmartImportViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setMode(tab.id)}
-              className={`p-3.5 rounded-xl border text-left transition-all flex items-start gap-3 ${
+              className={`p-3.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] flex items-start gap-3 ${
                 active
                   ? 'border-zinc-900 dark:border-zinc-100 bg-white dark:bg-zinc-900 shadow-xs'
                   : 'border-zinc-200/80 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 hover:border-zinc-300 dark:hover:border-zinc-700'

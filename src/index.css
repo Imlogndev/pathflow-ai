@@ -527,6 +527,28 @@ html.dark [role="dialog"].pf-liquid-glass {
     0 10px 28px -12px rgba(2, 6, 23, 0.65);
 }
 
+/* Mobile/Tablet Sliding Sidebar Drawer — real frosted glass on active overlay (+1 layer only when open) */
+.pf-mobile-drawer.pf-liquid-glass {
+  background-color: rgba(248, 250, 252, var(--pf-glass-light-alpha, 0.78));
+  background-color: color-mix(in srgb, var(--pf-sidebar, #f8fafc) var(--pf-glass-light-pct, 78%), transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    12px 0 36px -12px rgba(15, 23, 42, 0.24);
+}
+
+html.dark .pf-mobile-drawer.pf-liquid-glass {
+  background-color: rgba(15, 20, 32, var(--pf-glass-dark-alpha, 0.78));
+  background-color: color-mix(in srgb, var(--pf-sidebar, #18181b) var(--pf-glass-dark-pct, 78%), transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    14px 0 40px -12px rgba(0, 0, 0, 0.58);
+}
+
+/* Inner sidebar container stays transparent inside mobile drawer so real frosted blur shines through */
+.pf-mobile-drawer .pf-main-sidebar {
+  background-color: transparent !important;
+}
+
 /* MODE: OFF — 100% solid opaque surfaces, zero backdrop blur (max battery & contrast) */
 html[data-glass-mode="off"] .pf-liquid-glass:not(.pf-app-topbar),
 html[data-glass-mode="off"] .pf-app-topbar.pf-liquid-glass::before,
@@ -536,6 +558,14 @@ html[data-glass-mode="off"] [role="dialog"].pf-liquid-glass {
   backdrop-filter: none !important;
   background-color: var(--pf-card, #ffffff) !important;
   box-shadow: none;
+}
+
+html[data-glass-mode="off"] .pf-mobile-drawer.pf-liquid-glass {
+  background-color: var(--pf-sidebar, #f8fafc) !important;
+}
+
+html.dark[data-glass-mode="off"] .pf-mobile-drawer.pf-liquid-glass {
+  background-color: var(--pf-sidebar, #18181b) !important;
 }
 
 html.dark[data-glass-mode="off"] .pf-liquid-glass:not(.pf-app-topbar),
@@ -766,6 +796,17 @@ html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
   }
 }
 
+@keyframes pf-drawer-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes pf-task-pop {
   0% {
     transform: scale(1);
@@ -810,6 +851,10 @@ html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
 .pf-menu-enter {
   transform-origin: top right;
   animation: pf-menu-enter 170ms var(--pf-ease-fluid) backwards;
+}
+
+.pf-drawer-enter {
+  animation: pf-drawer-enter 200ms var(--pf-ease-fluid) backwards;
 }
 
 .pf-task-pop {
@@ -872,6 +917,7 @@ html.dark[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark) {
   .pf-pet-bounce,
   .pf-task-pop,
   .pf-menu-enter,
+  .pf-drawer-enter,
   .pf-modal-enter,
   .pf-view-enter,
   .pf-backdrop-fade,

@@ -52,13 +52,13 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     vi.unstubAllGlobals();
   });
 
-  it('defaults cleanly to subtle + 50% for existing users and persists across reload', () => {
+  it('defaults cleanly to extended + 50% and persists across reload', () => {
     expect(loadLiquidGlassSettings()).toEqual(DEFAULT_LIQUID_GLASS_SETTINGS);
-    expect(loadLiquidGlassSettings()).toEqual({ mode: 'subtle', transparency: 50 });
+    expect(loadLiquidGlassSettings()).toEqual({ mode: 'extended', transparency: 50 });
 
-    const saved = saveLiquidGlassSettings({ mode: 'extended', transparency: 85 });
-    expect(saved).toEqual({ mode: 'extended', transparency: 85 });
-    expect(loadLiquidGlassSettings()).toEqual({ mode: 'extended', transparency: 85 });
+    const saved = saveLiquidGlassSettings({ mode: 'subtle', transparency: 85 });
+    expect(saved).toEqual({ mode: 'subtle', transparency: 85 });
+    expect(loadLiquidGlassSettings()).toEqual({ mode: 'subtle', transparency: 85 });
 
     // Corrupted localStorage falls back safely
     localStorage.setItem(LIQUID_GLASS_STORAGE_KEY, '{bad-json');
@@ -69,7 +69,7 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
       LIQUID_GLASS_STORAGE_KEY,
       JSON.stringify({ mode: 'ultra-fake', transparency: 999 })
     );
-    expect(loadLiquidGlassSettings()).toEqual({ mode: 'subtle', transparency: 100 });
+    expect(loadLiquidGlassSettings()).toEqual({ mode: 'extended', transparency: 100 });
     expect(clampGlassTransparency(-40)).toBe(0);
     expect(clampGlassTransparency(NaN)).toBe(50);
   });
@@ -138,6 +138,8 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     expect(cssNoComments).toContain('html[data-glass-mode="off"]');
     expect(cssNoComments).toContain('html[data-glass-mode="extended"] .pf-main-sidebar');
     expect(cssNoComments).toContain('html[data-glass-mode="extended"] .pf-modal-panel:not(.pf-keep-dark)');
+    expect(cssNoComments).toContain('.pf-mobile-drawer.pf-liquid-glass');
+    expect(cssNoComments).toContain('.pf-drawer-enter');
     expect(cssNoComments).toContain('.pf-workspace-shell > div > main .pf-pet-strip');
     expect(cssNoComments).not.toContain('will-change:');
 

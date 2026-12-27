@@ -146,7 +146,7 @@ export const ThemeMascotCompanion: React.FC<{ mascot: ThemeMascotId }> = ({ masc
       type="button"
       onClick={() => setQuoteIdx((i) => i + 1)}
       title={`Bấm để ${meta.name} động viên câu mới`}
-      className="group inline-flex items-center gap-2.5 pl-2 pr-3.5 py-1.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 bg-white/85 dark:bg-zinc-900/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all text-left shadow-2xs max-w-full"
+      className="group inline-flex items-center gap-2.5 pl-2 pr-3.5 py-1.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 bg-white/85 dark:bg-zinc-900/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-[transform,opacity,background-color,border-color] text-left shadow-2xs max-w-full"
     >
       <div className="shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-105">
         <MascotAvatarSvg mascot={mascot} className="w-9 h-9" />

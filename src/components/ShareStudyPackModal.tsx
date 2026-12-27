@@ -112,7 +112,7 @@ export const ShareStudyPackModal: React.FC<ShareStudyPackModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+      className="pf-backdrop-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -120,7 +120,7 @@ export const ShareStudyPackModal: React.FC<ShareStudyPackModalProps> = ({
       data-testid="share-study-pack-modal"
     >
       <div
-        className="w-full sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl p-4 sm:p-5 space-y-4"
+        className="pf-modal-enter pf-modal-panel w-full sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl p-4 sm:p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

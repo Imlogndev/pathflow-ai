@@ -160,7 +160,7 @@ export const MiniGardenCard: React.FC<MiniGardenCardProps> = ({
           </div>
           <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-[width] duration-300"
               style={{ width: `${growth.progressPct}%` }}
             />
           </div>

@@ -127,7 +127,7 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
       />
 
       {/* Minimal Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#070B14]/80 backdrop-blur-xl">
+      <header className="pf-liquid-glass pf-liquid-glass-dark sticky top-0 z-30 border-b border-white/10">
         <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
           <button
             type="button"
@@ -159,7 +159,7 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
         </div>
       </header>
 
-      <main className="max-w-xl mx-auto px-4 py-8 pb-16 space-y-5">
+      <main className="pf-view-enter max-w-xl mx-auto px-4 py-8 pb-16 space-y-5">
         {loading && !profile ? (
           <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-400">
             <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
@@ -315,7 +315,7 @@ export const PublicProfileView: React.FC<PublicProfileViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onCloneRoadmap(rm, profile.displayName)}
-                      className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-500 via-teal-500 to-emerald-500 hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-indigo-500/20 transition-all"
+                      className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-500 via-teal-500 to-emerald-500 hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-indigo-500/20 transition-[transform,opacity,background-color,border-color]"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>Sao chép lộ trình này vào PathFlow (1 chạm)</span>

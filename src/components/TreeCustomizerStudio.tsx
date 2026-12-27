@@ -574,7 +574,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                     key={skyId}
                     type="button"
                     onClick={() => updateConfig({ skyId })}
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
+                    className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] ${
                       active
                         ? 'border-amber-300 bg-amber-300/20 text-white'
                         : 'border-white/15 bg-white/8 text-slate-200 hover:bg-white/15'
@@ -741,7 +741,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                   title={tp.label}
                   aria-label={tp.label}
                   onClick={() => updateConfig({ topperId: tp.id })}
-                  className={`h-9 rounded-lg border text-sm flex items-center justify-center transition-all ${
+                  className={`h-9 rounded-lg border text-sm flex items-center justify-center transition-[transform,opacity,background-color,border-color] ${
                     (config.topperId ?? 'star') === tp.id
                       ? 'border-amber-300 bg-amber-300/20 scale-105'
                       : 'border-white/10 bg-white/5 hover:bg-white/10'
@@ -764,7 +764,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                   key={bs.id}
                   type="button"
                   onClick={() => updateConfig({ baseId: bs.id })}
-                  className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-all ${
+                  className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold flex items-center gap-1 transition-[transform,opacity,background-color,border-color] ${
                     (config.baseId ?? 'wood') === bs.id
                       ? 'border-amber-300 bg-amber-300/20 text-white'
                       : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -870,7 +870,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 setStudioMode('preset');
                 updateConfig({ mode: 'preset' });
               }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color] inline-flex items-center gap-1.5 ${
                 studioMode === 'preset'
                   ? 'bg-white text-slate-950 shadow-xs'
                   : 'text-slate-300 hover:text-white'
@@ -886,7 +886,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                   updateConfig({ mode: 'freeform' });
                 }
               }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color] inline-flex items-center gap-1.5 ${
                 studioMode === 'freeform'
                   ? 'bg-gradient-to-r from-amber-300 to-rose-300 text-slate-950 shadow-xs'
                   : 'text-amber-200 hover:text-white'
@@ -977,7 +977,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               <button
                 type="button"
                 onClick={handlePlantPreviewStarter}
-                className="px-4 py-1.5 rounded-full text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white shadow-lg shadow-rose-500/30 inline-flex items-center gap-1.5 transition-all"
+                className="px-4 py-1.5 rounded-full text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white shadow-lg shadow-rose-500/30 inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color]"
               >
                 <Play className="w-3 h-3 fill-current" />
                 <span>Học Focus với cây này →</span>
@@ -989,7 +989,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               <button
                 type="button"
                 onClick={() => handleCycleStyle(-1)}
-                className="hidden sm:flex flex-col items-center opacity-35 hover:opacity-65 scale-75 transition-all shrink-0"
+                className="hidden sm:flex flex-col items-center opacity-35 hover:opacity-65 scale-75 transition-[transform,opacity,background-color,border-color] shrink-0"
                 title={prevStyle.name}
               >
                 <TreeArtworkSvg
@@ -1043,7 +1043,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
               <button
                 type="button"
                 onClick={() => handleCycleStyle(1)}
-                className="hidden sm:flex flex-col items-center opacity-35 hover:opacity-65 scale-75 transition-all shrink-0"
+                className="hidden sm:flex flex-col items-center opacity-35 hover:opacity-65 scale-75 transition-[transform,opacity,background-color,border-color] shrink-0"
                 title={nextStyle.name}
               >
                 <TreeArtworkSvg
@@ -1173,7 +1173,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                     type="button"
                     onClick={() => setGuideStep(i)}
                     aria-label={`Bước ${i + 1}`}
-                    className={`h-1.5 rounded-full transition-all ${
+                    className={`h-1.5 rounded-full transition-[width,background-color] ${
                       i === guideStep ? 'w-7 bg-[#ecd299]' : 'w-3 bg-white/20 hover:bg-white/35'
                     }`}
                   />
@@ -1224,7 +1224,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
       {/* Planted Focus Trees Garden & Co-op Duo Island Switcher */}
       <section
         id="pf-planted-garden"
-        className={`scroll-mt-6 rounded-3xl border bg-white dark:bg-zinc-900 p-5 sm:p-6 space-y-4 transition-all duration-500 ${
+        className={`scroll-mt-6 rounded-3xl border bg-white dark:bg-zinc-900 p-5 sm:p-6 space-y-4 transition-[transform,opacity,background-color,border-color] duration-500 ${
           highlightGarden
             ? 'border-emerald-400 ring-2 ring-emerald-400/40 shadow-lg shadow-emerald-500/15'
             : 'border-zinc-200 dark:border-zinc-800'
@@ -1235,7 +1235,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             <button
               type="button"
               onClick={() => setGardenTab('personal')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color] ${
                 gardenTab === 'personal'
                   ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
@@ -1246,7 +1246,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
             <button
               type="button"
               onClick={() => setGardenTab('duo')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color] ${
                 gardenTab === 'duo'
                   ? 'bg-rose-500 text-white shadow-xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'

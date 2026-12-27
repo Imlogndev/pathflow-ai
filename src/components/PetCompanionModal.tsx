@@ -92,7 +92,7 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+      className="pf-backdrop-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -100,7 +100,7 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
       data-testid="pet-companion-modal"
     >
       <div
-        className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl p-4 sm:p-5 space-y-4"
+        className="pf-modal-enter pf-modal-panel w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl p-4 sm:p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -172,7 +172,7 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
                   data-testid={`pet-choice-${pet.id}`}
                   disabled={!unlocked}
                   onClick={() => handleSelectPet(pet.id)}
-                  className={`relative rounded-xl border p-2.5 flex flex-col items-center gap-1 text-center transition-all min-h-[76px] ${
+                  className={`relative rounded-xl border p-2.5 flex flex-col items-center gap-1 text-center transition-[transform,opacity,background-color,border-color] min-h-[76px] ${
                     active
                       ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-500/15 ring-1 ring-indigo-500/40'
                       : unlocked
@@ -245,7 +245,7 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
                   type="button"
                   data-testid={`pet-tone-${tone}`}
                   onClick={() => update({ tone })}
-                  className={`px-2 py-2 min-h-[44px] sm:min-h-0 rounded-xl border text-center transition-all ${
+                  className={`px-2 py-2 min-h-[44px] sm:min-h-0 rounded-xl border text-center transition-[transform,opacity,background-color,border-color] ${
                     active
                       ? 'border-indigo-500 bg-indigo-600 text-white font-bold shadow-2xs'
                       : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
@@ -277,7 +277,7 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
                   type="button"
                   data-testid={`pet-source-${opt.id}`}
                   onClick={() => update({ sourceMode: opt.id })}
-                  className={`px-3 py-2 min-h-[44px] sm:min-h-0 rounded-xl border text-[11px] font-semibold transition-all ${
+                  className={`px-3 py-2 min-h-[44px] sm:min-h-0 rounded-xl border text-[11px] font-semibold transition-[transform,opacity,background-color,border-color] ${
                     active
                       ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
                       : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'

@@ -1294,7 +1294,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       style === 'study-first' ? 3 : style === 'balanced' ? 4 : 6,
                   })
                 }
-                className={`p-3.5 rounded-xl border text-left transition-all ${
+                className={`p-3.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] ${
                   active
                     ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15'
                     : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'

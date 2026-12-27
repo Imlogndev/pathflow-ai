@@ -366,12 +366,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng"
-          className="fixed inset-0 z-40 lg:hidden bg-zinc-950/45 backdrop-blur-[1px] flex"
+          className="pf-backdrop-fade fixed inset-0 z-40 lg:hidden bg-zinc-950/45 backdrop-blur-[1px] flex"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onCloseMobile();
           }}
         >
-          <div className="h-full pf-safe-top pf-safe-bottom bg-zinc-50 dark:bg-zinc-950">{sidebarContent}</div>
+          <div
+            data-testid="mobile-sidebar-drawer"
+            className="pf-drawer-enter pf-mobile-drawer pf-liquid-glass h-full pf-safe-top pf-safe-bottom"
+          >
+            {sidebarContent}
+          </div>
         </div>
       )}
     </>

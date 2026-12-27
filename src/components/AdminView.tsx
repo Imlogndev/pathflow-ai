@@ -768,7 +768,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <div className="flex items-center gap-2">
                             <div className="flex-1 h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-indigo-500 transition-all"
+                                className="h-full rounded-full bg-indigo-500 transition-[width]"
                                 style={{ width: `${Math.max(row.count > 0 ? 4 : 0, row.conversionFromTopPct)}%` }}
                               />
                             </div>
@@ -823,7 +823,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </p>
               <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-indigo-500 transition-all"
+                  className="h-full rounded-full bg-indigo-500 transition-[width]"
                   style={{ width: `${Math.max(4, row.percentOfMax)}%` }}
                 />
               </div>

@@ -527,7 +527,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             <button
               type="button"
               onClick={() => setTab('gallery')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] ${
                 tab === 'gallery'
                   ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
                   : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -539,7 +539,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             <button
               type="button"
               onClick={() => setTab('builder')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] ${
                 tab === 'builder'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -648,8 +648,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 {(
                   [
                     { id: 'off', title: 'Tắt', hint: 'Đặc 100%, nhẹ pin' },
-                    { id: 'subtle', title: 'Tinh tế', hint: '4 thanh nổi chính' },
-                    { id: 'extended', title: 'Mở rộng', hint: 'Sidebar, Cards, Modal' },
+                    { id: 'subtle', title: 'Tinh tế', hint: 'Chỉ 4 thanh nổi' },
+                    { id: 'extended', title: 'Mở rộng', hint: 'Mặc định · Toàn app' },
                   ] as { id: LiquidGlassMode; title: string; hint: string }[]
                 ).map((opt) => {
                   const selected = liquidGlassSettings.mode === opt.id;
@@ -829,7 +829,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 return (
                   <div
                     key={t.id}
-                    className={`rounded-2xl border p-3 transition-all flex flex-col justify-between gap-2.5 ${
+                    className={`rounded-2xl border p-3 transition-[transform,opacity,background-color,border-color] flex flex-col justify-between gap-2.5 ${
                       isSelected
                         ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/40 dark:bg-indigo-500/10'
                         : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 hover:border-zinc-300 dark:hover:border-zinc-700'

@@ -29,13 +29,13 @@ export const GuestCarryoverModal: React.FC<GuestCarryoverModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="pf-backdrop-fade fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="guest-carryover-title"
       data-testid="guest-carryover-modal"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-indigo-200/80 bg-white p-5 shadow-2xl dark:border-indigo-700/60 dark:bg-slate-900 space-y-4">
+      <div className="pf-modal-enter pf-modal-panel w-full max-w-lg rounded-2xl border border-indigo-200/80 bg-white p-5 shadow-2xl dark:border-indigo-700/60 dark:bg-slate-900 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">

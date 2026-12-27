@@ -403,7 +403,7 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
                 {rmStats && (
                   <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+                      className="h-full rounded-full bg-emerald-400 transition-[width] duration-300"
                       style={{ width: `${rmStats.percent}%` }}
                     />
                   </div>

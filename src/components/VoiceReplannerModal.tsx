@@ -128,7 +128,7 @@ export const VoiceReplannerModal: React.FC<VoiceReplannerModalProps> = ({
             <button
               type="button"
               onClick={toggleVoiceMic}
-              className={`px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all shrink-0 ${
+              className={`px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-[transform,opacity,background-color,border-color] shrink-0 ${
                 listening
                   ? 'bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/30'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white'

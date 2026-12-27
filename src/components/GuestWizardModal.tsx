@@ -270,7 +270,7 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
                           key={item.id}
                           type="button"
                           onClick={() => handleSelectMode(item.id)}
-                          className={`p-2.5 rounded-xl border text-left transition-all ${
+                          className={`p-2.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] ${
                             active
                               ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15 ring-1 ring-indigo-500/30'
                               : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
@@ -377,7 +377,7 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
                         type="button"
                         data-testid={`onboarding-budget-${b.id}`}
                         onClick={() => setDailyStudyBudget(b.id)}
-                        className={`p-3 rounded-xl border text-left transition-all ${
+                        className={`p-3 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] ${
                           dailyStudyBudget === b.id
                             ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15 ring-1 ring-indigo-500/30'
                             : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
@@ -406,7 +406,7 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => setBusyPreset(p.id)}
-                        className={`p-2.5 rounded-xl border text-left transition-all ${
+                        className={`p-2.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] ${
                           busyPreset === p.id
                             ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15'
                             : 'border-zinc-200 dark:border-zinc-800'
@@ -472,7 +472,7 @@ export const GuestWizardModal: React.FC<GuestWizardModalProps> = ({
                         type="button"
                         data-testid={`onboarding-chrono-${c.id}`}
                         onClick={() => setChronotype(c.id)}
-                        className={`p-3 rounded-xl border text-left transition-all ${
+                        className={`p-3 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] ${
                           chronotype === c.id
                             ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15 ring-1 ring-indigo-500/30'
                             : 'border-zinc-200 dark:border-zinc-800'

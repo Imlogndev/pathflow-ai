@@ -677,7 +677,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={dashOffset}
-                className="transition-all duration-700"
+                className="transition-[stroke-dashoffset,stroke] duration-700"
               />
             </svg>
 
@@ -917,7 +917,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   setShowCustomArtwork(true);
                   setLockedSpeciesHint(null);
                 }}
-                className={`w-full px-2.5 py-2 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
+                className={`w-full px-2.5 py-2 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] flex items-center justify-between gap-2 ${
                   showCustomArtwork
                     ? 'bg-amber-400/20 border-amber-300/70 text-amber-50 shadow-xs'
                     : 'bg-white/5 border-white/10 text-zinc-200 hover:bg-white/10'
@@ -980,7 +980,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                         setShowCustomArtwork(false);
                         setLockedSpeciesHint(null);
                       }}
-                      className={`relative px-2 py-1.5 rounded-xl border text-left transition-all flex items-center gap-1.5 ${
+                      className={`relative px-2 py-1.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color] flex items-center gap-1.5 ${
                         isSelected
                           ? 'bg-indigo-500/30 border-indigo-400 text-white shadow-xs'
                           : canPlant
@@ -1076,7 +1076,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   }
                   setRunning((r) => !r);
                 }}
-                className="px-7 py-2.5 rounded-2xl text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30 inline-flex items-center gap-2 transition-all"
+                className="px-7 py-2.5 rounded-2xl text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30 inline-flex items-center gap-2 transition-[transform,opacity,background-color,border-color]"
               >
                 {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                 {completedNow ? 'Trồng cây mới' : running ? 'Tạm dừng' : 'Bắt đầu tập trung'}
@@ -1407,7 +1407,7 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                 type="button"
                 disabled={savedToVault}
                 onClick={handleSaveNotesToKnowledgeVault}
-                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all disabled:opacity-90 ${
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] disabled:opacity-90 ${
                   savedToVault
                     ? 'bg-emerald-500 text-white'
                     : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'
