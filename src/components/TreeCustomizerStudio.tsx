@@ -649,7 +649,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
           </div>
 
           {/* Sliders */}
-          <div className="space-y-2 pt-1 border-t border-white/10">
+          <div className="select-none space-y-2 pt-1 border-t border-white/10">
             <div>
               <div className="flex justify-between text-[10px] text-slate-300 mb-1">
                 <span>Mật độ hạt</span>
@@ -934,7 +934,7 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
           ) : (
           <>
           <div
-            className="relative rounded-2xl border border-white/10 overflow-hidden min-h-[420px] sm:min-h-[460px] flex items-center justify-center"
+            className="select-none relative rounded-2xl border border-white/10 overflow-hidden min-h-[420px] sm:min-h-[460px] flex items-center justify-center"
             style={{ background: skyMeta.gradient }}
           >
             {/* Twinkling Starfield (capped at 12 nodes for 60fps mobile GPU) */}

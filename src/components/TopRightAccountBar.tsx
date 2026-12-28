@@ -112,7 +112,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
   }, [menuOpen]);
 
   return (
-    <div ref={containerRef} className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <div ref={containerRef} className="relative flex items-center gap-1 sm:gap-2 shrink-0">
       {/* Quick Feedback Button — visible on sm+ (on mobile 390px it lives inside Avatar Menu so Bell + Friends + Avatar never overflow) */}
       {onOpenFeedback && (
         <button
@@ -156,7 +156,7 @@ export const TopRightAccountBar: React.FC<TopRightAccountBarProps> = ({
             ? 'Bạn bè (Chế độ Khách không nối kênh trực tuyến)'
             : `${onlineFriendsCount} bạn bè đang trực tuyến · Tổng ${totalFriendsCount}`
         }
-        className="pf-topbar-btn pf-pressable relative min-w-[44px] min-h-[44px] sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-zinc-900/90 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
+        className="pf-topbar-btn pf-pressable relative min-w-[44px] min-h-[44px] sm:min-h-[38px] px-1.5 sm:px-3 rounded-xl border border-zinc-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-zinc-900/90 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center gap-1 sm:gap-1.5 text-xs font-semibold"
       >
         <Users className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <span className="hidden sm:inline whitespace-nowrap">Bạn bè</span>

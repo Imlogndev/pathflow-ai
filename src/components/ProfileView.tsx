@@ -92,6 +92,44 @@ import {
 } from '../utils/usernameValidation';
 import { UserAvatar } from './UserAvatar';
 
+const GlassSwitch: React.FC<{
+  checked: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+  tone?: 'indigo' | 'emerald';
+  size?: 'sm' | 'md';
+  testId?: string;
+}> = ({ checked, onToggle, ariaLabel, tone = 'indigo', size = 'sm', testId }) => {
+  const trackClass = size === 'md' ? 'h-6 w-11' : 'h-5 w-9';
+  const thumbClass = size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
+  const translateClass =
+    size === 'md'
+      ? checked
+        ? 'translate-x-6'
+        : 'translate-x-1'
+      : checked
+      ? 'translate-x-[18px]'
+      : 'translate-x-0.5';
+  const activeBg = tone === 'emerald' ? 'bg-emerald-600' : 'bg-indigo-600';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      data-testid={testId}
+      onClick={onToggle}
+      className={`pf-glass-switch relative inline-flex ${trackClass} shrink-0 items-center rounded-full ${
+        checked ? activeBg : 'bg-zinc-300 dark:bg-zinc-700'
+      }`}
+    >
+      <span
+        className={`pf-switch-thumb inline-block ${thumbClass} transform rounded-full ${translateClass}`}
+      />
+    </button>
+  );
+};
+
 interface ProfileViewProps {
   account: UserAccount;
   appData?: AppData;
@@ -1006,17 +1044,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </p>
             </div>
           </div>
-          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 cursor-pointer shrink-0">
-            <input
-              type="checkbox"
+          <div className="inline-flex items-center gap-2 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 shrink-0">
+            <GlassSwitch
               checked={habits.autoAdaptFromHistory}
-              onChange={(e) =>
-                updateHabits({ autoAdaptFromHistory: e.target.checked })
+              ariaLabel="Tự học từ lịch sử hoàn thành"
+              onToggle={() =>
+                updateHabits({ autoAdaptFromHistory: !habits.autoAdaptFromHistory })
               }
-              className="rounded border-zinc-300 text-indigo-600"
             />
-            <span>Tự học từ lịch sử hoàn thành</span>
-          </label>
+            <span
+              className="cursor-pointer select-none"
+              onClick={() =>
+                updateHabits({ autoAdaptFromHistory: !habits.autoAdaptFromHistory })
+              }
+            >
+              Tự học từ lịch sử hoàn thành
+            </span>
+          </div>
         </div>
 
         {/* Chronotype selector */}
@@ -1438,11 +1482,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 key={shift.id}
                 className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50"
               >
-                <label className="flex items-center gap-2.5 text-xs cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div className="flex items-center gap-2.5 text-xs">
+                  <GlassSwitch
                     checked={shift.enabled}
-                    onChange={() =>
+                    ariaLabel={`Bật ca làm việc ${shift.name}`}
+                    onToggle={() =>
                       onUpdateProfile({
                         ...profile,
                         workShifts: profile.workShifts.map((s) =>
@@ -1450,9 +1494,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         ),
                       })
                     }
-                    className="rounded border-zinc-300"
                   />
-                  <div>
+                  <div
+                    className="cursor-pointer select-none"
+                    onClick={() =>
+                      onUpdateProfile({
+                        ...profile,
+                        workShifts: profile.workShifts.map((s) =>
+                          s.id === shift.id ? { ...s, enabled: !s.enabled } : s
+                        ),
+                      })
+                    }
+                  >
                     <p className="font-medium text-zinc-800 dark:text-zinc-100">
                       {shift.name}
                     </p>
@@ -1461,7 +1514,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       {formatMinutesToTime(shift.endMinute)}
                     </p>
                   </div>
-                </label>
+                </div>
                 <button
                   type="button"
                   onClick={() =>
@@ -1533,11 +1586,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   key={ev.id}
                   className="flex items-start justify-between gap-2 px-3 py-2.5 rounded-lg border border-rose-200/70 dark:border-rose-500/25 bg-rose-50/40 dark:bg-rose-950/20"
                 >
-                  <label className="flex items-start gap-2.5 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={ev.enabled}
-                      onChange={() =>
+                  <div className="flex items-start gap-2.5 text-xs">
+                    <div className="pt-0.5 shrink-0">
+                      <GlassSwitch
+                        checked={ev.enabled}
+                        ariaLabel={`Bật sự kiện ${ev.title}`}
+                        onToggle={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            monthlyEvents: profile.monthlyEvents.map((m) =>
+                              m.id === ev.id ? { ...m, enabled: !m.enabled } : m
+                            ),
+                          })
+                        }
+                      />
+                    </div>
+                    <div
+                      className="cursor-pointer select-none"
+                      onClick={() =>
                         onUpdateProfile({
                           ...profile,
                           monthlyEvents: profile.monthlyEvents.map((m) =>
@@ -1545,9 +1611,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           ),
                         })
                       }
-                      className="mt-0.5 rounded border-zinc-300"
-                    />
-                    <div>
+                    >
                       <p className="font-semibold text-zinc-900 dark:text-zinc-100">
                         {ev.title}
                       </p>
@@ -1557,7 +1621,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         {formatMinutesToTime(ev.startMinute + ev.durationMinutes)}
                       </p>
                     </div>
-                  </label>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
@@ -1914,23 +1978,35 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {/* SRS Bundled Reminder */}
                 <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/60 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
+                    <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-2">
+                      <GlassSwitch
                         checked={srsOn}
-                        onChange={(e) =>
+                        ariaLabel="Nhắc Flashcard SRS (gộp 1 lần/ngày)"
+                        onToggle={() =>
                           onUpdateProfile({
                             ...profile,
                             notifications: {
                               ...notif,
-                              srsReminderEnabled: e.target.checked,
+                              srsReminderEnabled: !srsOn,
                             },
                           })
                         }
-                        className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
                       />
-                      <span>Nhắc Flashcard SRS (gộp 1 lần/ngày)</span>
-                    </label>
+                      <span
+                        className="cursor-pointer select-none"
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            notifications: {
+                              ...notif,
+                              srsReminderEnabled: !srsOn,
+                            },
+                          })
+                        }
+                      >
+                        Nhắc Flashcard SRS (gộp 1 lần/ngày)
+                      </span>
+                    </div>
                     <select
                       value={srsHour}
                       disabled={!srsOn}
@@ -1961,24 +2037,36 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {/* Quiet Hours */}
                 <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/60 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
+                    <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-2">
+                      <GlassSwitch
                         checked={quietOn}
-                        onChange={(e) =>
+                        ariaLabel="Giờ yên lặng (Quiet Hours)"
+                        onToggle={() =>
                           onUpdateProfile({
                             ...profile,
                             notifications: {
                               ...notif,
-                              quietHoursEnabled: e.target.checked,
+                              quietHoursEnabled: !quietOn,
                             },
                           })
                         }
-                        className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
                       />
-                      <Moon className="w-3.5 h-3.5 text-indigo-500" />
-                      <span>Giờ yên lặng (Quiet Hours)</span>
-                    </label>
+                      <span
+                        className="inline-flex items-center gap-1.5 cursor-pointer select-none"
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            notifications: {
+                              ...notif,
+                              quietHoursEnabled: !quietOn,
+                            },
+                          })
+                        }
+                      >
+                        <Moon className="w-3.5 h-3.5 text-indigo-500" />
+                        <span>Giờ yên lặng (Quiet Hours)</span>
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-zinc-600 dark:text-zinc-300">
                     <span>Từ</span>
@@ -2194,24 +2282,35 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </p>
                 </div>
 
-                <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 shrink-0">
+                  <GlassSwitch
                     checked={pub.enabled}
-                    onChange={(e) => {
-                      updatePub({ enabled: e.target.checked });
+                    ariaLabel="Bật hồ sơ học tập công khai"
+                    onToggle={() => {
+                      const nextEnabled = !pub.enabled;
+                      updatePub({ enabled: nextEnabled });
                       onNotify?.(
-                        e.target.checked
+                        nextEnabled
                           ? `Đã bật hồ sơ công khai tại ${bioLink}`
                           : 'Đã tắt hồ sơ công khai — trang của bạn đã chuyển sang riêng tư.'
                       );
                     }}
-                    className="rounded accent-indigo-600"
                   />
-                  <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                  <span
+                    className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 cursor-pointer select-none"
+                    onClick={() => {
+                      const nextEnabled = !pub.enabled;
+                      updatePub({ enabled: nextEnabled });
+                      onNotify?.(
+                        nextEnabled
+                          ? `Đã bật hồ sơ công khai tại ${bioLink}`
+                          : 'Đã tắt hồ sơ công khai — trang của bạn đã chuyển sang riêng tư.'
+                      );
+                    }}
+                  >
                     {pub.enabled ? 'Đang công khai' : 'Đang riêng tư'}
                   </span>
-                </label>
+                </div>
               </div>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -2267,15 +2366,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       { key: 'showStreak' as const, label: 'Hiện Chuỗi Streak & Giờ Focus' },
                       { key: 'showRoadmaps' as const, label: 'Cho phép sao chép Lộ trình' },
                     ].map((opt) => (
-                      <label key={opt.key} className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
+                      <div key={opt.key} className="inline-flex items-center gap-2">
+                        <GlassSwitch
                           checked={pub[opt.key]}
-                          onChange={(e) => updatePub({ [opt.key]: e.target.checked })}
-                          className="rounded accent-emerald-600"
+                          tone="emerald"
+                          ariaLabel={opt.label}
+                          onToggle={() => updatePub({ [opt.key]: !pub[opt.key] })}
                         />
-                        <span className="text-zinc-700 dark:text-zinc-200 font-medium">{opt.label}</span>
-                      </label>
+                        <span
+                          className="text-zinc-700 dark:text-zinc-200 font-medium cursor-pointer select-none"
+                          onClick={() => updatePub({ [opt.key]: !pub[opt.key] })}
+                        >
+                          {opt.label}
+                        </span>
+                      </div>
                     ))}
                   </div>
 

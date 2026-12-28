@@ -382,6 +382,10 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     const profileSrc = readFileSync(resolve(componentsDir, 'ProfileView.tsx'), 'utf8');
     expect(profileSrc).toContain('profile-tab-traveling-pill');
     expect(profileSrc).toContain('pf-glass-switch');
+    expect(profileSrc).not.toContain('type="checkbox"');
+    const studyStudioSrc = readFileSync(resolve(componentsDir, 'StudyStudioView.tsx'), 'utf8');
+    expect(studyStudioSrc).toContain('useTravelingPill');
+    expect(studyStudioSrc).toContain('study-studio-tab-traveling-pill');
     const sidePanelSrc = readFileSync(resolve(componentsDir, 'FocusRoomSidePanel.tsx'), 'utf8');
     expect(sidePanelSrc).toContain('useTravelingPill');
     expect(sidePanelSrc).toContain('room-panel-traveling-pill');
@@ -391,6 +395,9 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     const petModalSrc = readFileSync(resolve(componentsDir, 'PetCompanionModal.tsx'), 'utf8');
     expect(petModalSrc).toContain('pf-glass-switch');
     expect(petModalSrc).toContain('pf-switch-thumb');
+    expect(petModalSrc).toContain("e.key === 'Escape'");
+    const treeStudioSrc = readFileSync(resolve(componentsDir, 'TreeCustomizerStudio.tsx'), 'utf8');
+    expect(treeStudioSrc).toContain('select-none');
     expect(appSrc).toContain('mobile-nav-traveling-pill');
     const studioSrc = readFileSync(resolve(componentsDir, 'ThemeStudioModal.tsx'), 'utf8');
     expect(studioSrc).toContain('pf-glass-slider');

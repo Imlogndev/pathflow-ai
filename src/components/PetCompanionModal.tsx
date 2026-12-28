@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Lock, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { CompanionPetSettings, PetQuoteSourceMode, PetVoiceTone } from '../types';
 import { ISLAND_PETS_CATALOG, IslandPetId } from '../utils/focusGarden';
@@ -37,6 +37,15 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
   const [newQuote, setNewQuote] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 

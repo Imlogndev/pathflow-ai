@@ -61,6 +61,7 @@ import { ExamSchedulePreviewModal } from './ExamSchedulePreviewModal';
 import { addDays, createId, daysBetween, getTodayKey } from '../utils/date';
 import { isGuestAccount } from '../utils/guestMode';
 import { ShareStudyPackModal } from './ShareStudyPackModal';
+import { useTravelingPill } from '../hooks/useTravelingPill';
 
 interface StudyStudioViewProps {
   account: UserAccount;
@@ -112,6 +113,11 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
     () => initialOpenCreator || loadStudyPacks(account.id).length === 0
   );
   const [studioTab, setStudioTab] = useState<StudioTab>('summary');
+  const {
+    containerRef: studioTabContainerRef,
+    setItemRef: setStudioTabRef,
+    pillRect: studioTabPill,
+  } = useTravelingPill(studioTab, `${selectedId ?? ''}:${packs.length}:${creatingNew ? 1 : 0}`);
 
   // Creator state
   const [titleInput, setTitleInput] = useState('');
@@ -1187,41 +1193,70 @@ export const StudyStudioView: React.FC<StudyStudioViewProps> = ({
                 </div>
 
                 {/* 4 Studio Mode Tabs */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {(
-                    [
-                      { id: 'summary', label: 'Tóm tắt & Sơ đồ', icon: Layers },
-                      { id: 'chat', label: 'Hỏi đáp tài liệu AI', icon: MessageSquare },
-                      {
-                        id: 'quiz',
-                        label: `Thi thử (${activePack.mcqs.length} câu)`,
-                        icon: ClipboardCheck,
-                      },
-                      {
-                        id: 'flashcards',
-                        label: `Flashcard SM-2 (${activePack.flashcards.length})`,
-                        icon: Brain,
-                      },
-                    ] as const
-                  ).map((t) => {
-                    const Icon = t.icon;
-                    const active = studioTab === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setStudioTab(t.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color] ${
-                          active
-                            ? 'bg-indigo-600 text-white shadow-2xs'
-                            : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
+                <div className="pt-1">
+                  <div
+                    ref={studioTabContainerRef}
+                    role="tablist"
+                    aria-label="Chế độ Phòng Ôn Thi"
+                    className="relative inline-flex flex-wrap gap-1 p-1 rounded-2xl bg-zinc-100/90 dark:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-700/70"
+                  >
+                    {studioTabPill.ready && (
+                      <span
+                        aria-hidden="true"
+                        data-testid="study-studio-tab-traveling-pill"
+                        className={`pf-traveling-pill rounded-xl ${
+                          studioTabPill.animated ? 'pf-traveling-pill-animated' : ''
                         }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{t.label}</span>
-                      </button>
-                    );
-                  })}
+                        style={{
+                          width: studioTabPill.width,
+                          height: studioTabPill.height,
+                          transform: `translate3d(${studioTabPill.x}px, ${studioTabPill.y}px, 0)`,
+                          backgroundColor: '#4f46e5',
+                          backgroundImage:
+                            'linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.14) 100%)',
+                          borderColor: 'rgba(255, 255, 255, 0.34)',
+                        }}
+                      />
+                    )}
+                    {(
+                      [
+                        { id: 'summary', label: 'Tóm tắt & Sơ đồ', icon: Layers },
+                        { id: 'chat', label: 'Hỏi đáp tài liệu AI', icon: MessageSquare },
+                        {
+                          id: 'quiz',
+                          label: `Thi thử (${activePack.mcqs.length} câu)`,
+                          icon: ClipboardCheck,
+                        },
+                        {
+                          id: 'flashcards',
+                          label: `Flashcard SM-2 (${activePack.flashcards.length})`,
+                          icon: Brain,
+                        },
+                      ] as const
+                    ).map((t) => {
+                      const Icon = t.icon;
+                      const active = studioTab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          ref={setStudioTabRef(t.id)}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`study-studio-tab-${t.id}`}
+                          onClick={() => setStudioTab(t.id)}
+                          className={`relative z-10 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                            active
+                              ? `text-white ${studioTabPill.ready ? '' : 'bg-indigo-600 shadow-2xs'}`
+                              : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

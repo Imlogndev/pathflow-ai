@@ -2728,19 +2728,19 @@ export function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Unified sticky topbar (Mobile + Desktop) — no transform so Avatar Menu right-0 never clips */}
-        <header className="pf-app-topbar pf-liquid-glass sticky top-0 z-30 pf-safe-top w-full max-w-full min-h-14 px-3 sm:px-5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="pf-app-topbar pf-liquid-glass sticky top-0 z-30 pf-safe-top w-full max-w-full min-h-14 px-2 sm:px-5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-1 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="pf-topbar-btn pf-pressable lg:hidden min-w-[44px] min-h-[44px] -ml-1.5 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100/80 dark:hover:bg-zinc-800"
+              className="pf-topbar-btn pf-pressable lg:hidden min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100/80 dark:hover:bg-zinc-800"
               aria-label="Mở menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="lg:hidden flex items-center gap-1.5 min-w-0">
-              <PathFlowLogo size={26} />
-              <span className="text-sm font-semibold truncate">PathFlow</span>
+            <div className="lg:hidden flex items-center gap-1.5 shrink-0">
+              <PathFlowLogo size={24} />
+              <span className="text-[13px] font-bold whitespace-nowrap tracking-tight">PathFlow</span>
             </div>
             <div className="hidden lg:flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
               <span className="font-semibold text-zinc-900 dark:text-zinc-100">
@@ -2771,7 +2771,7 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Single "+" button on mobile opening quick-action menu */}
             <div className="relative lg:hidden shrink-0">
               <button

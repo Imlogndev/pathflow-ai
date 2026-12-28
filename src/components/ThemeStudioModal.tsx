@@ -663,9 +663,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    { id: 'off', title: 'Tắt', hint: 'Đặc 100%, nhẹ pin' },
-                    { id: 'subtle', title: 'Tinh tế', hint: 'Chỉ 4 thanh nổi' },
-                    { id: 'extended', title: 'Mở rộng', hint: 'Mặc định · Toàn app' },
+                    { id: 'off', title: 'Tắt', hint: 'Nền đặc' },
+                    { id: 'subtle', title: 'Tinh tế', hint: '4 thanh nổi' },
+                    { id: 'extended', title: 'Mở rộng', hint: 'Toàn app' },
                   ] as { id: LiquidGlassMode; title: string; hint: string }[]
                 ).map((opt) => {
                   const selected = draftGlass.mode === opt.id;
@@ -681,7 +681,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                           mode: opt.id,
                         })
                       }
-                      className={`pf-pressable min-h-[44px] px-2.5 py-2 rounded-xl border text-left transition-colors ${
+                      className={`pf-pressable min-h-[44px] px-2 sm:px-2.5 py-2 rounded-xl border text-left transition-colors ${
                         selected
                           ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 shadow-xs'
                           : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100/80 dark:hover:bg-zinc-800'
@@ -689,7 +689,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     >
                       <span className="block text-xs font-bold leading-tight">{opt.title}</span>
                       <span
-                        className={`block text-[10px] mt-0.5 truncate ${
+                        className={`block text-[10px] leading-tight mt-0.5 ${
                           selected
                             ? 'text-zinc-300 dark:text-zinc-600'
                             : 'text-zinc-500 dark:text-zinc-400'
