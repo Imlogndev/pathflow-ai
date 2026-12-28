@@ -857,7 +857,17 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                   step={5}
                   value={totalMinutes}
                   onChange={(e) => applyDurationMinutes(Number(e.target.value))}
-                  className="w-full accent-indigo-400 cursor-pointer"
+                  style={
+                    {
+                      '--pf-slider-pct': `${Math.round(
+                        ((totalMinutes - MIN_CUSTOM_MINUTES) /
+                          Math.max(1, MAX_CUSTOM_MINUTES - MIN_CUSTOM_MINUTES)) *
+                          100
+                      )}%`,
+                      '--pf-slider-fill': '#818cf8',
+                    } as React.CSSProperties
+                  }
+                  className="pf-glass-slider w-full"
                 />
                 <div className="flex items-center justify-between">
                   <div className="flex gap-1">
@@ -1283,7 +1293,13 @@ export const FocusSanctuaryModal: React.FC<FocusSanctuaryModalProps> = ({
                         max={100}
                         value={pct}
                         onChange={(e) => updateChannel(ch.id, Number(e.target.value) / 100)}
-                        className="w-full accent-indigo-400 cursor-pointer"
+                        style={
+                          {
+                            '--pf-slider-pct': `${pct}%`,
+                            '--pf-slider-fill': '#818cf8',
+                          } as React.CSSProperties
+                        }
+                        className="pf-glass-slider w-full"
                       />
                     </div>
                   );

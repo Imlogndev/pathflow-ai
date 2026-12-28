@@ -92,7 +92,7 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
 
   return (
     <div
-      className="pf-backdrop-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+      className="pf-backdrop-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -213,21 +213,31 @@ export const PetCompanionModal: React.FC<PetCompanionModalProps> = ({
             />
           </div>
           <div className="flex items-end">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.showBubble}
-              data-testid="pet-toggle-bubble-btn"
-              onClick={() => update({ showBubble: !settings.showBubble })}
-              className={`w-full px-3 py-2 min-h-[44px] sm:min-h-0 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition-colors ${
-                settings.showBubble
-                  ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
-                  : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              <span>Hiện bong bóng thoại</span>
-              <span className="font-bold">{settings.showBubble ? 'Bật' : 'Tắt'}</span>
-            </button>
+            <div className="w-full px-3 py-2 min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/80 dark:bg-zinc-950/60 flex items-center justify-between gap-2">
+              <label
+                htmlFor="pet-toggle-bubble-btn"
+                className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 cursor-pointer"
+              >
+                Hiện bong bóng thoại
+              </label>
+              <button
+                id="pet-toggle-bubble-btn"
+                type="button"
+                role="switch"
+                aria-checked={settings.showBubble}
+                data-testid="pet-toggle-bubble-btn"
+                onClick={() => update({ showBubble: !settings.showBubble })}
+                className={`pf-glass-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-full ${
+                  settings.showBubble ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                }`}
+              >
+                <span
+                  className={`pf-switch-thumb inline-block h-4 w-4 transform rounded-full ${
+                    settings.showBubble ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 

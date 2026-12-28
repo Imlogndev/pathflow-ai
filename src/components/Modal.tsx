@@ -9,6 +9,7 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   maxWidthClass?: string;
+  disablePanelBlur?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -18,6 +19,7 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   children,
   maxWidthClass = 'max-w-lg',
+  disablePanelBlur = false,
 }) => {
   const titleId = useId();
 
@@ -48,7 +50,10 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
-        className={`pf-modal-enter pf-modal-panel w-full ${maxWidthClass} rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-950/20 overflow-hidden`}
+        data-no-modal-blur={disablePanelBlur ? '1' : undefined}
+        className={`pf-modal-enter pf-modal-panel ${
+          disablePanelBlur ? 'pf-modal-panel-scroll-fast ' : ''
+        }w-full ${maxWidthClass} rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-950/20 overflow-hidden`}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-zinc-100 dark:border-zinc-800">
           <div>

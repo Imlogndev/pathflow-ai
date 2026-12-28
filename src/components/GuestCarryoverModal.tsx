@@ -29,7 +29,7 @@ export const GuestCarryoverModal: React.FC<GuestCarryoverModalProps> = ({
 
   return (
     <div
-      className="pf-backdrop-fade fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="pf-backdrop-fade fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="guest-carryover-title"

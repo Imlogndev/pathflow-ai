@@ -186,7 +186,13 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
                 step={1}
                 value={design.layers}
                 onChange={(e) => updateDesign({ layers: Number(e.target.value) as 2 | 3 | 4 | 5 })}
-                className="w-full accent-amber-300 cursor-pointer"
+                style={
+                  {
+                    '--pf-slider-pct': `${Math.round(((design.layers - 2) / 3) * 100)}%`,
+                    '--pf-slider-fill': '#fcd34d',
+                  } as React.CSSProperties
+                }
+                className="pf-glass-slider w-full"
               />
             </div>
             <div>
@@ -200,7 +206,13 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
                 max={135}
                 value={design.canopyWidth}
                 onChange={(e) => updateDesign({ canopyWidth: Number(e.target.value) })}
-                className="w-full accent-amber-300 cursor-pointer"
+                style={
+                  {
+                    '--pf-slider-pct': `${Math.round(((design.canopyWidth - 65) / 70) * 100)}%`,
+                    '--pf-slider-fill': '#fcd34d',
+                  } as React.CSSProperties
+                }
+                className="pf-glass-slider w-full"
               />
             </div>
             <div>
@@ -214,7 +226,13 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
                 max={130}
                 value={design.trunkHeight}
                 onChange={(e) => updateDesign({ trunkHeight: Number(e.target.value) })}
-                className="w-full accent-amber-300 cursor-pointer"
+                style={
+                  {
+                    '--pf-slider-pct': `${Math.round(((design.trunkHeight - 70) / 60) * 100)}%`,
+                    '--pf-slider-fill': '#fcd34d',
+                  } as React.CSSProperties
+                }
+                className="pf-glass-slider w-full"
               />
             </div>
           </div>
@@ -384,7 +402,13 @@ export const FreeformTreeCreator: React.FC<FreeformTreeCreatorProps> = ({
               step={0.1}
               value={stickerScale}
               onChange={(e) => setStickerScale(Number(e.target.value))}
-              className="w-full accent-amber-300 cursor-pointer"
+              style={
+                {
+                  '--pf-slider-pct': `${Math.round(((stickerScale - 0.7) / 0.8) * 100)}%`,
+                  '--pf-slider-fill': '#fcd34d',
+                } as React.CSSProperties
+              }
+              className="pf-glass-slider w-full"
             />
           </div>
 

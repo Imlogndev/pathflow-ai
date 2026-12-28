@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import {
   loadAmbientOverlayMode,
   markDailyAllDoneConfettiFired,
@@ -296,19 +296,79 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
       );
     }
 
-    // ZERO transition-all across ALL components in src/components/*.tsx (prevents layout/paint thrash)
+    // ZERO transition-all across ALL .ts/.tsx files under src/ (excluding __tests__)
+    const walkSrcFiles = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        if (entry === '__tests__' || entry === 'node_modules') continue;
+        const full = join(dir, entry);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          out.push(...walkSrcFiles(full));
+        } else if (entry.endsWith('.ts') || entry.endsWith('.tsx')) {
+          out.push(full);
+        }
+      }
+      return out;
+    };
+    const allSrcFiles = walkSrcFiles(resolve(process.cwd(), 'src'));
+    expect(allSrcFiles.length).toBeGreaterThanOrEqual(40);
+    for (const fullPath of allSrcFiles) {
+      const src = readFileSync(fullPath, 'utf8');
+      expect(src, `${fullPath} should not use transition-all`).not.toContain('transition-all');
+    }
+
+    // ZERO backdrop-blur double-blur on all 7 modal/drawer dark overlay wrappers
+    for (const overlayFile of [
+      'src/components/Modal.tsx',
+      'src/components/Sidebar.tsx',
+      'src/components/CommandPaletteModal.tsx',
+      'src/components/PetCompanionModal.tsx',
+      'src/components/ShareStudyPackModal.tsx',
+      'src/components/CloudConflictModal.tsx',
+      'src/components/GuestCarryoverModal.tsx',
+    ]) {
+      const oSrc = readFileSync(resolve(process.cwd(), overlayFile), 'utf8');
+      const fixedOverlayMatches = oSrc.match(/className="[^"]*fixed inset-0[^"]*"/g) ?? [];
+      expect(fixedOverlayMatches.length, `${overlayFile} fixed inset-0 overlay`).toBeGreaterThanOrEqual(1);
+      for (const cls of fixedOverlayMatches) {
+        expect(cls, `${overlayFile} overlay must not double-blur`).not.toContain('backdrop-blur');
+      }
+    }
+
     const componentsDir = resolve(process.cwd(), 'src/components');
     const componentFiles = readdirSync(componentsDir).filter((f) => f.endsWith('.tsx'));
     expect(componentFiles.length).toBeGreaterThanOrEqual(30);
+
+    // 100% of <input type="range" ... /> controls use .pf-glass-slider + --pf-slider-pct
+    let totalRangeInputs = 0;
     for (const file of componentFiles) {
       const src = readFileSync(resolve(componentsDir, file), 'utf8');
-      expect(src, `src/components/${file} should not use transition-all`).not.toContain(
-        'transition-all'
-      );
+      const rangeTags = src.match(/<input[\s\S]*?type="range"[\s\S]*?\/>/g) ?? [];
+      totalRangeInputs += rangeTags.length;
+      for (const tag of rangeTags) {
+        expect(tag, `${file} range input missing pf-glass-slider`).toContain('pf-glass-slider');
+        expect(tag, `${file} range input missing --pf-slider-pct`).toContain('--pf-slider-pct');
+      }
     }
+    expect(totalRangeInputs).toBe(10);
+
+    // 100% of role="switch" buttons use .pf-glass-switch + .pf-switch-thumb
+    let totalSwitches = 0;
+    for (const file of componentFiles) {
+      const src = readFileSync(resolve(componentsDir, file), 'utf8');
+      const switchBlocks = src.match(/<button[\s\S]*?role="switch"[\s\S]*?<\/button>/g) ?? [];
+      totalSwitches += switchBlocks.length;
+      for (const blk of switchBlocks) {
+        expect(blk, `${file} switch missing pf-glass-switch`).toContain('pf-glass-switch');
+        expect(blk, `${file} switch missing pf-switch-thumb`).toContain('pf-switch-thumb');
+      }
+    }
+    expect(totalSwitches).toBeGreaterThanOrEqual(3);
 
     // Apple Liquid Glass interactive controls: Traveling Pill, Glass Slider Thumb, Glass Spring Switch
     expect(cssNoComments).toContain('.pf-traveling-pill');
+    expect(cssNoComments).toContain('.pf-traveling-pill.pf-traveling-pill-dark');
     expect(cssNoComments).toContain('transform 240ms var(--pf-ease-spring)');
     expect(cssNoComments).toContain('.pf-glass-slider');
     expect(cssNoComments).toContain('transform: scale(1.15)');
@@ -322,6 +382,15 @@ describe('Batch 2: Motion, Circular Theme Transition, Daily Confetti & Ambient E
     const profileSrc = readFileSync(resolve(componentsDir, 'ProfileView.tsx'), 'utf8');
     expect(profileSrc).toContain('profile-tab-traveling-pill');
     expect(profileSrc).toContain('pf-glass-switch');
+    const sidePanelSrc = readFileSync(resolve(componentsDir, 'FocusRoomSidePanel.tsx'), 'utf8');
+    expect(sidePanelSrc).toContain('useTravelingPill');
+    expect(sidePanelSrc).toContain('room-panel-traveling-pill');
+    const landingSrc = readFileSync(resolve(componentsDir, 'LandingPage.tsx'), 'utf8');
+    expect(landingSrc).toContain('useTravelingPill');
+    expect(landingSrc).toContain('landing-demo-traveling-pill');
+    const petModalSrc = readFileSync(resolve(componentsDir, 'PetCompanionModal.tsx'), 'utf8');
+    expect(petModalSrc).toContain('pf-glass-switch');
+    expect(petModalSrc).toContain('pf-switch-thumb');
     expect(appSrc).toContain('mobile-nav-traveling-pill');
     const studioSrc = readFileSync(resolve(componentsDir, 'ThemeStudioModal.tsx'), 'utf8');
     expect(studioSrc).toContain('pf-glass-slider');

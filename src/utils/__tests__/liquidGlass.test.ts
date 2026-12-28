@@ -154,14 +154,22 @@ describe('ColorOS-style Liquid Glass Customizer', () => {
     expect(cssNoComments).not.toContain('will-change:');
 
     // Modal overlay must NOT stack a second backdrop-blur layer behind .pf-modal-panel
+    // and must support disablePanelBlur / pf-modal-panel-scroll-fast for dense scrollable modals
     const modalSrc = readFileSync(resolve(process.cwd(), 'src/components/Modal.tsx'), 'utf8');
     expect(modalSrc).not.toContain('backdrop-blur-');
+    expect(modalSrc).toContain('disablePanelBlur');
+    expect(modalSrc).toContain('pf-modal-panel-scroll-fast');
+    expect(cssNoComments).toContain(
+      'html[data-glass-mode="extended"] .pf-modal-panel.pf-modal-panel-scroll-fast:not(.pf-keep-dark)'
+    );
+    expect(cssNoComments).toContain('backdrop-filter: none;');
 
-    // ThemeStudioModal must keep local draftGlass during slider drag + contain layout paint on theme grid
+    // ThemeStudioModal must keep local draftGlass during slider drag + disable outer blur + contain layout paint
     const studioSrc = readFileSync(
       resolve(process.cwd(), 'src/components/ThemeStudioModal.tsx'),
       'utf8'
     );
+    expect(studioSrc).toContain('disablePanelBlur');
     expect(studioSrc).toContain('draftGlass');
     expect(studioSrc).toContain("contain: 'layout paint'");
     expect(studioSrc).toContain('onPointerUp');

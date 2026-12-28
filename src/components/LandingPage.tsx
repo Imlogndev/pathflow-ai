@@ -37,6 +37,7 @@ import {
 } from '../utils/externalVibe';
 import { StudyRoomBackdropSvg } from './StudyRoomBackdropSvg';
 import { PathFlowLogo } from './PathFlowLogo';
+import { useTravelingPill } from '../hooks/useTravelingPill';
 
 interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register', preselectTemplateId?: string) => void;
@@ -399,6 +400,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [heroCheers, setHeroCheers] = useState<{ id: number; emoji: string; leftPct: number }[]>([]);
   const [heroCheerCount, setHeroCheerCount] = useState(0);
   const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>('timeline');
+  const {
+    containerRef: demoTabsContainerRef,
+    setItemRef: setDemoTabRef,
+    pillRect: demoTabPill,
+  } = useTravelingPill(showcaseTab, vibeId);
   const [scenario, setScenario] = useState<DemoScenarioId>('balanced');
   const [bentoFlipped, setBentoFlipped] = useState(false);
   const [previewFlipped, setPreviewFlipped] = useState(false);
@@ -1245,11 +1251,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {/* 3-Tab Switcher */}
             <div className="flex justify-center mb-4">
               <div
+                ref={demoTabsContainerRef}
                 role="tablist"
                 aria-label="Xem trước 3 tính năng chính"
-                className="inline-flex flex-wrap justify-center gap-1 p-1.5 rounded-2xl border"
+                className="relative inline-flex flex-wrap justify-center gap-1 p-1.5 rounded-2xl border"
                 style={{ backgroundColor: vibe.cardMuted, borderColor: vibe.border }}
               >
+                {demoTabPill.ready && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="landing-demo-traveling-pill"
+                    className={`pf-traveling-pill rounded-xl ${
+                      demoTabPill.animated ? 'pf-traveling-pill-animated' : ''
+                    }`}
+                    style={{
+                      width: demoTabPill.width,
+                      height: demoTabPill.height,
+                      transform: `translate3d(${demoTabPill.x}px, ${demoTabPill.y}px, 0)`,
+                      backgroundColor: vibe.accent,
+                      backgroundImage:
+                        'linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.14) 100%)',
+                      borderColor: 'rgba(255, 255, 255, 0.32)',
+                    }}
+                  />
+                )}
                 {(
                   [
                     {
@@ -1274,15 +1299,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   return (
                     <button
                       key={t.id}
+                      ref={setDemoTabRef(t.id)}
                       type="button"
                       role="tab"
                       aria-selected={active}
                       data-testid={`landing-preview-tab-${t.id}`}
                       onClick={() => setShowcaseTab(t.id)}
-                      className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color]"
+                      className="relative z-10 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color]"
                       style={
                         active
-                          ? { backgroundColor: vibe.accent, color: vibe.accentFg }
+                          ? {
+                              backgroundColor: demoTabPill.ready ? 'transparent' : vibe.accent,
+                              color: vibe.accentFg,
+                            }
                           : { color: vibe.muted }
                       }
                     >

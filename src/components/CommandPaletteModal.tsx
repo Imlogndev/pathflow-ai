@@ -177,7 +177,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       aria-modal="true"
       aria-label="Bảng lệnh nhanh"
       data-testid="command-palette-modal"
-      className="pf-backdrop-fade fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-black/50 backdrop-blur-xs"
+      className="pf-backdrop-fade fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-black/50"
       onClick={onClose}
     >
       <div

@@ -112,7 +112,7 @@ export const ShareStudyPackModal: React.FC<ShareStudyPackModalProps> = ({
 
   return (
     <div
-      className="pf-backdrop-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
+      className="pf-backdrop-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

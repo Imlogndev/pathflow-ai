@@ -366,7 +366,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Menu điều hướng"
-          className="pf-backdrop-fade fixed inset-0 z-40 lg:hidden bg-zinc-950/45 backdrop-blur-[1px] flex"
+          className="pf-backdrop-fade fixed inset-0 z-40 lg:hidden bg-zinc-950/45 flex"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onCloseMobile();
           }}

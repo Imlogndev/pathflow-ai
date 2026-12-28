@@ -28,6 +28,7 @@ import {
   removeRoomNote,
   upsertRoomNote,
 } from '../services/focusRoomsService';
+import { useTravelingPill } from '../hooks/useTravelingPill';
 
 export interface RoomChatMessage {
   id: string;
@@ -93,6 +94,11 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
   onNotify,
 }) => {
   const [tab, setTab] = useState<SideTabId>('chat');
+  const {
+    containerRef: sideTabsContainerRef,
+    setItemRef: setSideTabRef,
+    pillRect: sideTabPill,
+  } = useTravelingPill(tab, participants.length);
 
   // Chat state
   const [chatDraft, setChatDraft] = useState('');
@@ -193,11 +199,26 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
     <aside className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-white/10 bg-[#121723] flex flex-col min-h-[420px]">
       {/* 4 Crisp Tabs */}
       <div
+        ref={sideTabsContainerRef}
         role="tablist"
         aria-label="Công cụ trong phòng học"
         data-testid="room-side-tabs"
-        className="grid grid-cols-4 border-b border-white/10 px-1.5 pt-1.5 gap-1 bg-[#0f1420]"
+        className="relative grid grid-cols-4 border-b border-white/10 p-1.5 gap-1 bg-[#0f1420]"
       >
+        {sideTabPill.ready && (
+          <span
+            aria-hidden="true"
+            data-testid="room-panel-traveling-pill"
+            className={`pf-traveling-pill pf-traveling-pill-dark rounded-xl ${
+              sideTabPill.animated ? 'pf-traveling-pill-animated' : ''
+            }`}
+            style={{
+              width: sideTabPill.width,
+              height: sideTabPill.height,
+              transform: `translate3d(${sideTabPill.x}px, ${sideTabPill.y}px, 0)`,
+            }}
+          />
+        )}
         {(
           [
             { id: 'chat', label: 'Chat', icon: MessageSquare },
@@ -211,15 +232,16 @@ export const FocusRoomSidePanel: React.FC<FocusRoomSidePanelProps> = ({
           return (
             <button
               key={t.id}
+              ref={setSideTabRef(t.id)}
               type="button"
               role="tab"
               aria-selected={active}
               data-testid={`room-side-tab-${t.id}`}
               onClick={() => setTab(t.id)}
-              className={`min-h-[42px] px-1.5 py-2 rounded-t-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 border-b-2 transition-colors whitespace-nowrap ${
+              className={`relative z-10 min-h-[42px] px-1.5 py-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
                 active
-                  ? 'border-indigo-400 text-white bg-white/5'
-                  : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                  ? `text-white ${sideTabPill.ready ? '' : 'bg-white/10'}`
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />

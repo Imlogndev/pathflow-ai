@@ -518,6 +518,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
       title="Kho Giao Diện & Tự Tạo Theme (10+ Phong Cách UX/UI)"
       subtitle="Chuyển đổi mượt giữa Pastel, Anime, Lo-Fi, Vintage, Cyber Neon kèm linh vật động viên — hoặc tự thiết kế theme riêng"
       maxWidthClass="max-w-4xl"
+      disablePanelBlur
     >
       <div className="space-y-4">
         <input

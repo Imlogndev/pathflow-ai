@@ -661,7 +661,13 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 max={100}
                 value={config.particleDensity}
                 onChange={(e) => updateConfig({ particleDensity: Number(e.target.value) })}
-                className="w-full accent-amber-300 cursor-pointer"
+                style={
+                  {
+                    '--pf-slider-pct': `${config.particleDensity}%`,
+                    '--pf-slider-fill': '#fcd34d',
+                  } as React.CSSProperties
+                }
+                className="pf-glass-slider w-full"
               />
             </div>
             <div>
@@ -675,7 +681,13 @@ export const TreeCustomizerStudio: React.FC<TreeCustomizerStudioProps> = ({
                 max={100}
                 value={config.glowIntensity}
                 onChange={(e) => updateConfig({ glowIntensity: Number(e.target.value) })}
-                className="w-full accent-amber-300 cursor-pointer"
+                style={
+                  {
+                    '--pf-slider-pct': `${Math.round(((config.glowIntensity - 15) / 85) * 100)}%`,
+                    '--pf-slider-fill': '#fcd34d',
+                  } as React.CSSProperties
+                }
+                className="pf-glass-slider w-full"
               />
             </div>
           </div>
