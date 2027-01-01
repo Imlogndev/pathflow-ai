@@ -343,19 +343,22 @@ export function App() {
   const initialPotentialCloud = isCloud && hasPotentialCloudSession();
   const initialLocalSession = useRef<{ account: UserAccount; data: AppData } | null>(null);
   if (initialLocalSession.current === null) {
+    const hasLandingHash =
+      typeof window !== 'undefined' && Boolean(window.location.hash?.trim());
     if (!isCloud) {
       const acc = getActiveSessionAccount();
       if (acc) {
         initialLocalSession.current = { account: acc, data: loadAccountWorkspace(acc) };
-      }
-    } else if (!initialPotentialCloud) {
-      const hasLandingHash =
-        typeof window !== 'undefined' && Boolean(window.location.hash?.trim());
-      if (!hasLandingHash) {
+      } else if (!hasLandingHash) {
         const existingGuest = loadGuestSession();
         if (existingGuest) {
           initialLocalSession.current = existingGuest;
         }
+      }
+    } else if (!initialPotentialCloud && !hasLandingHash) {
+      const existingGuest = loadGuestSession();
+      if (existingGuest) {
+        initialLocalSession.current = existingGuest;
       }
     }
   }
@@ -909,8 +912,13 @@ export function App() {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         saveLastCloudAccount(null);
-        setActiveAccount(null);
-        setData(null);
+        setActiveAccount((cur) => (cur && isGuestAccount(cur) ? cur : null));
+        setData((cur) =>
+          activeAccountIdRef.current &&
+          isGuestAccount({ id: activeAccountIdRef.current } as UserAccount)
+            ? cur
+            : null
+        );
       } else if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecoveryOpen(true);
       } else if (event === 'SIGNED_IN') {
