@@ -22,6 +22,12 @@ import {
   buildUniqueFallbackUsername,
   validateUsername,
 } from '../utils/usernameValidation';
+import {
+  CLOUD_BOOT_TIMEOUT_MS,
+  CLOUD_GET_SESSION_TIMEOUT_MS,
+  saveLastCloudAccount,
+  withTimeout,
+} from '../utils/cloudBoot';
 
 export function isConfirmedDeletedAuthUserError(
   err: { status?: number; message?: string } | null | undefined
@@ -323,9 +329,18 @@ export async function fetchActiveCloudSession(): Promise<{
 } | null> {
   if (!supabase) return null;
   if (inflightCloudSessionPromise) return inflightCloudSessionPromise;
-  inflightCloudSessionPromise = fetchActiveCloudSessionInternal().finally(() => {
-    inflightCloudSessionPromise = null;
-  });
+  inflightCloudSessionPromise = withTimeout(
+    fetchActiveCloudSessionInternal(),
+    CLOUD_BOOT_TIMEOUT_MS,
+    'fetchActiveCloudSession'
+  )
+    .catch((err) => {
+      console.warn('Cloud session boot timed out or failed:', err);
+      return null;
+    })
+    .finally(() => {
+      inflightCloudSessionPromise = null;
+    });
   return inflightCloudSessionPromise;
 }
 
@@ -338,7 +353,11 @@ async function fetchActiveCloudSessionInternal(): Promise<{
   if (!supabase) return null;
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await withTimeout(
+    supabase.auth.getSession(),
+    CLOUD_GET_SESSION_TIMEOUT_MS,
+    'supabase.auth.getSession'
+  );
 
   if (!session?.user) return null;
   const user = session.user;
@@ -846,8 +865,11 @@ export async function syncCloudPublicProfile(
 }
 
 export async function signOutCloudAccount(): Promise<void> {
+  saveLastCloudAccount(null);
   if (!supabase) return;
-  await supabase.auth.signOut();
+  await withTimeout(supabase.auth.signOut(), 4000, 'signOut').catch(() => {
+    // ignore offline signOut timeout
+  });
 }
 
 export async function updateCloudUsername(

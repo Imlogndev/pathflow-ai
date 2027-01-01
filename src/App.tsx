@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Menu,
   Sparkles,
@@ -63,6 +63,13 @@ import {
   saveCloudDirtyFlag,
   saveConflictBackup,
 } from './utils/cloudConflictBackup';
+import {
+  CLOUD_BOOT_SLOW_HINT_MS,
+  CLOUD_BOOT_TIMEOUT_MS,
+  hasPotentialCloudSession,
+  loadCachedCloudFallback,
+  saveLastCloudAccount,
+} from './utils/cloudBoot';
 import { shouldUseCloudSync } from './utils/accounts';
 import {
   isFreeformCreatorUnlocked,
@@ -333,11 +340,23 @@ function buildManualIntervalsByDate(
 
 export function App() {
   const isCloud = isSupabaseConfigured;
+  const initialPotentialCloud = isCloud && hasPotentialCloudSession();
   const initialLocalSession = useRef<{ account: UserAccount; data: AppData } | null>(null);
-  if (!isCloud && initialLocalSession.current === null) {
-    const acc = getActiveSessionAccount();
-    if (acc) {
-      initialLocalSession.current = { account: acc, data: loadAccountWorkspace(acc) };
+  if (initialLocalSession.current === null) {
+    if (!isCloud) {
+      const acc = getActiveSessionAccount();
+      if (acc) {
+        initialLocalSession.current = { account: acc, data: loadAccountWorkspace(acc) };
+      }
+    } else if (!initialPotentialCloud) {
+      const hasLandingHash =
+        typeof window !== 'undefined' && Boolean(window.location.hash?.trim());
+      if (!hasLandingHash) {
+        const existingGuest = loadGuestSession();
+        if (existingGuest) {
+          initialLocalSession.current = existingGuest;
+        }
+      }
     }
   }
   const [accounts, setAccounts] = useState<UserAccount[]>(() =>
@@ -349,7 +368,9 @@ export function App() {
   const [data, setData] = useState<AppData | null>(
     () => initialLocalSession.current?.data ?? null
   );
-  const [bootingCloud, setBootingCloud] = useState<boolean>(isCloud);
+  const [bootingCloud, setBootingCloud] = useState<boolean>(initialPotentialCloud);
+  const [bootSlowHint, setBootSlowHint] = useState<boolean>(false);
+  const [bootAttempt, setBootAttempt] = useState<number>(0);
   const [guestBannerDismissed, setGuestBannerDismissed] = useState<boolean>(false);
   const [mobileQuickMenuOpen, setMobileQuickMenuOpen] = useState<boolean>(false);
   const [smartReplanUndoSnapshot, setSmartReplanUndoSnapshot] = useState<TimelineBlock[] | null>(
@@ -724,10 +745,44 @@ export function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
+  const finishBootWithFallback = useCallback(() => {
+    if (!activeAccountIdRef.current) {
+      if (hasPotentialCloudSession()) {
+        const cached = loadCachedCloudFallback();
+        if (cached) {
+          activeAccountIdRef.current = cached.account.id;
+          setCloudUpdatedAt(cached.lastSyncedAt, cached.account.id);
+          skipNextCloudSaveRef.current = true;
+          setActiveAccount(cached.account);
+          setData(cached.data);
+          setSelectedRoadmapId(cached.data.roadmaps[0]?.id ?? null);
+          showToast(
+            'Kết nối Cloud chậm — đang mở bản lưu gần nhất trên máy. Hệ thống sẽ tự đồng bộ khi mạng ổn.'
+          );
+          setBootingCloud(false);
+          setBootSlowHint(false);
+          return;
+        }
+      }
+      const hasLandingHash =
+        typeof window !== 'undefined' && Boolean(window.location.hash?.trim());
+      const existingGuest = hasLandingHash ? null : loadGuestSession();
+      if (existingGuest) {
+        setActiveAccount(existingGuest.account);
+        setData(existingGuest.data);
+        setSelectedRoadmapId(existingGuest.data.roadmaps[0]?.id ?? null);
+      }
+    }
+    setBootingCloud(false);
+    setBootSlowHint(false);
+  }, [setCloudUpdatedAt, showToast]);
+
   // Boot Supabase cloud session if configured (including OAuth redirect guest carryover)
   useEffect(() => {
     if (!isCloud || !supabase) return;
     let mounted = true;
+    let settled = false;
+    const needsBootCheck = hasPotentialCloudSession();
 
     const applyCloudSessionWithCarryover = (res: {
       account: UserAccount;
@@ -736,6 +791,7 @@ export function App() {
     }) => {
       // Never overwrite an already-authenticated session (e.g. from late SIGNED_IN listener)
       if (activeAccountIdRef.current === res.account.id) return;
+      saveLastCloudAccount(res.account);
       let ws = res.data;
       let carried = false;
       const guestSource =
@@ -811,29 +867,48 @@ export function App() {
       }
     };
 
-    fetchActiveCloudSession()
-      .then((res) => {
-        if (!mounted) return;
-        if (res) {
-          applyCloudSessionWithCarryover(res);
-          return;
-        }
-        // Auto-restore active Guest session on reload (unless user explicitly opened a Landing section hash like /#templates)
-        const hasLandingHash =
-          typeof window !== 'undefined' && Boolean(window.location.hash?.trim());
-        const existingGuest = hasLandingHash ? null : loadGuestSession();
-        if (existingGuest) {
-          setActiveAccount(existingGuest.account);
-          setData(existingGuest.data);
-          setSelectedRoadmapId(existingGuest.data.roadmaps[0]?.id ?? null);
-        }
-      })
-      .finally(() => {
-        if (mounted) setBootingCloud(false);
-      });
+    const slowTimer = needsBootCheck
+      ? window.setTimeout(() => {
+          if (mounted && !settled) setBootSlowHint(true);
+        }, CLOUD_BOOT_SLOW_HINT_MS)
+      : null;
+
+    const safetyTimer = needsBootCheck
+      ? window.setTimeout(() => {
+          if (mounted && !settled) {
+            settled = true;
+            finishBootWithFallback();
+          }
+        }, CLOUD_BOOT_TIMEOUT_MS + 500)
+      : null;
+
+    if (needsBootCheck) {
+      fetchActiveCloudSession()
+        .then((res) => {
+          if (!mounted || settled) return;
+          settled = true;
+          if (res) {
+            applyCloudSessionWithCarryover(res);
+            setBootingCloud(false);
+            setBootSlowHint(false);
+            return;
+          }
+          finishBootWithFallback();
+        })
+        .catch(() => {
+          if (!mounted || settled) return;
+          settled = true;
+          finishBootWithFallback();
+        });
+    } else {
+      settled = true;
+      setBootingCloud(false);
+      setBootSlowHint(false);
+    }
 
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        saveLastCloudAccount(null);
         setActiveAccount(null);
         setData(null);
       } else if (event === 'PASSWORD_RECOVERY') {
@@ -855,10 +930,12 @@ export function App() {
 
     return () => {
       mounted = false;
+      if (slowTimer !== null) window.clearTimeout(slowTimer);
+      if (safetyTimer !== null) window.clearTimeout(safetyTimer);
       sub.subscription.unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCloud]);
+  }, [isCloud, bootAttempt]);
 
   const handleAuthenticated = (
     account: UserAccount,
@@ -930,6 +1007,9 @@ export function App() {
     trackFunnelEvent('auth_signup');
 
     if (isCloud) {
+      if (!isGuestAccount(nextAccount)) {
+        saveLastCloudAccount(nextAccount);
+      }
       activeAccountIdRef.current = nextAccount.id;
       setCloudUpdatedAt(cloudUpdatedAt ?? null, nextAccount.id);
       skipNextCloudSaveRef.current = !refBonusMsg && !pendingTemplateId && !carriedGuest;
@@ -962,6 +1042,7 @@ export function App() {
       return;
     }
     if (isCloud) {
+      saveLastCloudAccount(null);
       await signOutCloudAccount();
     } else {
       setActiveSession(null);
@@ -1144,10 +1225,38 @@ export function App() {
 
   if (bootingCloud) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300">
-        <div className="flex items-center gap-2.5 text-sm font-medium">
-          <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
-          <span>Đang đồng bộ không gian làm việc từ Cloud...</span>
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 px-4">
+        <div className="flex flex-col items-center gap-3 text-center max-w-sm">
+          <div className="flex items-center gap-2.5 text-sm font-medium">
+            <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
+            <span>Đang đồng bộ không gian làm việc từ Cloud...</span>
+          </div>
+          {bootSlowHint && (
+            <div className="space-y-3 pt-1">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Kết nối Cloud đang phản hồi chậm hơn bình thường…
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBootSlowHint(false);
+                    setBootAttempt((n) => n + 1);
+                  }}
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+                >
+                  Thử kết nối lại
+                </button>
+                <button
+                  type="button"
+                  onClick={finishBootWithFallback}
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-semibold transition-colors"
+                >
+                  Mở bản trên máy / Tiếp tục
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
